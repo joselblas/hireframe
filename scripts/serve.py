@@ -1,0 +1,287 @@
+#!/usr/bin/env python3
+"""Serve the hireframe dashboard on this computer and connect it to your private folder.
+
+The dashboard opens with your tracker already loaded, in any browser. Nothing leaves
+your computer: the server listens on 127.0.0.1 only.
+
+Usage:
+    python3 scripts/serve.py                 # folder from config, opens the browser
+    python3 scripts/serve.py --data ~/x      # another folder
+    python3 scripts/serve.py --no-open       # do not open the browser
+
+Folder, in order: --data, $HIREFRAME_DATA, DATA_DIR in ~/.config/hireframe/config,
+then ~/Documents/hireframe-private.
+
+Safety:
+- Listens on 127.0.0.1 only. Host and Origin headers must match, which blocks
+  DNS rebinding and other sites calling the API.
+- A random token is made at each start. The API answers only requests that carry it.
+- Only a fixed list of files can be read. Only tracker.csv and its daily backups
+  can be written. No paths from the request reach the disk.
+- Static files come only from app/ and design/brand/assets/.
+
+Standard library only. Python 3.8 or later.
+"""
+
+import argparse
+import hmac
+import json
+import mimetypes
+import os
+import re
+import secrets
+import socket
+import sys
+import tempfile
+import threading
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import unquote, urlsplit
+
+REPO = Path(__file__).resolve().parent.parent
+CONFIG = Path.home() / ".config" / "hireframe" / "config"
+DEFAULT_DATA = Path.home() / "Documents" / "hireframe-private"
+DEFAULT_PORT = 8765
+
+READABLE = ("tracker.csv", "proposals.csv", "fit-proposals.csv", "career-vault.md", "hooks.csv")
+BACKUP = re.compile(r"^tracker\.before-dashboard-\d{4}-\d{2}-\d{2}\.csv$")
+STATIC = {"/app/": REPO / "app", "/design/brand/assets/": REPO / "design" / "brand" / "assets"}
+MAX_BODY = 5 * 1024 * 1024
+
+
+def can_read(name):
+    return name in READABLE or bool(BACKUP.match(name))
+
+
+def can_write(name):
+    return name == "tracker.csv" or bool(BACKUP.match(name))
+
+
+def read_config():
+    try:
+        for line in CONFIG.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if line.startswith("DATA_DIR="):
+                return line.split("=", 1)[1].strip().strip('"').strip("'")
+    except OSError:
+        pass
+    return None
+
+
+def resolve_data(flag):
+    raw = flag or os.environ.get("HIREFRAME_DATA") or read_config() or str(DEFAULT_DATA)
+    return Path(os.path.expanduser(raw)).resolve()
+
+
+def mtime_ms(path):
+    return os.stat(path).st_mtime_ns // 1_000_000
+
+
+def write_atomic(path, data):
+    fd, tmp = tempfile.mkstemp(prefix=".hireframe-", suffix=".tmp", dir=str(path.parent))
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        if path.exists():
+            os.chmod(tmp, os.stat(path).st_mode & 0o777)
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "hireframe"
+    sys_version = ""
+
+    # Set on the class by main()
+    data_dir = None
+    token = ""
+    port = 0
+
+    def log_message(self, fmt, *args):
+        # Quiet by default; never log the token in a URL.
+        if os.environ.get("HIREFRAME_DEBUG"):
+            sys.stderr.write("%s %s\n" % (self.command, urlsplit(self.path).path))
+
+    # ---------- helpers ----------
+    def allowed_hosts(self):
+        return {"127.0.0.1:%d" % self.port, "localhost:%d" % self.port}
+
+    def host_ok(self):
+        return (self.headers.get("Host") or "").lower() in self.allowed_hosts()
+
+    def origin_ok(self):
+        origin = self.headers.get("Origin")
+        if origin is None:
+            return True
+        return origin.lower() in {"http://" + h for h in self.allowed_hosts()}
+
+    def token_ok(self):
+        given = self.headers.get("X-Hireframe-Token") or ""
+        return hmac.compare_digest(given.encode(), self.token.encode())
+
+    def send(self, code, body=b"", ctype="text/plain; charset=utf-8", extra=None, head=False):
+        if isinstance(body, str):
+            body = body.encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Cache-Control", "no-store")
+        for k, v in (extra or {}).items():
+            self.send_header(k, v)
+        self.end_headers()
+        if not head and body:
+            self.wfile.write(body)
+
+    def send_json(self, code, obj, head=False):
+        self.send(code, json.dumps(obj), "application/json; charset=utf-8", head=head)
+
+    # ---------- routing ----------
+    def do_HEAD(self):
+        self.route("HEAD")
+
+    def do_GET(self):
+        self.route("GET")
+
+    def do_PUT(self):
+        self.route("PUT")
+
+    def do_POST(self):
+        self.send(405, "Method not allowed")
+
+    do_DELETE = do_PATCH = do_OPTIONS = do_POST
+
+    def route(self, method):
+        if not self.host_ok():
+            return self.send(403, "Bad host")
+        path = urlsplit(self.path).path
+        if path.startswith("/api/"):
+            if not self.origin_ok():
+                return self.send(403, "Bad origin")
+            if not self.token_ok():
+                return self.send(401, "Bad token")
+            return self.api(method, path[len("/api/"):])
+        if method == "PUT":
+            return self.send(405, "Method not allowed")
+        if path in ("/", "/app"):
+            return self.send(302, "", extra={"Location": "/app/"})
+        return self.static(path, head=(method == "HEAD"))
+
+    def static(self, path, head=False):
+        path = unquote(path)
+        for prefix, root in STATIC.items():
+            if not path.startswith(prefix):
+                continue
+            rel = path[len(prefix):] or "index.html"
+            target = (root / rel).resolve()
+            root_r = root.resolve()
+            if os.path.commonpath([str(root_r), str(target)]) != str(root_r) or not target.is_file():
+                break
+            ctype = mimetypes.guess_type(str(target))[0] or "application/octet-stream"
+            if ctype.startswith("text/") or ctype in ("application/javascript", "image/svg+xml"):
+                ctype += "; charset=utf-8"
+            return self.send(200, target.read_bytes(), ctype, head=head)
+        return self.send(404, "Not found", head=head)
+
+    def api(self, method, rest):
+        head = method == "HEAD"
+        if rest == "ping" and method in ("GET", "HEAD"):
+            return self.send_json(200, {"ok": True, "name": self.data_dir.name}, head=head)
+        if rest.startswith("file/"):
+            name = unquote(rest[len("file/"):])
+            if "/" in name or "\\" in name or not can_read(name):
+                return self.send(403, "File not allowed", head=head)
+            target = self.data_dir / name
+            if method in ("GET", "HEAD"):
+                if not target.is_file():
+                    return self.send(404, "Not found", head=head)
+                extra = {"X-Mtime": str(mtime_ms(target))}
+                body = b"" if head else target.read_bytes()
+                if head:
+                    extra["X-Size"] = str(target.stat().st_size)
+                return self.send(200, body, "text/plain; charset=utf-8", extra=extra, head=head)
+            if method == "PUT":
+                if not can_write(name):
+                    return self.send(403, "Read only", head=False)
+                try:
+                    length = int(self.headers.get("Content-Length") or "-1")
+                except ValueError:
+                    length = -1
+                if length < 0 or length > MAX_BODY:
+                    return self.send(413, "Too large or no length")
+                data = self.rfile.read(length)
+                expected = self.headers.get("X-Expected-Mtime")
+                if expected and target.is_file() and str(mtime_ms(target)) != expected:
+                    return self.send(409, "Changed on disk")
+                write_atomic(target, data)
+                return self.send(200, "", extra={"X-Mtime": str(mtime_ms(target))})
+        return self.send(404, "Not found", head=head)
+
+
+def free_port(start):
+    for port in range(start, start + 11):
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            try:
+                s.bind(("127.0.0.1", port))
+                return port
+            except OSError:
+                continue
+    return None
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Serve the hireframe dashboard with your folder connected.")
+    ap.add_argument("--data", help="your private folder (default from config, then ~/Documents/hireframe-private)")
+    ap.add_argument("--port", type=int, default=DEFAULT_PORT)
+    ap.add_argument("--no-open", action="store_true", help="do not open the browser")
+    args = ap.parse_args()
+
+    data = resolve_data(args.data)
+    if not data.is_dir():
+        print("Your folder does not exist: %s" % data)
+        print("Run ./install.sh first, or pass --data with the folder that holds tracker.csv.")
+        return 1
+    try:
+        if data == REPO or REPO in data.parents:
+            print("Warning: your folder is inside the hireframe repo. Keep it outside so it never gets committed.")
+    except RuntimeError:
+        pass
+
+    port = free_port(args.port)
+    if port is None:
+        print("No free port from %d to %d." % (args.port, args.port + 10))
+        return 1
+
+    Handler.data_dir = data
+    Handler.token = secrets.token_urlsafe(24)
+    Handler.port = port
+    httpd = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    httpd.daemon_threads = True
+
+    url = "http://127.0.0.1:%d/app/?token=%s" % (port, Handler.token)
+    print("hireframe is running on this computer only.")
+    print("Folder: %s" % data)
+    print("Open:   %s" % url)
+    print("Close this window or press Ctrl+C to stop.")
+    if not args.no_open:
+        threading.Timer(0.4, lambda: webbrowser.open(url)).start()
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        print("\nStopped.")
+    finally:
+        httpd.server_close()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

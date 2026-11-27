@@ -196,6 +196,9 @@
     "fd.create": ["Create tracker.csv here", "Crear tracker.csv aquí"],
     "fd.stale": ["Changed on disk", "Cambió en el disco"], "fd.reload": ["Load it", "Cargarlo"],
     "fd.optional": ["optional", "opcional"],
+    "fd.server": ["Opened by hireframe on this computer. Changes save to this folder.", "Abierto por hireframe en este ordenador. Los cambios se guardan en esta carpeta."],
+    "fd.srvlost": ["hireframe stopped or was restarted. Open it again with hireframe.command, then close this tab.", "hireframe se ha parado o se ha reiniciado. Ábrelo otra vez con hireframe.command y cierra esta pestaña."],
+    "fd.retry": ["Try again", "Reintentar"],
     "toast.connected": ["Connected to {d}. Read: {f}.", "Conectado a {d}. Leído: {f}."],
     "toast.refreshed": ["Updated from your folder: {f}.", "Actualizado desde tu carpeta: {f}."],
     "toast.created": ["Created tracker.csv in {d}.", "Creado tracker.csv en {d}."],
@@ -1282,9 +1285,71 @@
       else toast(e && e.message ? e.message : String(e));
     }).then(function () { state.scanning = false; renderFolder(); });
   }
-  function setDir(h) { state.dir = h; state.dirName = h.name; state.dirState = "ready"; state.fstat = {}; idbSet("dir", h).catch(function () {}); return scanFolder(true); }
+  /* ---------- Local server (scripts/serve.py) ----------
+     Same shape as a FileSystemDirectoryHandle, so scanFolder, persist and backupOnce
+     work unchanged. Used only on http://127.0.0.1 or localhost with a token from the
+     launcher, so the demo and file:// make no requests. */
+  var srv = { token: null, local: location.protocol === "http:" && /^(127\.0\.0\.1|localhost)$/.test(location.hostname) };
+  if (srv.local) {
+    var tm = /[?&]token=([A-Za-z0-9_-]+)/.exec(location.search);
+    if (tm) {
+      srv.token = tm[1];
+      try { sessionStorage.setItem("hf.token", srv.token); } catch (e) { /* ignore */ }
+      history.replaceState(null, "", location.pathname + location.hash);
+    } else { try { srv.token = sessionStorage.getItem("hf.token"); } catch (e) { /* ignore */ } }
+  }
+  function srvErr(name, msg) { var e = new Error(msg || name); e.name = name; return e; }
+  function srvApi(path, opts) {
+    opts = opts || {};
+    var hd = opts.headers || {}; hd["X-Hireframe-Token"] = srv.token; opts.headers = hd; opts.cache = "no-store";
+    return fetch("/api/" + path, opts).then(function (r) {
+      if (r.status === 404) throw srvErr("NotFoundError");
+      if (r.status === 401 || r.status === 403) throw srvErr("NotAllowedError", tl("fd.srvlost"));
+      if (!r.ok) return r.text().then(function (x) { throw new Error(x || r.statusText); });
+      return r;
+    }, function () { throw srvErr("NotAllowedError", tl("fd.srvlost")); });
+  }
+  function srvFile(name, stat) {
+    var p = "file/" + encodeURIComponent(name);
+    function asFile(mt) {
+      return { name: name, lastModified: mt, text: function () { return srvApi(p).then(function (r) { return r.text(); }); } };
+    }
+    return {
+      kind: "file", name: name,
+      getFile: function () {
+        if (stat) { var s = stat; stat = null; return Promise.resolve(asFile(s)); }
+        return srvApi(p, { method: "HEAD" }).then(function (r) { return asFile(Number(r.headers.get("X-Mtime")) || 0); });
+      },
+      createWritable: function () {
+        var buf = "";
+        return Promise.resolve({
+          write: function (s) { buf += s; return Promise.resolve(); },
+          close: function () { return srvApi(p, { method: "PUT", headers: { "Content-Type": "text/plain; charset=utf-8" }, body: buf }).then(function () {}); }
+        });
+      }
+    };
+  }
+  function srvDir(name) {
+    return {
+      kind: "directory", name: name, server: true,
+      getFileHandle: function (n, o) {
+        if (o && o.create) return Promise.resolve(srvFile(n));
+        return srvApi("file/" + encodeURIComponent(n), { method: "HEAD" }).then(function (r) { return srvFile(n, Number(r.headers.get("X-Mtime")) || 0); });
+      },
+      requestPermission: function () { return srvApi("ping").then(function () { return "granted"; }, function () { return "denied"; }); },
+      queryPermission: function () { return this.requestPermission(); }
+    };
+  }
+  function srvConnect() {
+    return srvApi("ping").then(function (r) { return r.json(); }).then(function (j) { return setDir(srvDir(j.name || "hireframe")); }, function () {
+      state.dir = srvDir(""); state.dirName = "hireframe"; state.dirState = "needs"; renderFolder();
+    });
+  }
+
+  function setDir(h) { state.dir = h; state.dirName = h.name; state.dirState = "ready"; state.fstat = {}; if (!h.server) idbSet("dir", h).catch(function () {}); return scanFolder(true); }
   function connectDir() { window.showDirectoryPicker({ id: "jobops", mode: "readwrite" }).then(setDir).catch(function (e) { if (e && e.name !== "AbortError") toast(e.message); }); }
   function reconnectDir() {
+    if (state.dir && state.dir.server) { srvConnect(); return; }
     state.dir.requestPermission({ mode: "readwrite" }).then(function (p) { if (p === "granted") { state.dirState = "ready"; state.fstat = {}; return scanFolder(true); } toast(tl("toast.lost")); }).catch(function () { toast(tl("toast.lost")); });
   }
   function disconnectDir() { state.dir = null; state.dirName = ""; state.dirState = "none"; state.fstat = {}; state.stale = false; idbDel("dir").catch(function () {}); renderNav(); renderTop(); }
@@ -1306,7 +1371,11 @@
       h += "</ul>";
       if (state.fstat["tracker.csv"] && !state.fstat["tracker.csv"].found) h += '<p class="fd-note">' + esc(tl("fd.notracker")) + '</p><button class="btn" type="button" data-act="fd-create">' + esc(tl("fd.create")) + "</button>";
       if (state.stale) h += '<p class="fd-note"><span class="tag warn">' + esc(tl("fd.stale")) + '</span></p><button class="btn" type="button" data-act="fd-refresh-force">' + esc(tl("fd.reload")) + "</button>";
-      h += '<p class="fd-note muted">' + esc(t("fd.checked", { t: ago(state.lastScan) })) + '</p><div class="fd-actions"><button class="btn ghost" type="button" data-act="fd-refresh">' + esc(tl("fd.refresh")) + '</button><button class="btn ghost" type="button" data-act="fd-off">' + esc(tl("fd.disconnect")) + "</button></div>";
+      var isSrv = state.dir && state.dir.server;
+      if (isSrv) h += '<p class="fd-note muted">' + esc(tl("fd.server")) + "</p>";
+      h += '<p class="fd-note muted">' + esc(t("fd.checked", { t: ago(state.lastScan) })) + '</p><div class="fd-actions"><button class="btn ghost" type="button" data-act="fd-refresh">' + esc(tl("fd.refresh")) + "</button>" + (isSrv ? "" : '<button class="btn ghost" type="button" data-act="fd-off">' + esc(tl("fd.disconnect")) + "</button>") + "</div>";
+    } else if (state.dirState === "needs" && state.dir && state.dir.server) {
+      h += '<p class="fd-name"><span class="dot off"></span><span>' + esc(state.dirName) + '</span></p><p class="fd-note">' + esc(tl("fd.srvlost")) + '</p><button class="btn accent" type="button" data-act="fd-reconnect">' + esc(tl("fd.retry")) + "</button>";
     } else if (state.dirState === "needs") {
       h += '<p class="fd-name"><span class="dot off"></span><span>' + esc(state.dirName) + '</span></p><p class="fd-note">' + esc(tl("fd.needs")) + '</p><button class="btn accent" type="button" data-act="fd-reconnect">' + esc(t("fd.reconnect", { n: state.dirName })) + '</button><div class="fd-actions"><button class="btn ghost" type="button" data-act="fd-off">' + esc(tl("fd.disconnect")) + "</button></div>";
     } else if (canDir) {
@@ -1422,7 +1491,8 @@
   window.addEventListener("focus", autoScan);
   document.addEventListener("visibilitychange", autoScan);
   setInterval(autoScan, 15000);
-  if (canDir) idbGet("dir").then(function (h) {
+  if (srv.local && srv.token) srvConnect();
+  else if (canDir) idbGet("dir").then(function (h) {
     if (!h) return;
     state.dir = h; state.dirName = h.name;
     return h.queryPermission({ mode: "readwrite" }).then(function (pm) {
