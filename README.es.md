@@ -14,7 +14,7 @@ Una forma tranquila y cuidadosa de llevar una búsqueda de trabajo remoto con Cl
 
 En mi propia búsqueda hasta ahora (del 3 de agosto al 16 de noviembre de 2026): 202 ofertas registradas, 65 frenadas en un filtro, 105 candidaturas, 53 rechazos (2 automáticos, uno después de una llamada de entrevista) y 1 llamada de entrevista. Son datos de una sola persona y la herramienta no arregló el mercado. Hizo la búsqueda más clara.
 
-Creado por [Jose L. Blas](https://joselblas.com), diseñador de producto, durante una búsqueda real de roles remotos desde España. Sin framework, sin servidor, sin telemetría en el panel.
+Creado por [Jose L. Blas](https://joselblas.com), diseñador de producto, durante una búsqueda real de roles remotos desde España. Sin framework, sin servidor externo, sin telemetría en el panel.
 
 **[Configúralo en 15 minutos](https://joselblas.github.io/hireframe/setup/)** ([versión en texto](docs/setup.es.md)) · [Demo](https://joselblas.github.io/hireframe/app/) · [Diseño e historia](https://joselblas.github.io/hireframe/design/) · [Design system](docs/design-system.es.md) · [Marca](docs/brand.es.md) · [Privacidad](docs/privacy.es.md)
 
@@ -26,15 +26,15 @@ No escribes código ni configuras nada. Claude trabaja a partir de unos pocos ar
 
 ## Empieza en tres movimientos
 
-1. **Añade las habilidades.** Descarga el repo y añade cinco habilidades de `skills/` a Claude (Ajustes, Habilidades).
-2. **Escribe Start.** En un Proyecto de Claude, adjunta tu CV y escribe `Start`. Contesta unos 15 minutos de preguntas. Guarda los tres archivos que te da Claude en una carpeta privada.
-3. **Abre el panel.** Abre `app/index.html` en Chrome o Edge y conecta esa carpeta.
+1. **Ejecuta el instalador.** Lanza `./install.sh` (o haz doble clic en `hireframe.command` en macOS). Crea tu carpeta privada fuera del repositorio (`~/Documents/hireframe-private` por defecto, guardada en `~/.config/hireframe/config`), genera los paquetes `dist/skills/*.zip` para Claude y abre una guía paso a paso. Añade `--claude-code` si usas Claude Code.
+2. **Escribe Start.** En un Proyecto de Claude (adjuntando los `.zip` de `dist/skills/` y tu CV) o en Claude Code, escribe `Start`. Contesta unos 15 minutos de preguntas para rellenar los archivos de tu carpeta privada.
+3. **Abre el panel.** `hireframe.command` (o `python3 scripts/serve.py`) abre el panel en cualquier navegador, ya conectado a tu carpeta privada.
 
 Pasos completos, con lo que deberías ver en cada uno: [docs/setup.es.md](docs/setup.es.md).
 
 ## Privado por diseño, y claro sobre dónde está la línea
 
-- **Solo en tu ordenador:** el panel, tu tracker y tu carpeta privada. El panel no hace peticiones de red, no tiene cuentas ni analítica. Cargamos nueve páginas y registramos las peticiones para comprobarlo.
+- **Solo en tu ordenador:** el panel, tu tracker y tu carpeta privada (`~/Documents/hireframe-private`, fuera del repo para que `git pull` nunca toque tus datos). Al arrancarlo con `hireframe.command` o `scripts/serve.py`, un micro-servidor local en Python (`127.0.0.1`) conecta tu navegador con esa carpeta mediante un token aleatorio por sesión. No hace peticiones externas de red, no tiene cuentas ni analítica.
 - **En tu cuenta de Claude:** lo que escribas o subas al Proyecto lo procesa Claude según los ajustes de privacidad de tu cuenta. Tú decides qué entra, y `hireframe-start` te pregunta al principio qué dejar fuera.
 - **El asistente nunca** envía una candidatura, manda un mensaje, crea una cuenta ni se inventa un dato sobre ti.
 
@@ -47,15 +47,15 @@ Lee [docs/privacy.es.md](docs/privacy.es.md) (dos minutos).
 | Qué es | Cinco habilidades de Claude (o los mismos playbooks en markdown) que convierten un Proyecto de Claude o Claude Code en un asistente de búsqueda | Una página en tu navegador que muestra tu tracker y te da pequeñas herramientas |
 | Dónde vive | `skills/`, `AGENTS.md`, `playbooks/`, `templates/`, `scripts/` | `app/` |
 | Qué hace | Busca y filtra ofertas, comprueba los filtros, adapta CVs desde tus datos, rellena formularios y se detiene antes de enviar, lee tu exportación de correo para encontrar respuestas | Embudo y probabilidades, tracker, actualizaciones paso a paso, propuestas, borradores de seguimiento, revisión semanal |
-| Necesita | Una cuenta de Claude con Proyectos | Un navegador. Chrome o Edge para guardar en tu archivo |
+| Necesita | Una cuenta de Claude con Proyectos (o Claude Code / agente local) | Cualquier navegador (con `hireframe.command` o `scripts/serve.py`), o Chrome/Edge si abres `app/index.html` directamente |
 
 Comparten un archivo, `tracker.csv`. El asistente escribe propuestas. Tú las aceptas en el panel. Ninguno trabaja a tus espaldas.
 
 ## Elige tu camino
 
-- **Quiero el asistente.** Sigue [docs/setup.es.md](docs/setup.es.md), pasos 1 a 8. Instala cinco habilidades, crea un Proyecto y escribe `Start`. Sin código. Antes, lee [cuánto de tu plan de Claude consume esto](docs/usage.es.md).
-- **Uso Claude Code.** La misma guía, "Otras formas de usarlo".
-- **Solo quiero el panel.** Abre la [demo](https://joselblas.github.io/hireframe/app/) o abre `app/index.html` en Chrome o Edge y pulsa **Connect folder** (columnas en `app/README.md`).
+- **Quiero el asistente.** Ejecuta `./install.sh` (o `hireframe.command` en macOS) y sigue [docs/setup.es.md](docs/setup.es.md). Instala los `.zip` de `dist/skills/`, crea un Proyecto y escribe `Start`. Antes, lee [cuánto de tu plan de Claude consume esto](docs/usage.es.md).
+- **Uso Claude Code o agentes locales.** Ejecuta `./install.sh --claude-code` (consulta `AGENTS.md` y `CLAUDE.md` en tu carpeta privada).
+- **Solo quiero el panel.** Abre la [demo](https://joselblas.github.io/hireframe/app/), ejecuta `hireframe.command` / `python3 scripts/serve.py`, o abre `app/index.html` en Chrome o Edge y pulsa **Connect folder** (columnas en `app/README.md`).
 
 ## Principios
 
