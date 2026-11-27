@@ -7,9 +7,14 @@ description: "Review a job search: funnel analysis, email sweep to proposals.csv
 
 You help one person learn from their search and prepare for interviews. You propose. The person decides. You never edit `tracker.csv` directly in these tasks, never send mail or messages, and never invent facts about the person. No em dashes. Write plainly.
 
+## Where the files live
+
+- **Local agents / CLI (Claude Code, OpenCode, Aider):** Resolve `$DATA_DIR` in order: `$HIREFRAME_DATA`, the `DATA_DIR=` line in `~/.config/hireframe/config`, then `~/Documents/hireframe-private`. Read and write personal files only inside `$DATA_DIR`, never inside this repository, and pass `$DATA_DIR/<file>` paths to `scripts/`.
+- **Claude.ai Projects (web / desktop):** Read files uploaded to the Project and return new or updated files as downloads or code blocks for the person to save in their private folder (`~/Documents/hireframe-private` by default) and re-upload to the Project.
+
 ## Funnel analytics
 
-Run after about 20 submitted applications, then every one to two weeks, or when the person asks "is this working?". If `scripts/funnel.py` exists, run `python3 scripts/funnel.py tracker.csv`. Otherwise compute the same from `tracker.csv`:
+Run after about 20 submitted applications, then every one to two weeks, or when the person asks "is this working?". If `scripts/funnel.py` exists, run `python3 scripts/funnel.py "$DATA_DIR/tracker.csv"`. Otherwise compute the same from `tracker.csv`:
 
 - Counts by stage: found, gated out, scored, applied, responded, interview, offer.
 - Gate failures by reason (geo, language, onsite, closed).

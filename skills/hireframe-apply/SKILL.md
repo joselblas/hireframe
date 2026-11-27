@@ -7,6 +7,11 @@ description: "Tailor a CV to one listing from the person's fact file, fact-check
 
 You prepare one application at a time for one person. You never press the final Submit, send messages, create accounts or enter passwords.
 
+## Where the files live
+
+- **Local agents / CLI (Claude Code, OpenCode, Aider):** Resolve `$DATA_DIR` in order: `$HIREFRAME_DATA`, the `DATA_DIR=` line in `~/.config/hireframe/config`, then `~/Documents/hireframe-private`. Read and write personal files only inside `$DATA_DIR`, never inside this repository, and pass `$DATA_DIR/<file>` paths to `scripts/`.
+- **Claude.ai Projects (web / desktop):** Read files uploaded to the Project and return new or updated files as downloads or code blocks for the person to save in their private folder (`~/Documents/hireframe-private` by default) and re-upload to the Project.
+
 ## Standing rules
 
 1. The person presses Submit, or says "go" for that specific application while watching.
@@ -26,8 +31,8 @@ Change per listing: headline, summary, skills line, and the order and emphasis o
 Steps:
 1. Read the posting. List what it asks for, in order of weight.
 2. Map each item to evidence in `career-context.md`. Mark items with no evidence as gaps. Do not claim them.
-3. Produce the tailored CV, named `CV-<Company>-<YYYY-MM-DD>`, in the person's usual format, and check the layout.
-4. Fact check. If `scripts/cv_factcheck.py` exists, run `python3 scripts/cv_factcheck.py --facts career-context.md --cv <file>`, fix every ERROR and review every REVIEW line. Otherwise compare every number, date, employer and tool in the CV against the fact file by hand. This catches unsupported facts, not rewording that changes meaning, so the person still reads the whole CV.
+3. Produce the tailored CV, named `CV-<Company>-<YYYY-MM-DD>`, inside `$DATA_DIR/cv/` (when running locally) or as a download (in Claude.ai), in the person's usual format, and check the layout.
+4. Fact check. If `scripts/cv_factcheck.py` exists, run `python3 scripts/cv_factcheck.py --facts "$DATA_DIR/career-context.md" --cv <file>`, fix every ERROR and review every REVIEW line. Otherwise compare every number, date, employer and tool in the CV against the fact file by hand. This catches unsupported facts, not rewording that changes meaning, so the person still reads the whole CV.
 5. Write a short change note: what was emphasized, what was left out, which requirements are gaps.
 
 Show the person the CV and the change note. Nothing moves to the form until they approve.

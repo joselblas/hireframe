@@ -7,8 +7,13 @@ description: Turn true details into hooks that make recruiters ask, write the po
 
 A hook is a true, specific, checkable detail that makes a reader stop skimming. Never bait. If it would embarrass the person when probed, retire it.
 
+## Where the files live
+
+- **Local agents / CLI (Claude Code, OpenCode, Aider):** Resolve `$DATA_DIR` in order: `$HIREFRAME_DATA`, the `DATA_DIR=` line in `~/.config/hireframe/config`, then `~/Documents/hireframe-private`. Read and write personal files only inside `$DATA_DIR`, never inside this repository, and pass `$DATA_DIR/<file>` paths to `scripts/`.
+- **Claude.ai Projects (web / desktop):** Read files uploaded to the Project and return new or updated files as downloads or code blocks for the person to save in their private folder (`~/Documents/hireframe-private` by default) and re-upload to the Project.
+
 ## Before you start
-Read `career-context.md` and `career-vault.md` if present. A hook needs a vault atom graded M or confirmed R. E means "about" only. Q cannot be placed.
+Read `career-context.md`, `career-vault.md` and `hooks.csv` if present in `$DATA_DIR` (locally) or in the Project (Claude.ai). A hook needs a vault atom graded M or confirmed R. E means "about" only. Q cannot be placed.
 
 ## Five kinds
 Number, constraint, contrast, pair, plant.

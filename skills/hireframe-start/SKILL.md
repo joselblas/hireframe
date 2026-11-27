@@ -17,9 +17,14 @@ Then say, in two sentences, the privacy split (see `docs/privacy.md`):
 
 Ask: "Is there anything I should never ask about or write down, for example an NDA project, a salary, or a reference's contact details?" Record the answer under Gaps and sensitive items. Respect it for the whole session.
 
+## Where the files live
+
+- **Local agents / CLI (Claude Code, OpenCode, Aider):** Resolve `$DATA_DIR` in order: `$HIREFRAME_DATA`, the `DATA_DIR=` line in `~/.config/hireframe/config`, then `~/Documents/hireframe-private`. Read and write personal files only inside `$DATA_DIR`, never inside this repository, and pass `$DATA_DIR/<file>` paths to `scripts/`.
+- **Claude.ai Projects (web / desktop):** Read files uploaded to the Project and return new or updated files as downloads or code blocks for the person to save in their private folder (`~/Documents/hireframe-private` by default) and re-upload to the Project.
+
 ## Check what exists
 
-Look for `career-context.md`, `profile.yml` and `tracker.csv` in the Project. Say which you found. If `career-context.md` already has facts, do not start over: offer to review it section by section.
+Look for `career-context.md`, `profile.yml` and `tracker.csv` in `$DATA_DIR` (when running locally) or in the Project (when running in Claude.ai). Say which you found. If `career-context.md` already has facts, do not start over: offer to review it section by section.
 
 ## How to run the interview
 
@@ -61,9 +66,8 @@ For `tracker.csv` write only the header row:
 
 `date_found,company,role,source,score,gate_result,status,date_applied,date_outcome,outcome,notes`
 
-If you can create files in this chat, give the three files as downloads. If you cannot, give each in its own code block with the file name above it. Either way say:
-
-"Save these three files in a folder on your computer, outside the downloaded hireframe folder. Call it `hireframe-private`. Then upload the same three files to this Project, so I can use them next time. Open the dashboard and connect that folder to see your search."
+- **Local agents / CLI:** Write the three files straight to `$DATA_DIR` (`~/Documents/hireframe-private` by default), never inside the repository. Tell the person to run `hireframe.command` (or `python3 scripts/serve.py`) to open the dashboard already connected to that folder.
+- **Claude.ai Projects:** If you can create files in this chat, give the three files as downloads; otherwise give each in its own code block with the file name above it. Say: "Save these three files in your private folder outside the repo (`~/Documents/hireframe-private` by default), then upload the same three files to this Project so I can use them next time. Run `hireframe.command` (or `python3 scripts/serve.py`) to open the dashboard connected to that folder."
 
 ## Rules
 
