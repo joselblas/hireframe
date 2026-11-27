@@ -8,15 +8,15 @@ Versión en inglés: [privacy.md](privacy.md).
 
 | Qué | Dónde vive | Qué sale de tu ordenador |
 |---|---|---|
-| El panel (`app/`) | Tu navegador, desde un archivo o desde la página de demo | Nada. Sin analítica, sin cuentas, sin fuentes ni scripts de otros sitios |
-| `tracker.csv`, `proposals.csv`, `career-vault.md`, `hooks.csv` | La carpeta `hireframe-private` que elijas | Nada |
+| El panel (`app/`) | Tu navegador, mediante `hireframe.command` / `scripts/serve.py` (`127.0.0.1`), desde un archivo o desde la página de demo | Nada externo. Sin analítica, sin cuentas, sin fuentes ni scripts de otros sitios |
+| `tracker.csv`, `proposals.csv`, `career-vault.md`, `hooks.csv` | Fuera del repo en `~/Documents/hireframe-private` por defecto (ruta guardada en `~/.config/hireframe/config`) | Nada |
 | Los scripts (`scripts/`) | Tu terminal | Solo `liveness.py`, que pregunta a APIs públicas de portales de empleo si una oferta sigue abierta |
 | Ajustes del panel (tema, idioma, tu nombre para los borradores de seguimiento, marcas en Proof) | El almacenamiento local de tu navegador, en este ordenador | Nada |
-| El permiso de carpeta | Tu navegador, en este ordenador | Nada |
+| El servidor local (`scripts/serve.py`) y el enlace de carpeta | Solo loopback (`127.0.0.1`) con un token aleatorio por sesión, o permiso de carpeta del navegador | Nada sale de tu ordenador |
 
-Cómo lo comprobamos: cargamos nueve páginas del panel y registramos todas las peticiones de red. Hubo cuatro, todas a archivos del propio panel. El código no tiene `fetch`, ni `XMLHttpRequest`, ni beacons. Puedes repetirlo: abre la página, abre las herramientas de desarrollo del navegador, elige **Network**, recarga y mira la lista.
+Cómo lo comprobamos: al abrirlo directamente como archivo, cargamos nueve páginas del panel y registramos todas las peticiones de red; hubo cuatro, todas a archivos locales del propio panel, sin `fetch` externos, `XMLHttpRequest` ni beacons. Al arrancarlo con `hireframe.command` o `scripts/serve.py`, la página usa `fetch` exclusivamente contra el servidor local de loopback (`127.0.0.1`) con un token aleatorio por sesión y validación de `Host`/`Origin` para leer y escribir los archivos permitidos de tu carpeta privada. Puedes comprobarlo en las herramientas de desarrollo del navegador en **Network**.
 
-Una salvedad. Si abres la demo en `joselblas.github.io`, la propia página se carga desde GitHub, como cualquier web. Tu tracker nunca se envía allí. Para evitar incluso eso, descarga el repo y abre `app/index.html`.
+Una salvedad. Si abres la demo en `joselblas.github.io`, la propia página se carga desde GitHub, como cualquier web. Tu tracker nunca se envía allí. Para evitar incluso eso, ejecuta `hireframe.command` / `scripts/serve.py` en local o abre `app/index.html`.
 
 ## Capa 2: el asistente
 
