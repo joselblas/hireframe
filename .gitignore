@@ -25,3 +25,4 @@ data/
 
 # Built by install.sh
 dist/
+.aider*
