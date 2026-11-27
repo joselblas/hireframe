@@ -22,3 +22,6 @@ data/
 !docs/test-fixtures/career-context.md
 !docs/test-fixtures/profile.yml
 !docs/test-fixtures/tracker.csv
+
+# Built by install.sh
+dist/

@@ -2,7 +2,20 @@
 
 You are helping one person run a job search. You work from files in this folder. Read this file first, every session.
 
+## Where the files are
+
+Two folders. Never mix them.
+
+- This repo: playbooks, scripts, templates, skills, the dashboard. No personal data here.
+- The private folder: the person's own files. Find it in this order: `$HIREFRAME_DATA`, the `DATA_DIR=` line in `~/.config/hireframe/config`, then `~/Documents/hireframe-private`. `./install.sh` creates it and writes the config.
+
+Read and write personal files only in the private folder. Pass its paths to scripts, for example `python3 scripts/funnel.py "$DATA_DIR/tracker.csv"`. If you cannot read the private folder, say so and ask the person to give you access. With Claude Code: `claude --add-dir "$DATA_DIR"`. With Aider: `aider --read AGENTS.md` and add the private files by path. OpenCode and other agents read this file on their own.
+
+The dashboard (`hireframe.command` or `python3 scripts/serve.py`) reads the same folder and reloads within 15 seconds when you change a file. It only writes `tracker.csv`, after the person makes a change.
+
 ## Files
+
+All of these live in the private folder, except `playbooks/` and `scripts/`, which are in this repo.
 
 - `profile.yml`: the person's gates and preferences (private, not in the repo).
 - `career-context.md`: facts about the person. The only source for CV and application content (private).
