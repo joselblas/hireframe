@@ -8,15 +8,15 @@ Spanish version: [privacy.es.md](privacy.es.md).
 
 | Thing | Where it lives | What leaves your computer |
 |---|---|---|
-| The dashboard (`app/`) | Your browser, running from a file or from the demo page | Nothing. No analytics, no accounts, no fonts or scripts from other sites |
-| `tracker.csv`, `proposals.csv`, `career-vault.md`, `hooks.csv` | The `hireframe-private` folder you choose | Nothing |
+| The dashboard (`app/`) | Your browser, via `hireframe.command` / `scripts/serve.py` (`127.0.0.1`), from a file, or from the demo page | Nothing external. No analytics, no accounts, no fonts or scripts from other sites |
+| `tracker.csv`, `proposals.csv`, `career-vault.md`, `hooks.csv` | Outside the repo at `~/Documents/hireframe-private` by default (path stored in `~/.config/hireframe/config`) | Nothing |
 | The scripts (`scripts/`) | Your terminal | Only `liveness.py`, which asks public job-board APIs whether a posting is open |
 | Settings in the dashboard (theme, language, your name for follow-up drafts, ticks in Proof) | Your browser's local storage on this computer | Nothing |
-| The folder permission | Your browser, on this computer | Nothing |
+| The local server (`scripts/serve.py`) and folder link | Loopback only (`127.0.0.1`) with a per-session random token, or browser file handle | Nothing leaves your computer |
 
-How we checked: we loaded nine dashboard pages and recorded every network request. There were four, all to the dashboard's own files. The code has no `fetch`, no `XMLHttpRequest` and no beacon. You can repeat it: open the page, open the browser's developer tools, choose **Network**, reload, and look at the list.
+How we checked: when opened directly as a file, we loaded nine dashboard pages and recorded every network request; there were four, all to the dashboard's own local files, with no external `fetch`, `XMLHttpRequest` or beacon. When launched via `hireframe.command` or `scripts/serve.py`, the page uses `fetch` strictly against the local loopback server (`127.0.0.1`) with a random per-session token and `Host`/`Origin` validation to read and write whitelisted files in your private folder. You can verify this in your browser's developer tools under **Network**.
 
-One caveat. If you open the live demo at `joselblas.github.io`, the page itself is loaded from GitHub, as any web page is. Your tracker is never sent there. To avoid even that, download the repo and open `app/index.html`.
+One caveat. If you open the live demo at `joselblas.github.io`, the page itself is loaded from GitHub, as any web page is. Your tracker is never sent there. To avoid even that, run `hireframe.command` / `scripts/serve.py` locally or open `app/index.html`.
 
 ## Layer 2: the assistant
 
