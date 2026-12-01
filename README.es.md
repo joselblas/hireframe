@@ -1,114 +1,138 @@
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="design/brand/assets/wordmark-dark.svg"><img src="design/brand/assets/wordmark-light.svg" alt="hireframe" height="64"></picture></p>
 
-# hireframe: el kit abierto de búsqueda de empleo para diseñadores, hecho con Claude
+# hireframe: el kit de búsqueda de empleo con IA para diseñadores
 
-*Find a job. Keep your head.* **hireframe** es el kit de búsqueda de empleo con IA para diseñadores: hire + wireframe (contratar + boceto). Antes se llamaba `jobops-kit`, y durante unos días FaiND. El 18 de noviembre de 2026 todo pasó a un solo nombre: si instalaste habilidades `jobops-` o `faind-`, quítalas en Ajustes, Habilidades y añade las carpetas `hireframe-`. Tu carpeta privada y tus archivos siguen funcionando igual.
+*Encuentra trabajo. Sin perder la cabeza.* hireframe lleva una búsqueda de empleo cuidadosa y privada en tu propio ordenador. Cada mañana te deja hasta cinco ofertas que encajan con tu CV, con los CV adaptados listos. Rellena los formularios. **Tú lo revisas todo y pulsas Enviar.** Nunca se inventa nada sobre ti.
 
-Para diseñadores UX, UI y de producto que nunca han usado Git, código ni un agente de IA. No necesitas nada de eso para empezar.
+Para diseñadores UX, UI y de producto que nunca han usado Git, código ni un agente de IA. Funciona con Claude, Codex, Gemini o un modelo que corre en tu propio ordenador.
 
-Una forma tranquila y cuidadosa de llevar una búsqueda de trabajo remoto con Claude. **Todo es contexto, escrito en texto.** Tú controlas todo lo que sale de tus manos.
+[English](README.md) · [Demo](https://joselblas.github.io/hireframe/app/) · [Instalación](https://joselblas.github.io/hireframe/setup/) · [Historia](https://joselblas.github.io/hireframe/story/es/) · [Privacidad](docs/privacy.es.md) · [Modelos](docs/models.es.md)
 
-[English](README.md)
+![Hoy: cinco ofertas listas para enviar](docs/screenshots/today-es.png)
 
-**Por qué existe.** Soy diseñador UX. Usé IA para buscar trabajo y los resultados fueron pobres: muchos rechazos, y algunas candidaturas preguntaban cómo uso la IA en mi trabajo. Veía repos con decenas de miles de estrellas, un estudio entero de agentes o un flujo de contenido en una caja, y quise añadir lo que sé de UX a algo así: una herramienta útil desde el primer día, no un ejemplo, y fácil para creativos sin base de IA. Esto es eso, hecho con Claude y usado en mi propia búsqueda. También es mi portfolio. [Lee la historia](https://joselblas.github.io/hireframe/story/es/).
+## Instalación en un paso
 
-En mi propia búsqueda hasta ahora (del 3 de agosto al 16 de noviembre de 2026): 202 ofertas registradas, 65 frenadas en un filtro, 105 candidaturas, 53 rechazos (2 automáticos, uno después de una llamada de entrevista) y 1 llamada de entrevista. Son datos de una sola persona y la herramienta no arregló el mercado. Hizo la búsqueda más clara.
+macOS o Linux, en Terminal:
 
-Creado por [Jose L. Blas](https://joselblas.com), diseñador de producto, durante una búsqueda real de roles remotos desde España. Sin framework, sin servidor externo, sin telemetría en el panel.
+```sh
+curl -fsSL https://raw.githubusercontent.com/joselblas/hireframe/master/install.sh | bash
+```
 
-**[Configúralo en 15 minutos](https://joselblas.github.io/hireframe/setup/)** ([versión en texto](docs/setup.es.md)) · [Demo](https://joselblas.github.io/hireframe/app/) · [Diseño e historia](https://joselblas.github.io/hireframe/design/) · [Design system](docs/design-system.es.md) · [Marca](docs/brand.es.md) · [Privacidad](docs/privacy.es.md)
+Windows (beta), en PowerShell:
 
-![Resumen](docs/screenshots/overview-light.png)
+```powershell
+irm https://raw.githubusercontent.com/joselblas/hireframe/master/install.ps1 | iex
+```
 
-## Todo es contexto
+¿Ya tienes la carpeta descargada? Haz doble clic en `hireframe.command` (Mac) o ejecuta `./install.sh`.
 
-No escribes código ni configuras nada. Claude trabaja a partir de unos pocos archivos de texto: quién eres (`career-context.md`), qué quieres (`profile.yml`) y qué has hecho hasta ahora (`tracker.csv`). No los rellenas a mano. Escribe `Start` y Claude te entrevista, te enseña cada dato antes de guardarlo y escribe los tres archivos. Cambias un archivo, cambias lo que hace Claude. Así trabaja también un desarrollador de IA, y ahora así trabajas tú.
+La instalación tarda unos dos minutos y hace algunas preguntas con respuestas por defecto razonables (añade `--yes` para aceptarlas todas: `curl ... | bash -s -- --yes`). Necesita Python 3.8 o superior, que macOS te ofrece instalar.
 
-## Empieza en tres movimientos
+## Qué pasa
 
-1. **Ejecuta el instalador.** Lanza `./install.sh` (o haz doble clic en `hireframe.command` en macOS). Crea tu carpeta privada fuera del repositorio (`~/Documents/hireframe-private` por defecto, guardada en `~/.config/hireframe/config`), genera los paquetes `dist/skills/*.zip` para Claude y abre una guía paso a paso. Añade `--claude-code` si usas Claude Code.
-2. **Escribe Start.** En un Proyecto de Claude (adjuntando los `.zip` de `dist/skills/` y tu CV) o en Claude Code, escribe `Start`. Contesta unos 15 minutos de preguntas para rellenar los archivos de tu carpeta privada.
-3. **Abre el panel.** `hireframe.command` (o `python3 scripts/serve.py`) abre el panel en cualquier navegador, ya conectado a tu carpeta privada.
+1. **Mira tu ordenador.** Qué agentes tienes (Claude Code, Codex CLI, Gemini CLI, OpenCode, Goose, Aider), qué modelos locales están en marcha (Ollama, LM Studio, llama.cpp), tus navegadores, tu correo y tu programador de tareas.
+2. **Lo prepara todo.** Una carpeta privada fuera del repo (`~/hireframe-private`), las instrucciones para el agente dentro, las skills para Claude Code, los zip de skills para Claude en la web, un comando `hireframe` y una ejecución diaria en tu ordenador (launchd, systemd, cron o el Programador de tareas).
+3. **Abre el panel** en tu propio ordenador, en `127.0.0.1`. No se sube nada.
+4. **`hireframe start`: te conoce** (unos 15 minutos). Lee tu CV y tu portafolio, te pide confirmar cada dato y escribe tu archivo de datos. Revisa el CV y el portafolio y te recomienda qué arreglar primero.
+5. **Investiga dónde buscar** para tu tipo de trabajo, región e idioma: páginas de empleo de empresas, portales especializados, portales de remoto. Van a `sources.csv`, que tú apruebas.
+6. **Cada mañana busca y filtra ofertas.** Lee las fuentes, aplica primero los filtros (remoto, región, idioma, empresas descartadas) como reglas fijas con la cita como prueba, puntúa el encaje con tu CV y se queda con las cinco mejores. Menos si solo hay menos buenas.
+7. **`hireframe apply`: abre los formularios y los rellena**, de uno en uno, y se detiene antes de Enviar. Tú lees cada respuesta y pulsas el botón.
+8. **Mantiene tu CV honesto y al día.** Cuando las ofertas piden una y otra vez algo que tus datos no mencionan, te pregunta si lo tienes. No añade nada hasta que lo confirmas con tus palabras.
+9. **Te ayuda con el seguimiento.** Recordatorios a los 14 y 30 días, borradores para recruiters y responsables de contratación, y respuestas encontradas en tu correo (a mano, con una exportación del buzón o con un conector de Gmail). Cada mensaje lo envías tú.
+10. **Lo registra todo** en `activity.csv` y lo muestra en el panel, en Actividad.
+11. **Te ayuda a mantener la cabeza clara.** Un punto de vista breve al día, según tu semana, o el modo que elijas: estoico, ikigai, pensamiento crítico, equilibrio vital, socrático, pragmático y otros. No es terapia, y puedes desactivarlo.
 
-Pasos completos, con lo que deberías ver en cada uno: [docs/setup.es.md](docs/setup.es.md).
+## Cualquier IA, también en tu ordenador
 
-## Privado por diseño, y claro sobre dónde está la línea
+| Tienes | Qué hace la búsqueda diaria | Adónde van tus datos |
+|---|---|---|
+| Claude Code, Codex CLI o Gemini CLI | El agente, siguiendo `playbooks/daily.md` | A ese proveedor, según la configuración de tu cuenta |
+| OpenCode, Goose o Aider con Ollama o LM Studio | El agente, con tu modelo local | A ningún sitio. Se queda en tu ordenador |
+| Solo Ollama, LM Studio o llama.cpp | hireframe lite: fuentes, filtros fijos, puntuación con tu modelo | A ningún sitio |
+| Nada todavía | hireframe lite con una puntuación aproximada, o Claude en la web con los zip | A ningún sitio, o a Claude según tu cuenta |
 
-- **Solo en tu ordenador:** el panel, tu tracker y tu carpeta privada (`~/Documents/hireframe-private`, fuera del repo para que `git pull` nunca toque tus datos). Al arrancarlo con `hireframe.command` o `scripts/serve.py`, un micro-servidor local en Python (`127.0.0.1`) conecta tu navegador con esa carpeta mediante un token aleatorio por sesión. No hace peticiones externas de red, no tiene cuentas ni analítica.
-- **En tu cuenta de Claude:** lo que escribas o subas al Proyecto lo procesa Claude según los ajustes de privacidad de tu cuenta. Tú decides qué entra, y `hireframe-start` te pregunta al principio qué dejar fuera.
-- **El asistente nunca** envía una candidatura, manda un mensaje, crea una cuenta ni se inventa un dato sobre ti.
+Con `PRIVACY=local-only` (lo normal si no tienes un agente en la nube), el código se niega a enviar tus archivos a cualquier modelo que no esté en tu ordenador. Detalles y modelos recomendados: [docs/models.es.md](docs/models.es.md).
+
+## Comandos
+
+| Comando | Qué hace |
+|---|---|
+| `hireframe start` | Entrevista inicial, revisión de CV y portafolio, fuentes |
+| `hireframe daily` | La ejecución de hoy (el programador la hace por ti) |
+| `hireframe apply` | Rellenar los formularios de hoy, parando antes de Enviar |
+| `hireframe serve` | Abrir el panel |
+| `hireframe remind` | Lo pendiente hoy |
+| `hireframe doctor` | Lo que hireframe ha encontrado en tu ordenador, y tu configuración |
+| `hireframe model` | Elegir o probar el modelo, local o en la nube |
+| `hireframe schedule install / status / remove` | La ejecución diaria |
+
+La configuración está en `~/.config/hireframe/config`. Cambia una línea y hireframe la sigue.
+
+## Privado por diseño, honesto sobre dónde está el límite
+
+- **En tu ordenador:** el panel, tu carpeta privada, la ejecución diaria, los filtros y, con un modelo local, la puntuación. El servidor del panel solo escucha en `127.0.0.1`, con un token aleatorio por sesión. Sin cuentas, sin analítica, sin telemetría.
+- **Fuentes:** la ejecución diaria descarga ofertas públicas de las fuentes que has aprobado. No se les envía nada sobre ti.
+- **Con un agente o modelo en la nube:** lo que lee lo procesa ese proveedor según la configuración de tu cuenta. Lo eliges al instalar, y puedes pasar a local cuando quieras con `hireframe model`.
+- **Nunca, en ningún modo:** enviar una candidatura, mandar un mensaje, crear una cuenta, escribir una contraseña o inventar un dato.
 
 Lee [docs/privacy.es.md](docs/privacy.es.md) (dos minutos).
 
-## Dos partes, una búsqueda
+## El panel
 
-| | El kit de Claude | El panel |
+Claro por defecto con opción oscura, en inglés y español, usable con teclado y lector de pantalla (las comprobaciones de axe-core pasan en todas las páginas, WCAG 2.1 AA).
+
+| Hoy | Actividad | Oscuro |
 |---|---|---|
-| Qué es | Cinco habilidades de Claude (o los mismos playbooks en markdown) que convierten un Proyecto de Claude o Claude Code en un asistente de búsqueda | Una página en tu navegador que muestra tu tracker y te da pequeñas herramientas |
-| Dónde vive | `skills/`, `AGENTS.md`, `playbooks/`, `templates/`, `scripts/` | `app/` |
-| Qué hace | Busca y filtra ofertas, comprueba los filtros, adapta CVs desde tus datos, rellena formularios y se detiene antes de enviar, lee tu exportación de correo para encontrar respuestas | Embudo y probabilidades, tracker, actualizaciones paso a paso, propuestas, borradores de seguimiento, revisión semanal |
-| Necesita | Una cuenta de Claude con Proyectos (o Claude Code / agente local) | Cualquier navegador (con `hireframe.command` o `scripts/serve.py`), o Chrome/Edge si abres `app/index.html` directamente |
+| ![Hoy](docs/screenshots/today-es.png) | ![Actividad](docs/screenshots/activity-light.png) | ![Oscuro](docs/screenshots/today-dark.png) |
 
-Comparten un archivo, `tracker.csv`. El asistente escribe propuestas. Tú las aceptas en el panel. Ninguno trabaja a tus espaldas.
+- **Hoy**: hasta cinco ofertas con puntuación, filtros, encaje, hueco y el CV adaptado; recordatorios; habilidades a revisar; un punto de vista.
+- **Resumen**: embudo, probabilidad de entrevista con un rango honesto, encaje, puntuación frente a resultado, fuentes.
+- **Seguimiento**: cada oferta vista, editable, guardada directamente en tu archivo.
+- **Registrar novedad**, **Retomar contacto**, **Cambios propuestos**, **CV y portafolio**, **Pruebas**, **Revisión semanal**, **Actividad**, **Calma**.
 
-## Elige tu camino
+## Por dentro
 
-- **Quiero el asistente.** Ejecuta `./install.sh` (o `hireframe.command` en macOS) y sigue [docs/setup.es.md](docs/setup.es.md). Instala los `.zip` de `dist/skills/`, crea un Proyecto y escribe `Start`. Antes, lee [cuánto de tu plan de Claude consume esto](docs/usage.es.md).
-- **Uso Claude Code o agentes locales.** Ejecuta `./install.sh --claude-code` (consulta `AGENTS.md` y `CLAUDE.md` en tu carpeta privada).
-- **Solo quiero el panel.** Abre la [demo](https://joselblas.github.io/hireframe/app/), ejecuta `hireframe.command` / `python3 scripts/serve.py`, o abre `app/index.html` en Chrome o Edge y pulsa **Connect folder** (columnas en `app/README.md`).
+Todo es contexto, escrito como texto. Claude o cualquier agente trabaja con archivos sencillos: quién eres (`career-context.md`), qué buscas (`profile.yml`), qué has hecho (`tracker.csv`), dónde buscar (`sources.csv`). Cambia un archivo y cambia lo que pasa.
+
+| Parte | Dónde |
+|---|---|
+| Reglas para cualquier agente | `AGENTS.md` |
+| Guías: inicio, diaria, búsqueda, filtros, CV y portafolio, candidatura, correo, contacto, recordatorios, perspectiva | `playbooks/` |
+| Skills de Claude (las mismas guías, resumidas) | `skills/`, comprimidas en `dist/skills/` por el instalador |
+| Scripts, solo biblioteca estándar de Python | `scripts/` |
+| Panel, sin framework | `app/` |
+| Pruebas | `python3 -m unittest discover tests` |
 
 ## Principios
 
-- **Primero los filtros, luego la puntuación.** Modo remoto, geografía, idioma, permiso de trabajo y legitimidad se comprueban en la página de la propia empresa, con prueba citada, antes de tocar ningún CV.
-- **Solo hechos.** Cada CV y cada respuesta sale de un archivo, `career-context.md`. Un script marca los números, fechas y nombres que no contiene.
-- **Funciona desde fuera de EE. UU.** Las listas de países y la ubicación de la entidad se verifican, no se suponen por la palabra "remote".
-- **Honesto con los huecos.** Los huecos de encaje se dicen, no se suavizan.
-- **El botón lo pulsas tú.** El asistente no envía, no manda mensajes, no crea cuentas y no escribe contraseñas. No se inventa nada sobre ti.
-
-## Las habilidades
-
-| Habilidad | Qué cubre |
-|---|---|
-| `hireframe-start` | Entrevista inicial que escribe tus tres archivos de partida |
-| `hireframe-screen` | Explorar, filtros, comprobación de legitimidad, puntuación de encaje |
-| `hireframe-craft` | Auditar el CV maestro y el portfolio, y ajustarlos a cada oferta |
-| `hireframe-apply` | Adaptar el CV, comprobar los datos, rellenar el formulario y parar antes de enviar |
-| `hireframe-review` | Revisión del embudo, barrido de correo, valoraciones de encaje, banco de historias para entrevistas, bucle de aprendizaje |
-| `hireframe-perspective` | Filosofía, no frases de ánimo: otro punto de vista en las semanas duras, si lo quieres |
-
-Tres habilidades más recientes, `hireframe-vault` (la entrevista de excavación), `hireframe-hooks` (ganchos, posicionamiento, formatos de portfolio) y `hireframe-cv` (CV construido con datos graduados), están en `skills/` y todavía se están probando.
-
-Los playbooks siguen siendo la referencia completa y el camino para Claude Code. Para comprobar que las habilidades se portan bien, ejecuta la prueba de [docs/testing-skills.md](docs/testing-skills.md).
-
-## Qué hay en el panel
-
-Tarjetas redondeadas, menú a la izquierda, tema claro por defecto con opción oscura, inglés y español. Lee tu propio `tracker.csv` y no envía nada a ningún sitio.
-
-- **Overview**: embudo, probabilidad de entrevista en palabras claras, radar de encaje, puntuación frente a resultado, lista de espera.
-- **Tracker**: filtra, busca, ordena y edita. En Chrome o Edge guarda directamente en tu archivo.
-- **Log an update**: una pregunta por paso. Llegó una respuesta, envié una candidatura, hubo una entrevista.
-- **Follow-ups**: candidaturas en silencio durante tres semanas, cada una con un borrador corto. Lo copias y lo envías tú. La app no envía nada.
-- **Proposed updates**: el asistente lee tu exportación de correo y propone cambios con una cita como prueba. Aceptas u omites cada uno.
-- **CV and portfolio**: etiqueta cada candidatura con la versión de CV y el enfoque de portfolio usados y mira cuál recibe respuestas, con la advertencia de muestra pequeña.
-- **Weekly review**: cinco minutos tranquilos. La semana frente a la anterior, cerrar candidaturas muertas, una cosa que hiciste bien, un foco para la semana siguiente.
-- **Proof**: lista de seis puntos de lo que un reclutador puede encontrar sobre ti, tu archivo de datos de carrera por grado de evidencia y tu registro de ganchos. Todo se queda en el navegador.
-- **Steady** (vista previa): tu propia tasa base y una línea con humor seco tras un rechazo, con un borrador de petición de feedback que copias y envías tú.
+- **Filtros antes que puntuación.** Modalidad remota, geografía, idioma, permiso de trabajo y legitimidad, comprobados en la oferta de la propia empresa, con la cita, antes de tocar el CV.
+- **Solo hechos.** Cada CV y respuesta sale de `career-context.md`. `cv_factcheck.py` marca números, fechas y nombres que no estén ahí.
+- **Funciona fuera de EE. UU.** Las listas de países se comprueban, no se suponen por la palabra "remote".
+- **Honesto con los huecos.** Se dicen, no se suavizan. Cinco ofertas flojas no son mejores que dos buenas.
+- **El botón lo pulsas tú.** Siempre.
 
 ## Límites
 
-- `cv_factcheck.py` detecta números, fechas y nombres sin respaldo. No detecta una reformulación que cambie el sentido. Lee cada CV.
-- `liveness.py` usa APIs públicas de Greenhouse, Lever y Ashby. Otros sistemas suelen necesitar comprobación en navegador.
-- La automatización de formularios es frágil. Verifica los valores desde la página, no desde capturas.
-- El barrido de correo busca frases. Se le escapan respuestas. Úsalo como ayuda, no como juez.
-- Las muestras pequeñas engañan. Tus probabilidades en el panel llevan un rango por eso.
-- Ninguna herramienta arregla un portfolio débil ni un mal encaje. Esta evita que gastes esfuerzo en las ofertas equivocadas.
+- Las fuentes automáticas cubren Greenhouse, Lever, Ashby, Remotive, Remote OK y RSS. Otros portales necesitan un agente con navegador (`enabled=manual` en `sources.csv`).
+- Los filtros por reglas cubren los casos comunes. Los dudosos quedan como `unclear`, no como aprobados. Léelos.
+- Los modelos locales pequeños (menos de unos 14B parámetros) puntúan de forma irregular. El panel dice qué puntuación se usó.
+- Rellenar formularios necesita un agente con navegador. Sin él, `hireframe apply` te abre cada oferta.
+- `cv_factcheck.py` detecta números, fechas y nombres sin respaldo, no cambios de sentido al reescribir. Lee cada CV.
+- El instalador de Windows es nuevo y aún no se ha probado en Windows.
+- Ninguna herramienta arregla un portafolio flojo o un mal encaje. Esta evita que pierdas esfuerzo en las ofertas equivocadas.
+
+## Por qué existe
+
+Soy diseñador UX. Usé IA para buscar trabajo y los resultados fueron pobres: muchos rechazos, y candidaturas que preguntaban cómo uso la IA en mi trabajo. Quería llevar el oficio UX a los grandes repos de flujos con agentes y hacer algo útil desde el primer día, fácil para creativos sin experiencia en IA. Esto es eso, hecho con Claude y usado en mi propia búsqueda. También es mi portafolio. [Lee la historia](https://joselblas.github.io/hireframe/story/es/).
+
+Mi propia búsqueda, del 3 de agosto al 30 de noviembre de 2026: 402 ofertas registradas, 167 paradas en un filtro, 150 candidaturas, 68 rechazos, 1 entrevista. Datos de una persona. La herramienta no arregló el mercado. Hizo la búsqueda más clara.
+
+Hecho por [Jose L. Blas](https://joselblas.com), diseñador de producto, durante una búsqueda real de puestos en remoto desde España.
 
 ## Créditos y licencia
 
-Inspirado en el proyecto de código abierto [career-ops](https://github.com/career-ops-hq/career-ops), que sigue un enfoque parecido de markdown y línea de comandos, con un escáner mayor y un flujo de PDF. Este kit es un trabajo más pequeño e independiente con otro foco: filtros primero, comprobación geográfica para quien no vive en EE. UU. y verificación de datos del CV.
+Inspirado en [career-ops](https://github.com/career-ops-hq/career-ops), que sigue un enfoque parecido con markdown y línea de comandos. hireframe es un trabajo más pequeño e independiente con otro foco: filtros primero, comprobación de geografía para quien no está en EE. UU., CV comprobados, cualquier modelo incluidos los locales, y un panel tranquilo.
 
-Licencia MIT. Mira `LICENSE`.
+Licencia MIT. Ver `LICENSE`. Antes se llamaba `jobops-kit`: si instalaste skills `jobops-` o `faind-`, quítalas; tu carpeta privada sigue funcionando.
 
-## Comunidad
-
-[Cómo contribuir](CONTRIBUTING.md) · [Código de conducta](CODE_OF_CONDUCT.md) · [Política de seguridad](SECURITY.md) · [Declaración de accesibilidad](ACCESSIBILITY.md) (en inglés)
+[Contribuir](CONTRIBUTING.md) · [Código de conducta](CODE_OF_CONDUCT.md) · [Seguridad](SECURITY.md) · [Accesibilidad](ACCESSIBILITY.md) · [Auditoría, diciembre 2026](docs/audit-2026-12.md)

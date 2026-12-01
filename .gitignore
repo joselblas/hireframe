@@ -2,6 +2,14 @@
 profile.yml
 career-context.md
 tracker.csv
+sources.csv
+candidates.csv
+shortlist.csv
+today.json
+activity.csv
+settings.json
+proposals.csv
+mail-inbox/
 cv/
 logs/
 stories/
@@ -22,6 +30,7 @@ data/
 !docs/test-fixtures/career-context.md
 !docs/test-fixtures/profile.yml
 !docs/test-fixtures/tracker.csv
+!templates/sources.example.csv
 
 # Built by install.sh
 dist/

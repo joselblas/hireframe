@@ -16,8 +16,8 @@ Safety:
 - Listens on 127.0.0.1 only. Host and Origin headers must match, which blocks
   DNS rebinding and other sites calling the API.
 - A random token is made at each start. The API answers only requests that carry it.
-- Only a fixed list of files can be read. Only tracker.csv and its daily backups
-  can be written. No paths from the request reach the disk.
+- Only a fixed list of files can be read. Only tracker.csv, its daily backups and
+  settings.json (your dashboard choices) can be written. No paths from the request reach the disk.
 - Static files come only from app/ and design/brand/assets/.
 
 Standard library only. Python 3.8 or later.
@@ -44,7 +44,9 @@ CONFIG = Path.home() / ".config" / "hireframe" / "config"
 DEFAULT_DATA = Path.home() / "Documents" / "hireframe-private"
 DEFAULT_PORT = 8765
 
-READABLE = ("tracker.csv", "proposals.csv", "fit-proposals.csv", "career-vault.md", "hooks.csv")
+READABLE = ("tracker.csv", "proposals.csv", "fit-proposals.csv", "career-vault.md", "hooks.csv",
+            "today.json", "activity.csv", "shortlist.csv", "candidates.csv", "settings.json")
+WRITABLE = ("tracker.csv", "settings.json")
 BACKUP = re.compile(r"^tracker\.before-dashboard-\d{4}-\d{2}-\d{2}\.csv$")
 STATIC = {"/app/": REPO / "app", "/design/brand/assets/": REPO / "design" / "brand" / "assets"}
 MAX_BODY = 5 * 1024 * 1024
@@ -55,7 +57,7 @@ def can_read(name):
 
 
 def can_write(name):
-    return name == "tracker.csv" or bool(BACKUP.match(name))
+    return name in WRITABLE or bool(BACKUP.match(name))
 
 
 def read_config():

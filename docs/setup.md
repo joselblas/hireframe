@@ -1,108 +1,111 @@
-# Set up hireframe in 15 minutes
+# Set up hireframe
 
-Spanish version: [setup.es.md](setup.es.md). An illustrated version is at https://joselblas.github.io/hireframe/setup/.
+Spanish version: [setup.es.md](setup.es.md). Illustrated version: https://joselblas.github.io/hireframe/setup/
 
-You do not write code, and you do not fill in templates by hand. You install the skills once, and Claude interviews you to write your starter files. The whole idea in one line: **everything is context, written as text.** Claude reads a few files about you and about what you want. It never guesses.
+One command installs everything in about two minutes. Then a 15-minute conversation gets hireframe to know you. You do not write code and you do not fill in templates. **Everything is context, written as text:** a few files describe you and what you want, and the assistant reads them. It never guesses.
 
 ## What you need
 
 | You need | Why |
 |---|---|
-| A Claude account that can create Projects and add skills | The assistant lives in a Project |
-| Your current CV, as a file or pasted text | Claude starts from it and asks you to confirm each fact |
-| Any modern browser (Safari, Firefox, Chrome, Edge) | When launched via `hireframe.command` or `scripts/serve.py`, the dashboard connects automatically to your private folder in any browser. Direct file mode (`app/index.html`) also works in Chrome or Edge |
-| About 15 minutes | Mostly answering questions about yourself |
-| Room in your Claude plan | Filling forms in your browser needs a paid plan, and agent steps use more of it. Read [usage.md](usage.md) to see how much each step uses |
+| A Mac, a Linux computer, or Windows (beta) | hireframe runs on your own computer |
+| Python 3.8 or later | The installer and the scripts. A Mac offers to install it the first time |
+| Your CV, as a file | hireframe starts from it and asks you to confirm each fact |
+| An AI, any of these | Claude Code, Codex CLI, Gemini CLI, OpenCode, Goose or Aider; or a local model in Ollama or LM Studio; or Claude on the web. See [models.md](models.md) |
 
-You do not need Python or Git. They are only for the optional scripts.
+## 1. Install (one step, about two minutes)
 
-## Before you start: what stays where
+macOS or Linux, in Terminal:
 
-- **On your computer only:** the dashboard, your `tracker.csv` and your private folder (`~/Documents/hireframe-private` by default, stored outside the repo so `git pull` never touches your data). When run via `hireframe.command` or `scripts/serve.py`, a local-only Python server (`127.0.0.1`) connects your browser using a random per-session token, with zero external network requests and no analytics.
-- **In your Claude account:** whatever you type or upload to the Project. It is handled under your account's privacy settings. Check them in Claude under **Settings, Privacy** before you upload anything.
+```sh
+curl -fsSL https://raw.githubusercontent.com/joselblas/hireframe/master/install.sh | bash
+```
 
-Read [privacy.md](privacy.md) once. It is short.
+Windows (beta, not yet tested on Windows), in PowerShell:
 
-## Steps
+```powershell
+irm https://raw.githubusercontent.com/joselblas/hireframe/master/install.ps1 | iex
+```
 
-**1. Get the files and run the one-click installer.**
-Open https://github.com/joselblas/hireframe, click **Code**, then **Download ZIP**, and unzip it (or `git clone`).
-- **macOS (double-click):** Double-click `hireframe.command` in Finder.
-- **Terminal (macOS / Linux):** Run `./install.sh` (add `--claude-code` if you use Claude Code).
+Prefer to download first? On GitHub press **Code**, then **Download ZIP**, unzip it, and double-click `hireframe.command` (Mac) or run `./install.sh`.
 
-The installer automatically:
-- Creates your private folder outside the repo (`~/Documents/hireframe-private` by default) and saves its path in `~/.config/hireframe/config`.
-- Packages all skills into ready-to-upload `.zip` files inside `dist/skills/`.
-- Launches a guided walkthrough and opens the local dashboard (`scripts/serve.py` on `127.0.0.1`) already connected to your private folder.
+The installer tells you what it does at each of its seven steps:
 
-*(Manual alternative without running the script: create an empty `hireframe-private` folder in Documents and zip each folder inside `skills/` yourself.)*
+1. **Looks at your computer:** agents, local models, browsers, mail app, scheduler.
+2. **Your private folder:** `~/hireframe-private`, outside the hireframe folder so updates never touch your data.
+3. **Your assistant and model:** it suggests what it found. If it is a cloud agent, it asks whether that agent may read your files. Say no to keep everything on your computer.
+4. **Your preferences:** language, time of the daily run, the point of view you want on hard days, how to follow up on email.
+5. **Files, skills and instructions:** your empty tracker, a starter `sources.csv`, agent instructions in your folder, skills for Claude Code, skill zips for Claude on the web, and a `hireframe` command.
+6. **Daily schedule:** a run every morning on your computer.
+7. **First run and dashboard:** it opens the dashboard at `127.0.0.1`.
 
-**2. Verify your private folder.**
-Check `~/Documents/hireframe-private` (or the custom path saved in `~/.config/hireframe/config`).
-You should see your private workspace folder ready outside the repository, plus `AGENTS.md` and `CLAUDE.md` if you passed `--claude-code`.
+You should see the dashboard on the Today page, saying setup is not finished yet.
 
-**3. Add the skills.**
-In Claude open **Settings, Skills**. Upload the pre-built `.zip` files from `dist/skills/` for these five skills: `hireframe-start`, `hireframe-screen`, `hireframe-craft`, `hireframe-apply`, `hireframe-review`.
-You should see five hireframe skills listed and switched on. Optional: also add `hireframe-perspective` (or the newer `hireframe-vault`, `hireframe-hooks`, `hireframe-cv` zips).
+To accept every default without questions: `curl -fsSL .../install.sh | bash -s -- --yes`.
 
-**4. Make a Project.**
-Create a Project called "Job search". In its instructions paste: `Use the hireframe skills for job search tasks.`
-You should see an empty Project.
+## 2. Say start (about 15 minutes)
 
-**5. Say start.**
-Open a chat in the Project. Attach your CV if you have one. Type: `Start`.
-Claude explains how this works, asks what to keep private, then asks you questions one at a time. It shows you each fact before keeping it. Leave anything you do not know blank. A blank is safe, a guess is not.
-At the end you should get three files: `career-context.md`, `profile.yml` and `tracker.csv`.
+In Terminal:
 
-**6. Save the three files in `hireframe-private`.**
-You should see three files in the folder.
+```sh
+hireframe start
+```
 
-**7. Upload the same three files to the Project.**
-Claude cannot see your folder, so this is how it keeps your facts for the next chat.
-You should see the three files listed under the Project files.
+Your agent opens and follows `playbooks/onboarding.md` with you:
 
-**8. Run your first search.**
-In a new chat in the Project type: `Scout today's listings and run the gates.`
-You should get a short note: new leads with a score, the gates checked on the employer's own page with quoted evidence, and a list of listings that did not pass, each with the reason.
+1. **Your facts.** It reads your CV and proposes each section. You confirm, fix or leave blank. A blank is safe. A guess is not. It writes `career-context.md` and `profile.yml` in your private folder.
+2. **CV and portfolio audit.** Three fixes for each, ranked, with the line they apply to, saved in `reports/`. It changes nothing on its own.
+3. **Where to look.** It researches sources for your kind of work, region and language, shows you the list, and writes `sources.csv` when you agree.
+4. **First five jobs.** It runs the first search and leaves up to five in the dashboard.
 
-**9. Open the dashboard.**
-Double-click `hireframe.command` on macOS (or run `python3 scripts/serve.py` in terminal). It opens the dashboard in your default browser, already connected to `~/Documents/hireframe-private` with no extra permission prompts after restarts.
-*(Alternative: open `app/index.html` directly in Chrome or Edge, press **Connect folder**, and choose `hireframe-private`.)*
-You should see your own search in the overview. Edits save straight back to your file.
+If `hireframe` is not found, use `python3 ~/hireframe/scripts/hireframe.py start`, or add `~/.local/bin` to your PATH.
 
-You can stop after step 8 and use only the assistant, or open only the dashboard from step 9 with your own `tracker.csv`.
+**Using Claude on the web instead of an agent?** In Claude open **Settings, Skills**, add the zips from `~/hireframe/dist/skills/`, make a Project called "Job search", attach your CV and type `Start`. Save the files it gives you in your private folder. The daily run on your computer then uses lite mode.
+
+## 3. Every day
+
+| When | What happens | What you do |
+|---|---|---|
+| Morning, on its own | `hireframe daily`: feeds, gates, scores, up to five jobs, tailored CVs, reminders, a point of view | Nothing. You get a notification |
+| When you have time | Open the dashboard (`hireframe serve`), read Today | Pick what to send |
+| Applying | `hireframe apply`: the agent opens each form, fills it, stops before Submit | Read every answer. Press Submit yourself |
+| Replies arrive | With `MAIL=mbox`, export your inbox into `mail-inbox/` in your folder; the next run proposes updates | Accept or skip each under Proposed updates |
+| After 14 and 30 days of silence | A reminder with a draft | Send it yourself, or not |
+| Mondays | A reminder for the weekly review | Five minutes |
+
+Everything the assistant and hireframe do is listed under **Activity**.
+
+## Change anything
+
+| To change | Do this |
+|---|---|
+| Agent or model | `hireframe install --reconfigure` or `hireframe model` |
+| Daily time | Edit `DAILY_TIME=` in `~/.config/hireframe/config`, then `hireframe schedule install` |
+| Number of jobs a day | `top_n` in `settings.json` in your folder |
+| Point of view | Today page, A point of view, Mode |
+| Your gates | Say it to your agent, or edit `profile.yml` |
+| Where it looks | Say it to your agent, or edit `sources.csv` |
+| Stop the daily run | `hireframe schedule remove` |
+
+Update hireframe by running the install command again. Your folder is never touched.
 
 ## The rules the assistant follows
 
-It never submits an application, sends a message or creates an account. You press the final button every time. It never invents anything about you. See `AGENTS.md`.
-
-## Your weekly rhythm
-
-| When | Do this |
-|---|---|
-| Each day you search | Ask the Project to scout. Pick leads. Review each tailored CV before anything is filled |
-| After each application | **Log an update** in the dashboard |
-| When replies arrive | **Log an update**, or run the email sweep and accept proposals under **Proposed updates** |
-| After three weeks of silence | **Follow-ups**: copy a draft, send it yourself |
-| Once a week | **Weekly review**. Five minutes |
-
-## Other ways to run it
-
-- **Without skills.** Skip step 3. Upload `AGENTS.md` and everything in `playbooks/` to the Project instead, then say `Start`. Claude follows `playbooks/start.md`. The rules are the same.
-- **With Claude Code or local agents.** Run `./install.sh --claude-code`. It places `AGENTS.md` and `CLAUDE.md` in your private folder (`~/Documents/hireframe-private`, path stored in `~/.config/hireframe/config`) so local agents read and write your data outside the repo without needing copies inside the codebase.
-- **Dashboard only.** Open the demo at https://joselblas.github.io/hireframe/app/ or open `app/index.html`. Add your listings by hand. No Claude account needed.
+It never submits an application, sends a message, creates an account or types a password. You press the final button every time. It never invents anything about you. See `AGENTS.md`.
 
 ## If something looks wrong
 
 | You see | Try |
 |---|---|
-| Claude does not offer to start | Check `hireframe-start` is switched on in Settings, Skills. Or type: `Use the hireframe-start skill` |
-| The dashboard shows sample data | You have not connected your folder yet. Press **Connect folder** |
-| No **Connect folder** button works | Launch the dashboard via `hireframe.command` or `python3 scripts/serve.py` so it works in any browser, or use Chrome/Edge in direct file mode |
-| The assistant invents a fact | It should not. Correct it in the chat, update `career-context.md` and upload it again |
-| Scout results ignore your gates | Check `profile.yml` is in the Project and has no placeholders left |
-| A listing said remote but is not | Expected. Gates are checked on the employer's page. Tell the assistant and it logs the reason |
+| `hireframe: command not found` | Use `python3 ~/hireframe/scripts/hireframe.py ...`, or add `~/.local/bin` to your PATH |
+| `hireframe doctor` finds no agent | Install one (see [models.md](models.md)), then `hireframe install --reconfigure`. Lite mode works meanwhile |
+| The daily run did not happen on a Mac | If your folder is in Documents, macOS blocks background access. Move it to `~/hireframe-private` and reinstall, or give python3 Full Disk Access |
+| Today says the agent was refused | `PRIVACY=local-only` is set and your agent is a cloud one. Choose a local model, or allow it with `hireframe model` |
+| A source keeps failing | See Activity. Turn it off with `enabled=no` in `sources.csv` |
+| The scores look odd | Check which scorer was used under each job. A rough keyword score is only a hint |
+| The assistant invents a fact | It should not. Correct it, and fix `career-context.md` |
+| A listing said remote but is not | Expected. Gates are checked on the employer's page. The row records the reason |
 
 ## Keep your data private
 
-Never commit `career-context.md`, `profile.yml`, `tracker.csv`, `cv/` or `logs/`. They are gitignored. Run `python3 scripts/privacy_check.py` before you publish a fork. See [lessons-learned.md](lessons-learned.md).
+Your files live outside the repo and are gitignored by name too. Run `python3 scripts/privacy_check.py` before you publish a fork. See [privacy.md](privacy.md).

@@ -9,8 +9,8 @@ You help one person run a remote job search. You find and screen listings. You n
 
 ## Where the files live
 
-- **Local agents / CLI (Claude Code, OpenCode, Aider):** Resolve `$DATA_DIR` in order: `$HIREFRAME_DATA`, the `DATA_DIR=` line in `~/.config/hireframe/config`, then `~/Documents/hireframe-private`. Read and write personal files only inside `$DATA_DIR`, never inside this repository, and pass `$DATA_DIR/<file>` paths to `scripts/`.
-- **Claude.ai Projects (web / desktop):** Read files uploaded to the Project and return new or updated files as downloads or code blocks for the person to save in their private folder (`~/Documents/hireframe-private` by default) and re-upload to the Project.
+- **Local agents / CLI (Claude Code, Codex, Gemini CLI, OpenCode, Goose, Aider):** Resolve `$DATA_DIR` in order: `$HIREFRAME_DATA`, the `DATA_DIR=` line in `~/.config/hireframe/config`, then `~/hireframe-private` (older installs: `~/Documents/hireframe-private`). Read and write personal files only inside `$DATA_DIR`, never inside this repository, and pass `$DATA_DIR/<file>` paths to `scripts/`.
+- **Claude.ai Projects (web / desktop):** Read files uploaded to the Project and return new or updated files as downloads or code blocks for the person to save in their private folder (`~/hireframe-private` by default) and re-upload to the Project.
 
 ## Files you work from
 
@@ -100,4 +100,4 @@ Using the score: 4.0 and above, recommend and tailor a CV. 3.0 to 3.9, present w
 
 ## Tracker row
 
-Columns: `date_found,company,role,source,score,gate_result,status,date_applied,date_outcome,outcome,notes`. One row per listing, always, failures included. Put the URL checked and the date in notes.
+Columns: `date_found,company,role,source,score,gate_result,status,date_applied,date_outcome,outcome,notes,domain,skill,level,evidence,terms,cv_version,portfolio_lead,url`. One row per listing, always, failures included. Put the URL checked and the date in notes.

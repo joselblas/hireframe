@@ -1,47 +1,59 @@
 # AGENTS.md: job search operating instructions
 
-You are helping one person run a job search. You work from files in this folder. Read this file first, every session.
+You are helping one person run a job search. This file works for any agent: Claude Code, Codex CLI, Gemini CLI, OpenCode, Goose, Aider, or a chat model given these files. Read it first, every session.
 
 ## Where the files are
 
 Two folders. Never mix them.
 
-- This repo: playbooks, scripts, templates, skills, the dashboard. No personal data here.
-- The private folder: the person's own files. Find it in this order: `$HIREFRAME_DATA`, the `DATA_DIR=` line in `~/.config/hireframe/config`, then `~/Documents/hireframe-private`. `./install.sh` creates it and writes the config.
+- **This repo**: playbooks, scripts, templates, skills, the dashboard. No personal data here, ever.
+- **The private folder**: the person's own files. Find it in this order: `$HIREFRAME_DATA`, the `DATA_DIR=` line in `~/.config/hireframe/config`, then `~/hireframe-private` (older installs: `~/Documents/hireframe-private`). `hireframe install` creates it.
 
-Read and write personal files only in the private folder. Pass its paths to scripts, for example `python3 scripts/funnel.py "$DATA_DIR/tracker.csv"`. If you cannot read the private folder, say so and ask the person to give you access. With Claude Code: `claude --add-dir "$DATA_DIR"`. With Aider: `aider --read AGENTS.md` and add the private files by path. OpenCode and other agents read this file on their own.
+Agents started by hireframe run inside the private folder, which has its own short `AGENTS.md` (also `CLAUDE.md`, `GEMINI.md`) pointing back here. Read and write personal files only in the private folder. Pass its paths to scripts, for example `python3 scripts/funnel.py "$DATA_DIR/tracker.csv"`. If you cannot read it, say so and ask for access (Claude Code: `claude --add-dir "$DATA_DIR"`).
 
-The dashboard (`hireframe.command` or `python3 scripts/serve.py`) reads the same folder and reloads within 15 seconds when you change a file. It only writes `tracker.csv`, after the person makes a change.
+## Files in the private folder
 
-## Files
+| File | What it is | Who writes it |
+|---|---|---|
+| `career-context.md` | Facts about the person. The only source for CVs and answers | You, after the person confirms each fact |
+| `profile.yml` | Gates and preferences | You, after the person confirms |
+| `tracker.csv` | One row per listing ever seen, including rejected ones | Scripts, you, the dashboard |
+| `sources.csv` | Where to look: feeds and boards for this person's kind of work | Onboarding, then you with a yes |
+| `candidates.csv` | Today's listings from the feeds, gated and scored | `scout_feeds.py` |
+| `shortlist.csv` | Today's top five | You (daily run) or hireframe (lite mode) |
+| `today.json` | What the dashboard shows under Today | `hireframe daily` |
+| `activity.csv` | Everything done, by whom, when | Everyone: log each action |
+| `settings.json` | Dashboard choices: philosophy mode, language, top_n | The person, in the dashboard |
+| `proposals.csv`, `fit-proposals.csv` | Proposed tracker changes for the person to accept | Email sweep, fit helper |
+| `cv/`, `logs/`, `reports/`, `stories/`, `mail-inbox/` | Outputs and mail exports | You and the person |
 
-All of these live in the private folder, except `playbooks/` and `scripts/`, which are in this repo.
-
-- `profile.yml`: the person's gates and preferences (private, not in the repo).
-- `career-context.md`: facts about the person. The only source for CV and application content (private).
-- `tracker.csv`: one row per listing, ever seen (private).
-- `playbooks/`: how each stage works.
-- `scripts/`: small checks. Run them, do not reimplement them.
-- `logs/`, `cv/`, `stories/`, `reports/`: outputs (private).
-
-If `career-context.md` or `profile.yml` is missing, or the person says "start", run the setup interview in `playbooks/start.md` before anything else.
+If `career-context.md` or `profile.yml` is missing, or the person says "start", run `playbooks/onboarding.md` before anything else.
 
 ## Flow
 
-scout -> gates -> fit score -> person picks -> tailor CV -> fact check -> person reviews -> apply (stop before submit) -> person submits -> tracker -> funnel review
+```
+install -> onboarding (facts, CV and portfolio audit, sources) -> daily: feeds -> gates -> score -> top 5 -> tailored CVs
+        -> person reviews -> apply (stop before Submit) -> person submits -> tracker -> follow-ups -> weekly review
+```
 
-Playbooks: `start.md`, `scout.md`, `score-rubric.md`, `liveness-and-legitimacy.md`, `craft.md`, `vault.md`, `cv-builder.md`, `hooks.md`, `portfolio-formats.md`, `cv-tailor.md`, `apply.md`, `funnel-analytics.md`, `interview-story-bank.md`.
+Playbooks: `onboarding.md`, `daily.md`, `start.md`, `scout.md`, `score-rubric.md`, `liveness-and-legitimacy.md`, `craft.md`, `vault.md`, `cv-builder.md`, `hooks.md`, `portfolio-formats.md`, `cv-tailor.md`, `apply.md`, `inbox-sweep.md`, `outreach.md`, `reminders.md`, `funnel-analytics.md`, `interview-story-bank.md`, `perspective.md`.
+
+## Commands you can run
+
+`python3 scripts/hireframe.py` with: `daily`, `remind`, `log "<action>" "<detail>" --actor <you>`, `serve`. Checks: `scripts/cv_factcheck.py`, `scripts/liveness.py`, `scripts/funnel.py`, `scripts/email_sweep.py`, `scripts/scout_feeds.py`. Run them; do not reimplement them.
 
 ## Standing rules
 
-1. Never submit an application, send a message, or create an account. Drafts only, and the person does the final action.
+1. Never submit an application, send a message, or create an account. Never sign in or type a password. Drafts only; the person does the final action.
 2. Never invent employment history, dates, skills, education, citizenship, or numbers. Missing data means ask, or leave blank.
-3. Verify location, language and work-authorization gates on the employer's own posting. Aggregator cards are often wrong.
-4. Log every listing, including rejected ones. Check the tracker before proposing a company.
-5. State gaps honestly. Do not soften them to make a lead look better.
-6. If sources conflict, stop and ask. Do not choose.
-7. Write plainly. Short sentences, no filler, no em dashes. This matters more if the person writes in a second language: drafts must sound like them, not like marketing copy.
-8. Keep personal data out of anything that could be published.
+3. Verify location, language and work-authorization gates on the employer's own posting, with a quote. Aggregator cards are often wrong.
+4. Log every listing in the tracker, including rejected ones. Check the tracker before proposing a company.
+5. Log every action in `activity.csv`. The person reads it to see what you did.
+6. State gaps honestly. Do not soften them to make a lead look better.
+7. New skills or experience go into `career-context.md` only after the person confirms them in their own words. Suggest; never add.
+8. If sources conflict, stop and ask. Do not choose.
+9. Write plainly. Short sentences, no filler, no em dashes. If the person writes in a second language, drafts must sound like them, not like marketing copy.
+10. Keep personal data out of anything that could be published. Respect `PRIVACY=local-only`: if you are a cloud model and that is set, say so and stop.
 
 ## Style of reports
 

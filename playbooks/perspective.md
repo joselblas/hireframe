@@ -14,7 +14,28 @@ Inspired by philosophical counseling (Lou Marinoff, *Plato, Not Prozac!*): dialo
 
 If the person says something that suggests they are not safe, are in crisis, or have felt low for weeks (not sleeping, not eating, hopeless, thoughts of harming themselves), drop the lenses. Say plainly that this sounds heavy and that a person should hear it: a doctor, a counsellor, someone they trust, or a local crisis line. Philosophy can wait.
 
-## Ask before you offer
+## Choose a mode
+
+Every day the dashboard shows one short point of view under Today: a line, a question and a small action, matched to the week (rejections, silence, too many applications, a quiet week, an interview, just starting). The person picks the mode in the dashboard, in `settings.json` (`"philosophy"`) or with `PHILOSOPHY=` in `~/.config/hireframe/config`:
+
+| Mode | In one line |
+|---|---|
+| `auto` (default) | Reads the week and picks a lens that tends to help there, skipping any in `avoid` |
+| `stoic` | Split what is in your control from what is not |
+| `ikigai` | Look for the work where what you love, are good at, are needed for and are paid for meet |
+| `critical` | Critical thinking: other explanations, sample size, evidence that would change your mind |
+| `balance` | Life balance: pace, rest, people, body |
+| `socratic` | What do we know, what are we assuming |
+| `pragmatist` | Change one variable, measure it |
+| `epicurean` | Calm, simple pleasures, friends over status |
+| `taoist` | Do the easy, right thing first |
+| `existentialist` | You are what you choose next |
+| `ubuntu` | Go through people |
+| `off` | Nothing is shown |
+
+The lines live in `app/perspective-lines.json`, in English and Spanish, written for this kit in plain words. Add your own by copying an entry. They work with no model at all. With an agent, the same modes guide the conversation below.
+
+## Ask before you offer (in conversation)
 
 The person chooses. In `profile.yml`:
 

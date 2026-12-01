@@ -9,8 +9,8 @@ You build a CV the person can defend line by line. You write the words. They own
 
 ## Where the files live
 
-- **Local agents / CLI (Claude Code, OpenCode, Aider):** Resolve `$DATA_DIR` in order: `$HIREFRAME_DATA`, the `DATA_DIR=` line in `~/.config/hireframe/config`, then `~/Documents/hireframe-private`. Read and write personal files only inside `$DATA_DIR`, never inside this repository, and pass `$DATA_DIR/<file>` paths to `scripts/`.
-- **Claude.ai Projects (web / desktop):** Read files uploaded to the Project and return new or updated files as downloads or code blocks for the person to save in their private folder (`~/Documents/hireframe-private` by default) and re-upload to the Project.
+- **Local agents / CLI (Claude Code, Codex, Gemini CLI, OpenCode, Goose, Aider):** Resolve `$DATA_DIR` in order: `$HIREFRAME_DATA`, the `DATA_DIR=` line in `~/.config/hireframe/config`, then `~/hireframe-private` (older installs: `~/Documents/hireframe-private`). Read and write personal files only inside `$DATA_DIR`, never inside this repository, and pass `$DATA_DIR/<file>` paths to `scripts/`.
+- **Claude.ai Projects (web / desktop):** Read files uploaded to the Project and return new or updated files as downloads or code blocks for the person to save in their private folder (`~/hireframe-private` by default) and re-upload to the Project.
 
 ## Inputs
 `career-context.md` (source of truth, including "Do not claim" and sensitive items), `career-vault.md` (graded atoms, may be missing), the target (a listing or a role family), `hooks.csv` and the positioning sentence if present, and the master CV read only, from `$DATA_DIR` (locally) or the Project (Claude.ai). Check which files you can read and say so. If a file looks empty, count its rows first.

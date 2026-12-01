@@ -2,15 +2,17 @@
 
 Spanish version: [privacy.es.md](privacy.es.md).
 
-**Short version.** hireframe has two layers, and they work differently. The dashboard and your files are local. The assistant is Claude, so whatever you give it is processed by Claude under your account's settings. You decide what to give it.
+**Short version.** hireframe has two layers. The dashboard, your files, the daily run and the gates are always local. The AI is your choice: a model on your own computer (nothing about you leaves it), or a cloud agent such as Claude, Codex or Gemini (what it reads is processed by that provider under your account's settings). With `PRIVACY=local-only` the code refuses to send your files to any model that is not on your computer. See [models.md](models.md).
 
 ## Layer 1: on your computer
 
 | Thing | Where it lives | What leaves your computer |
 |---|---|---|
 | The dashboard (`app/`) | Your browser, via `hireframe.command` / `scripts/serve.py` (`127.0.0.1`), from a file, or from the demo page | Nothing external. No analytics, no accounts, no fonts or scripts from other sites |
-| `tracker.csv`, `proposals.csv`, `career-vault.md`, `hooks.csv` | Outside the repo at `~/Documents/hireframe-private` by default (path stored in `~/.config/hireframe/config`) | Nothing |
-| The scripts (`scripts/`) | Your terminal | Only `liveness.py`, which asks public job-board APIs whether a posting is open |
+| `tracker.csv`, `career-context.md`, `profile.yml`, `sources.csv`, `today.json`, `activity.csv` and the rest of your files | Outside the repo at `~/hireframe-private` by default (older installs: `~/Documents/hireframe-private`; path stored in `~/.config/hireframe/config`) | Nothing |
+| The daily run (`hireframe daily`, started by your computer's own scheduler) | Your computer | Requests for public job listings to the sources in `sources.csv`. They carry nothing about you |
+| A local model (Ollama, LM Studio, llama.cpp) | Your computer, at `127.0.0.1` | Nothing |
+| The scripts (`scripts/`) | Your terminal | Only `liveness.py` and `scout_feeds.py`, which ask public job boards for postings. Nothing about you is sent |
 | Settings in the dashboard (theme, language, your name for follow-up drafts, ticks in Proof) | Your browser's local storage on this computer | Nothing |
 | The local server (`scripts/serve.py`) and folder link | Loopback only (`127.0.0.1`) with a per-session random token, or browser file handle | Nothing leaves your computer |
 
@@ -20,7 +22,9 @@ One caveat. If you open the live demo at `joselblas.github.io`, the page itself 
 
 ## Layer 2: the assistant
 
-The assistant is Claude, running in your Claude account. What you type, the files you attach to a chat and the files you upload to a Project go to Anthropic's servers so Claude can read them. How they are kept, and whether they can be used to improve Claude, depends on your account type and your privacy settings.
+**With a local model** (`PRIVACY=local-only`), this layer is on your computer too. Skip to [the assistant's own limits](#the-assistants-own-limits).
+
+**With a cloud agent or model**, for example Claude in your Claude account: What you type, the files you attach to a chat and the files you upload to a Project go to Anthropic's servers so Claude can read them. How they are kept, and whether they can be used to improve Claude, depends on your account type and your privacy settings.
 
 Do this once:
 
@@ -58,9 +62,10 @@ These are rules in `AGENTS.md`, not guesses about behaviour:
 
 - Use the dashboard alone, with your own `tracker.csv`. Nothing is sent anywhere.
 - Use the scripts alone. Same.
-- Use Claude Code with your files on disk. The files stay on your computer, but the parts Claude reads are still sent to Claude to be processed.
+- Use a local model (Ollama or LM Studio) with `PRIVACY=local-only`, and a local agent (OpenCode or Goose pointed at that model) if you want forms filled too. Nothing about you leaves your computer. See [models.md](models.md).
+- Use Claude Code, Codex or Gemini with your files on disk. The files stay on your computer, but the parts the agent reads are sent to its provider to be processed.
 
-There is no way to use an AI assistant without sending it the text it works on. hireframe keeps that to the minimum, and tells you where the line is.
+A cloud AI cannot work without the text it works on. hireframe keeps that to the minimum, lets you keep it all local, and tells you where the line is.
 
 ## Before you publish a fork
 

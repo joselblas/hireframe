@@ -1,0 +1,289 @@
+"""Shared helpers for the hireframe scripts. Standard library only, Python 3.8+.
+
+Config lives in ~/.config/hireframe/config as KEY=VALUE lines (same file on
+macOS, Linux and Windows). settings.json in the private folder overrides a few
+keys that the dashboard can change (philosophy mode, language, top_n).
+"""
+import csv
+import io
+import json
+import os
+import re
+import sys
+from datetime import date, datetime
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+CONFIG_DIR = Path.home() / ".config" / "hireframe"
+CONFIG = CONFIG_DIR / "config"
+OLD_DEFAULT_DATA = Path.home() / "Documents" / "hireframe-private"
+DEFAULT_DATA = Path.home() / "hireframe-private"
+
+TRACKER_HEAD = [
+    "date_found", "company", "role", "source", "score", "gate_result", "status",
+    "date_applied", "date_outcome", "outcome", "notes", "domain", "skill", "level",
+    "evidence", "terms", "cv_version", "portfolio_lead", "url",
+]
+ACTIVITY_HEAD = ["time", "actor", "action", "detail", "file"]
+
+DEFAULTS = {
+    "DATA_DIR": "",
+    "AGENT": "none",          # claude | codex | gemini | opencode | goose | aider | none
+    "MODEL_PROVIDER": "none", # anthropic | openai | ollama | lmstudio | llamacpp | none
+    "MODEL": "",
+    "MODEL_URL": "",
+    "PRIVACY": "local-only",  # local-only | cloud-ok
+    "DAILY_TIME": "08:30",
+    "TOP_N": "5",
+    "PHILOSOPHY": "auto",     # auto | off | stoic | ikigai | critical | balance | socratic | pragmatist | epicurean | taoist | existentialist | ubuntu
+    "MAIL": "manual",         # manual | mbox | gmail
+    "LANG": "en",             # en | es
+    "NOTIFY": "on",
+}
+
+
+# ---------- config ----------
+def read_config():
+    cfg = dict(DEFAULTS)
+    try:
+        for line in CONFIG.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            k, v = line.split("=", 1)
+            cfg[k.strip()] = v.strip().strip('"').strip("'")
+    except OSError:
+        pass
+    return cfg
+
+
+def write_config(cfg):
+    CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+    lines = ["# hireframe settings. Edit by hand or run: hireframe install", ""]
+    for k in DEFAULTS:
+        lines.append("%s=%s" % (k, cfg.get(k, DEFAULTS[k])))
+    for k, v in cfg.items():
+        if k not in DEFAULTS:
+            lines.append("%s=%s" % (k, v))
+    CONFIG.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    try:
+        os.chmod(CONFIG, 0o600)
+    except OSError:
+        pass
+
+
+def data_dir(flag=None, cfg=None):
+    cfg = cfg or read_config()
+    raw = flag or os.environ.get("HIREFRAME_DATA") or cfg.get("DATA_DIR")
+    if not raw:
+        raw = str(OLD_DEFAULT_DATA if OLD_DEFAULT_DATA.is_dir() else DEFAULT_DATA)
+    return Path(os.path.expanduser(raw)).resolve()
+
+
+def settings(data, cfg=None):
+    """Config plus the dashboard overrides in settings.json."""
+    cfg = dict(cfg or read_config())
+    try:
+        s = json.loads((data / "settings.json").read_text(encoding="utf-8"))
+        for k in ("philosophy", "lang", "top_n", "notify"):
+            if k in s and s[k] not in (None, ""):
+                cfg[k.upper() if k != "philosophy" else "PHILOSOPHY"] = str(s[k])
+        if "avoid" in s:
+            cfg["AVOID"] = ",".join(s.get("avoid") or [])
+    except (OSError, ValueError):
+        pass
+    return cfg
+
+
+# ---------- activity log ----------
+def log(data, actor, action, detail="", file=""):
+    """Append one line to activity.csv in the private folder."""
+    p = Path(data) / "activity.csv"
+    new = not p.exists()
+    try:
+        with open(p, "a", newline="", encoding="utf-8") as f:
+            w = csv.writer(f)
+            if new:
+                w.writerow(ACTIVITY_HEAD)
+            w.writerow([datetime.now().strftime("%Y-%m-%d %H:%M"), actor, action, detail[:300], file])
+    except OSError:
+        pass
+
+
+# ---------- tracker ----------
+def read_csv(path):
+    try:
+        with open(path, newline="", encoding="utf-8-sig") as f:
+            return list(csv.DictReader(f))
+    except OSError:
+        return []
+
+
+def write_csv(path, rows, head):
+    buf = io.StringIO()
+    w = csv.DictWriter(buf, fieldnames=head, extrasaction="ignore", lineterminator="\n")
+    w.writeheader()
+    for r in rows:
+        w.writerow({k: r.get(k, "") for k in head})
+    tmp = Path(str(path) + ".tmp")
+    tmp.write_text(buf.getvalue(), encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def tracker_head(path):
+    try:
+        with open(path, newline="", encoding="utf-8-sig") as f:
+            head = next(csv.reader(f), [])
+    except OSError:
+        head = []
+    out = list(head) or list(TRACKER_HEAD)
+    for c in TRACKER_HEAD:
+        if c not in out:
+            out.append(c)
+    return out
+
+
+def backup_tracker(data, tag):
+    src = Path(data) / "tracker.csv"
+    if not src.exists():
+        return None
+    dst = Path(data) / ("tracker.before-%s-%s.csv" % (tag, date.today().isoformat()))
+    if not dst.exists():
+        dst.write_bytes(src.read_bytes())
+    return dst
+
+
+def norm(s):
+    return re.sub(r"[^a-z0-9]+", " ", str(s or "").lower()).strip()
+
+
+def parse_date(s):
+    try:
+        return datetime.strptime(str(s)[:10], "%Y-%m-%d").date()
+    except ValueError:
+        return None
+
+
+# ---------- a small YAML reader ----------
+def load_yaml(path):
+    """Read profile.yml. Uses PyYAML when installed, else a small reader that
+    covers the layout of templates/profile.example.yml (maps, lists, inline
+    [a, b] lists and {k: v} maps, comments)."""
+    try:
+        text = Path(path).read_text(encoding="utf-8")
+    except OSError:
+        return {}
+    try:
+        import yaml  # type: ignore
+        return yaml.safe_load(text) or {}
+    except ImportError:
+        pass
+    except Exception:
+        return {}
+    return _mini_yaml(text)
+
+
+def _scalar(v):
+    v = v.strip()
+    if not v:
+        return ""
+    if v[0] in "\"'" and v[-1:] == v[0]:
+        return v[1:-1]
+    if v.startswith("[") and v.endswith("]"):
+        inner = v[1:-1].strip()
+        return [_scalar(x) for x in _split(inner)] if inner else []
+    if v.startswith("{") and v.endswith("}"):
+        out = {}
+        for part in _split(v[1:-1]):
+            if ":" in part:
+                k, x = part.split(":", 1)
+                out[k.strip()] = _scalar(x)
+        return out
+    low = v.lower()
+    if low in ("true", "yes"):
+        return True
+    if low in ("false", "no"):
+        return False
+    if low in ("null", "~"):
+        return None
+    try:
+        return float(v) if "." in v else int(v)
+    except ValueError:
+        return v
+
+
+def _split(s):
+    out, depth, cur, q = [], 0, "", None
+    for ch in s:
+        if q:
+            cur += ch
+            if ch == q:
+                q = None
+            continue
+        if ch in "\"'":
+            q = ch
+        elif ch in "[{":
+            depth += 1
+        elif ch in "]}":
+            depth -= 1
+        if ch == "," and depth == 0:
+            out.append(cur)
+            cur = ""
+        else:
+            cur += ch
+    if cur.strip():
+        out.append(cur)
+    return out
+
+
+def _strip_comment(line):
+    q = None
+    for i, ch in enumerate(line):
+        if q:
+            if ch == q:
+                q = None
+        elif ch in "\"'":
+            q = ch
+        elif ch == "#" and (i == 0 or line[i - 1] in " \t"):
+            return line[:i].rstrip()
+    return line.rstrip()
+
+
+def _mini_yaml(text):
+    lines = []
+    for raw in text.splitlines():
+        s = _strip_comment(raw)
+        if s.strip():
+            lines.append((len(s) - len(s.lstrip(" ")), s.strip()))
+
+    def block(i, indent):
+        if i < len(lines) and lines[i][1].startswith("- "):
+            out = []
+            while i < len(lines) and lines[i][0] == indent and lines[i][1].startswith("- "):
+                out.append(_scalar(lines[i][1][2:]))
+                i += 1
+            return out, i
+        out = {}
+        while i < len(lines) and lines[i][0] == indent:
+            s = lines[i][1]
+            if ":" not in s:
+                i += 1
+                continue
+            k, v = s.split(":", 1)
+            i += 1
+            if v.strip():
+                out[k.strip()] = _scalar(v)
+            elif i < len(lines) and lines[i][0] > indent:
+                out[k.strip()], i = block(i, lines[i][0])
+            elif i < len(lines) and lines[i][0] == indent and lines[i][1].startswith("- "):
+                out[k.strip()], i = block(i, indent)
+            else:
+                out[k.strip()] = None
+        return out, i
+
+    return block(0, lines[0][0])[0] if lines else {}
+
+
+def say(*a):
+    print(*a)
+    sys.stdout.flush()

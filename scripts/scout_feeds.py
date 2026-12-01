@@ -1,0 +1,317 @@
+#!/usr/bin/env python3
+"""Collect listings from public job feeds, run the gates as fixed rules, score them.
+
+    python3 scripts/scout_feeds.py                 # collect, gate, score, write
+    python3 scripts/scout_feeds.py --dry-run       # print, write nothing
+
+Reads from your private folder:
+    sources.csv         which feeds to read (see templates/sources.example.csv)
+    profile.yml         your gates (roles, remote, regions, languages, never_apply)
+    career-context.md   your facts, used only for scoring
+    tracker.csv         so nothing is logged twice
+
+Writes to your private folder:
+    tracker.csv         one new row per new listing, passed or not (backup first)
+    candidates.csv      today's listings that passed or are unclear, with scores
+
+Gates are fixed rules, not model guesses: the same listing gets the same verdict
+every run. The model (if you set one) only writes the fit score, the strongest
+match and the biggest gap. Without a model it gives a rough keyword score, and
+says so. The only network requests are to the public feeds you list. Nothing
+about you is sent to them.
+"""
+import argparse
+import html
+import json
+import re
+import sys
+import urllib.error
+import urllib.request
+import xml.etree.ElementTree as ET
+from datetime import date
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import hfcore  # noqa: E402
+import llm  # noqa: E402
+
+UA = {"User-Agent": "hireframe/1.0 (personal job search; +https://github.com/joselblas/hireframe)"}
+CAND_HEAD = ["date_found", "company", "role", "url", "location", "source", "gate_result", "score", "scorer", "match", "gap", "skills_missing"]
+
+SKILL_WORDS = [
+    "figma", "design system", "design systems", "accessibility", "wcag", "prototyping", "user research",
+    "usability testing", "interaction design", "visual design", "ux writing", "content design",
+    "information architecture", "service design", "workshop", "a/b test", "experimentation", "analytics",
+    "amplitude", "mixpanel", "hotjar", "framer", "webflow", "motion", "animation", "illustration",
+    "html", "css", "javascript", "typescript", "react", "storybook", "tailwind", "swiftui", "jetpack compose",
+    "design tokens", "b2b", "saas", "enterprise", "fintech", "healthtech", "medtech", "e-commerce", "marketplace",
+    "mobile", "ios", "android", "data visualization", "dashboard", "ai", "llm", "machine learning",
+    "conversational", "growth", "onboarding", "jira", "linear", "notion", "miro", "maze", "dovetail",
+    "stakeholder", "mentoring", "leadership", "roadmap", "discovery", "jobs to be done", "okr",
+]
+OTHER_LANGS = {
+    "german": "German", "deutsch": "German", "french": "French", "français": "French", "dutch": "Dutch",
+    "italian": "Italian", "portuguese": "Portuguese", "polish": "Polish", "swedish": "Swedish", "danish": "Danish",
+    "norwegian": "Norwegian", "finnish": "Finnish", "russian": "Russian", "ukrainian": "Ukrainian",
+    "japanese": "Japanese", "mandarin": "Mandarin", "chinese": "Chinese", "korean": "Korean", "arabic": "Arabic",
+    "hebrew": "Hebrew", "turkish": "Turkish", "czech": "Czech", "spanish": "Spanish", "english": "English",
+}
+NOT_ELIGIBLE = ["us only", "usa only", "united states only", "us-based", "u.s. only", "must be located in the us",
+                "canada only", "latam only", "americas only", "apac only", "uk only", "must be based in the uk"]
+HYBRID = ["hybrid", "on-site", "onsite", "in office", "in-office", "days a week in", "days per week in the office"]
+REMOTE = ["remote", "anywhere", "work from home", "distributed", "remoto", "teletrabajo", "fully remote"]
+WORLD = ["anywhere", "worldwide", "global", "remote (global)", "work from anywhere"]
+
+
+# ---------- fetching ----------
+def get(url, timeout=20):
+    req = urllib.request.Request(url, headers=UA)
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read().decode("utf-8", "ignore")
+
+
+def text_of(h):
+    h = re.sub(r"(?is)<(script|style)\b.*?</\1>", " ", html.unescape(h or ""))
+    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", h)).strip()
+
+
+def fetch_source(src):
+    kind, target, name = src["type"].strip().lower(), src["target"].strip(), src.get("name") or src["target"]
+    out = []
+    if kind == "greenhouse":
+        j = json.loads(get("https://boards-api.greenhouse.io/v1/boards/%s/jobs?content=true" % target))
+        for x in j.get("jobs", []):
+            out.append(dict(company=name, role=x.get("title", ""), url=x.get("absolute_url", ""),
+                            location=(x.get("location") or {}).get("name", ""), text=text_of(x.get("content", "")), remote_flag=None))
+    elif kind == "lever":
+        j = json.loads(get("https://api.lever.co/v0/postings/%s?mode=json" % target))
+        for x in j:
+            c = x.get("categories") or {}
+            out.append(dict(company=name, role=x.get("text", ""), url=x.get("hostedUrl", ""), location=c.get("location", ""),
+                            text=x.get("descriptionPlain", "") + " " + " ".join(text_of(l.get("content", "")) for l in x.get("lists", [])),
+                            remote_flag=(x.get("workplaceType") == "remote") if x.get("workplaceType") else None))
+    elif kind == "ashby":
+        j = json.loads(get("https://api.ashbyhq.com/posting-api/job-board/%s" % target))
+        for x in j.get("jobs", []):
+            wt = (x.get("workplaceType") or "").lower()
+            out.append(dict(company=name, role=x.get("title", ""), url=x.get("jobUrl", ""), location=x.get("location", ""),
+                            text=x.get("descriptionPlain", ""), remote_flag=True if x.get("isRemote") or wt == "remote" else (False if wt in ("onsite", "hybrid") else None)))
+    elif kind == "remotive":
+        j = json.loads(get("https://remotive.com/api/remote-jobs?" + (target if "=" in target else "category=" + target)))
+        for x in j.get("jobs", []):
+            out.append(dict(company=x.get("company_name", ""), role=x.get("title", ""), url=x.get("url", ""),
+                            location=x.get("candidate_required_location", ""), text=text_of(x.get("description", "")), remote_flag=True))
+    elif kind == "remoteok":
+        j = json.loads(get("https://remoteok.com/api?tag=%s" % target))
+        for x in j:
+            if not isinstance(x, dict) or not x.get("position"):
+                continue
+            out.append(dict(company=x.get("company", ""), role=x.get("position", ""), url=x.get("url", ""),
+                            location=x.get("location", ""), text=text_of(x.get("description", "")), remote_flag=True))
+    elif kind == "rss":
+        root = ET.fromstring(get(target))
+        for it in root.iter():
+            if it.tag.split("}")[-1] not in ("item", "entry"):
+                continue
+            f = {c.tag.split("}")[-1]: (c.text or c.get("href") or "") for c in it}
+            title = f.get("title", "")
+            comp = name
+            if ":" in title and name.lower().startswith(("we work remotely", "wwr", "rss")):
+                comp, title = [s.strip() for s in title.split(":", 1)]
+            out.append(dict(company=comp, role=title, url=f.get("link", ""), location=f.get("region", ""),
+                            text=text_of(f.get("description") or f.get("summary") or f.get("content", "")), remote_flag=None))
+    else:
+        raise ValueError("unknown source type %r" % kind)
+    for o in out:
+        o["source"] = name
+    return out
+
+
+# ---------- gates ----------
+def words(v):
+    if isinstance(v, (list, tuple)):
+        return [str(x) for x in v if x]
+    return [str(v)] if v else []
+
+
+def gate(job, prof):
+    """Return 'pass', 'unclear: why' or 'fail: why'. Quote the evidence."""
+    company, title = hfcore.norm(job["company"]), hfcore.norm(job["role"])
+    loc, body = (job.get("location") or "").lower(), (job.get("text") or "").lower()
+    for c in words(prof.get("never_apply")):
+        if hfcore.norm(c) and hfcore.norm(c) == company:
+            return "fail: never apply list"
+    scout = prof.get("scout") or {}
+    inc = [hfcore.norm(x) for x in words(scout.get("title_include"))]
+    if not inc:
+        for r in words(prof.get("target_roles")):
+            n = hfcore.norm(r)
+            inc.append(n)
+            inc.extend(w for w in n.split() if w in ("designer", "ux", "ui", "product", "design"))
+    exc = [hfcore.norm(x) for x in words(scout.get("title_exclude")) or ["engineer", "developer", "intern", "internship", "junior", "graphic designer", "interior"]]
+    if any(e and e in title for e in exc):
+        return "fail: title outside your targets"
+    if inc and not any(i and i in title for i in inc):
+        return "fail: title outside your targets"
+
+    mode = str(prof.get("work_mode") or "remote_only")
+    remote = job.get("remote_flag")
+    has_remote = remote is True or any(w in loc for w in REMOTE) or ("remote" in title)
+    hyb = next((w for w in HYBRID if w in loc), None) or next((w for w in HYBRID if re.search(r"\b%s\b" % re.escape(w), body[:4000])), None)
+    if mode == "remote_only":
+        if remote is False:
+            return "fail: not remote (feed says on-site or hybrid)"
+        if hyb and not has_remote:
+            return "fail: hybrid or office (%r)" % hyb
+        if not has_remote and remote is None and not any(w in body[:3000] for w in REMOTE):
+            return "unclear: no remote wording found"
+
+    geo = prof.get("geography") or {}
+    eligible = [str(x).lower() for x in words(geo.get("eligible_regions"))]
+    blob = loc + " " + body[:6000]
+    hit_bad = next((w for w in NOT_ELIGIBLE if w in blob), None)
+    hit_ok = next((e for e in eligible if e and re.search(r"\b%s\b" % re.escape(e), blob)), None)
+    if hit_bad and not hit_ok:
+        return "fail: region (%r)" % hit_bad
+    if not hit_ok and not any(w in loc for w in WORLD):
+        if geo.get("need_explicit_country_list", True):
+            return "unclear: your region is not named (location: %s)" % (job.get("location") or "none given")
+
+    mine = {hfcore.norm(l.get("lang") if isinstance(l, dict) else l) for l in (prof.get("languages") or [])}
+    for m in re.finditer(r"(fluent|fluency|native|proficien\w*|c1|c2|business[- ]level|excellent)\W+(?:\w+\W+){0,4}?(%s)\b" % "|".join(OTHER_LANGS), body):
+        lang = OTHER_LANGS[m.group(2)]
+        if hfcore.norm(lang) not in mine and not any(hfcore.norm(lang) in x for x in mine):
+            return "fail: language (%r)" % m.group(0)[:60]
+    return "pass"
+
+
+# ---------- scoring ----------
+SCORE_SYSTEM = (
+    "You rate how well one job listing fits one person, using only the facts given. "
+    "Never invent facts about the person. Scale 1 to 5: 5 = most must-haves met with evidence, "
+    "4 = strong with one gap, 3 = plausible with clear gaps, 2 = weak, 1 = wrong field. "
+    "Answer only with JSON: {\"score\": number, \"match\": \"strongest match, under 15 words\", "
+    "\"gap\": \"biggest gap, under 15 words\", \"skills_missing\": [\"skills the listing asks for that are not in the facts\"]}"
+)
+
+
+SAME = {"accessibility": ["wcag", "a11y", "accesib"], "wcag": ["accessibility"], "design systems": ["design system"],
+        "design system": ["design systems"], "a/b test": ["a/b", "ab test", "experiment"], "user research": ["research", "interviews"],
+        "usability testing": ["usability"], "ai": ["llm", "machine learning", "claude", "gpt"]}
+
+
+def in_facts(w, facts_low):
+    if re.search(r"\b%s\b" % re.escape(w), facts_low):
+        return True
+    return any(x in facts_low for x in SAME.get(w, []))
+
+
+def rough_score(job, facts_low):
+    body = (job["role"] + " " + job.get("text", "")).lower()
+    asked = [w for w in SKILL_WORDS if re.search(r"\b%s\b" % re.escape(w), body)]
+    if "design systems" in asked and "design system" in asked:
+        asked.remove("design system")
+    if not asked:
+        return 2.5, "", "listing text too short to compare", []
+    have = [w for w in asked if in_facts(w, facts_low)]
+    miss = [w for w in asked if not in_facts(w, facts_low)]
+    s = 1.5 + 3.0 * len(have) / len(asked)
+    return round(min(4.0, s), 1), ", ".join(have[:4]), ("missing: " + ", ".join(miss[:3])) if miss else "", miss
+
+
+def score(job, facts, cfg, use_model):
+    if use_model and facts:
+        try:
+            j = llm.ask_json(
+                "FACTS ABOUT THE PERSON (the only source):\n%s\n\nLISTING: %s at %s (%s)\n%s"
+                % (facts[:12000], job["role"], job["company"], job.get("location", ""), job.get("text", "")[:6000]),
+                SCORE_SYSTEM, cfg, max_tokens=400)
+            s = float(j.get("score", 0))
+            if 1 <= s <= 5:
+                return round(s, 1), "model", str(j.get("match", ""))[:120], str(j.get("gap", ""))[:120], [str(x).lower() for x in j.get("skills_missing", [])][:8]
+        except (llm.ModelError, ValueError, TypeError):
+            pass
+    s, m, g, miss = rough_score(job, facts.lower())
+    return s, "rough", m, g, miss
+
+
+# ---------- main ----------
+def run(data, cfg, dry=False, max_score=40):
+    prof = hfcore.load_yaml(data / "profile.yml")
+    facts = ""
+    try:
+        facts = (data / "career-context.md").read_text(encoding="utf-8")
+    except OSError:
+        pass
+    sources = [s for s in hfcore.read_csv(data / "sources.csv") if str(s.get("enabled", "yes")).strip().lower() not in ("no", "0", "false", "", "manual")]
+    if not sources:
+        return {"error": "no sources", "new": 0, "candidates": []}
+    tracker_p = data / "tracker.csv"
+    rows = hfcore.read_csv(tracker_p)
+    seen = {(hfcore.norm(r.get("company")), hfcore.norm(r.get("role"))) for r in rows}
+    seen_urls = {r.get("url") for r in rows if r.get("url")}
+    use_model = (cfg.get("MODEL_PROVIDER") or "none") != "none"
+    if use_model:
+        try:
+            llm.check_privacy(cfg)
+        except llm.ModelError as e:
+            hfcore.log(data, "scout", "model refused", str(e))
+            use_model = False
+    today = date.today().isoformat()
+    new_rows, cands, errors = [], [], []
+    for src in sources:
+        try:
+            jobs = fetch_source(src)
+        except (urllib.error.URLError, OSError, ValueError, ET.ParseError) as e:
+            errors.append("%s: %s" % (src.get("name") or src.get("target"), str(e)[:80]))
+            continue
+        for job in jobs:
+            key = (hfcore.norm(job["company"]), hfcore.norm(job["role"]))
+            if not job["role"] or key in seen or (job["url"] and job["url"] in seen_urls):
+                continue
+            seen.add(key)
+            g = gate(job, prof)
+            row = {"date_found": today, "company": job["company"], "role": job["role"], "source": job["source"],
+                   "gate_result": g, "status": "gated" if g.startswith("fail") else "new", "url": job["url"],
+                   "notes": "auto scout"}
+            if not g.startswith("fail") and len(cands) < max_score:
+                s, who, m, gap, miss = score(job, facts, cfg, use_model)
+                row["score"] = s
+                row["notes"] = "auto scout; score %s; %s" % (who, gap)
+                cands.append({"date_found": today, "company": job["company"], "role": job["role"], "url": job["url"],
+                              "location": job.get("location", ""), "source": job["source"], "gate_result": g, "score": s,
+                              "scorer": who, "match": m, "gap": gap, "skills_missing": "; ".join(miss)})
+            new_rows.append(row)
+    if not dry and new_rows:
+        hfcore.backup_tracker(data, "scout")
+        head = hfcore.tracker_head(tracker_p)
+        hfcore.write_csv(tracker_p, rows + new_rows, head)
+        hfcore.write_csv(data / "candidates.csv", cands, CAND_HEAD)
+        hfcore.log(data, "scout", "listings logged", "%d new, %d passed or unclear, %d stopped at a gate" % (
+            len(new_rows), len(cands), sum(1 for r in new_rows if r["status"] == "gated")), "tracker.csv")
+    for e in errors:
+        hfcore.log(data, "scout", "source failed", e, "sources.csv")
+    return {"new": len(new_rows), "candidates": cands, "errors": errors, "scorer": "model" if use_model else "rough"}
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--data")
+    ap.add_argument("--dry-run", action="store_true")
+    a = ap.parse_args()
+    cfg = hfcore.read_config()
+    data = hfcore.data_dir(a.data, cfg)
+    res = run(data, cfg, a.dry_run)
+    if res.get("error"):
+        print("No sources yet. Copy templates/sources.example.csv to %s/sources.csv, or run onboarding." % data)
+        return 1
+    print("New listings: %d. Passed or unclear: %d. Scorer: %s." % (res["new"], len(res["candidates"]), res["scorer"]))
+    for c in sorted(res["candidates"], key=lambda c: -float(c["score"] or 0))[:10]:
+        print("  %.1f  %s, %s  [%s]" % (float(c["score"]), c["company"], c["role"], c["gate_result"]))
+    for e in res["errors"]:
+        print("  source failed:", e)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

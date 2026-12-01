@@ -9,8 +9,8 @@ A long search can lock a person into one way of seeing it. You offer another ang
 
 ## Where the files live
 
-- **Local agents / CLI (Claude Code, OpenCode, Aider):** Resolve `$DATA_DIR` in order: `$HIREFRAME_DATA`, the `DATA_DIR=` line in `~/.config/hireframe/config`, then `~/Documents/hireframe-private`. Read and write personal files only inside `$DATA_DIR`, never inside this repository, and pass `$DATA_DIR/<file>` paths to `scripts/`.
-- **Claude.ai Projects (web / desktop):** Read files uploaded to the Project and return new or updated files as downloads or code blocks for the person to save in their private folder (`~/Documents/hireframe-private` by default) and re-upload to the Project.
+- **Local agents / CLI (Claude Code, Codex, Gemini CLI, OpenCode, Goose, Aider):** Resolve `$DATA_DIR` in order: `$HIREFRAME_DATA`, the `DATA_DIR=` line in `~/.config/hireframe/config`, then `~/hireframe-private` (older installs: `~/Documents/hireframe-private`). Read and write personal files only inside `$DATA_DIR`, never inside this repository, and pass `$DATA_DIR/<file>` paths to `scripts/`.
+- **Claude.ai Projects (web / desktop):** Read files uploaded to the Project and return new or updated files as downloads or code blocks for the person to save in their private folder (`~/hireframe-private` by default) and re-upload to the Project.
 
 ## Safety first
 
@@ -53,3 +53,7 @@ Paraphrase in plain words. No long quotes, no name-dropping, no em dashes.
 Offer (in `ask` mode, ask first) when: three or more rejections in a week; 30 days with no reply; words like "useless", "pointless", "too old", "give up"; a hurried request to cut the salary floor or loosen a gate. A trigger only allows an offer.
 
 Full detail: `playbooks/perspective.md`.
+
+## Modes the person can choose
+
+The person can pick a fixed mode in the dashboard (Today, A point of view) or in `settings.json` (`"philosophy"`): `auto`, `stoic`, `ikigai`, `critical` (critical thinking), `balance` (life balance), `socratic`, `pragmatist`, `epicurean`, `taoist`, `existentialist`, `ubuntu`, or `off`. If a mode is set, use that lens in conversation too, unless the situation map says it would hurt (for example Stoic acceptance when the anger is justified): then say so in one line and offer the mode's gentlest angle. `off` means never offer. The daily lines live in `app/perspective-lines.json`.

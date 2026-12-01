@@ -4,11 +4,13 @@ The search goes better with a rhythm. These are the reminders worth setting, and
 
 ## How reminders work
 
-In Claude you can ask for a **scheduled task**: "Every Monday at 9, remind me to do my weekly review." Claude runs it at that time in a new chat and shows you the result. You can see, pause and delete them in Claude's list of scheduled tasks.
+`hireframe install` sets up one daily run on your own computer (launchd on a Mac, systemd or cron on Linux, Task Scheduler on Windows). Each morning it writes the reminders into the dashboard under Today and shows a notification. No account is needed for that part. Change the time with `DAILY_TIME=` in `~/.config/hireframe/config`, then `hireframe schedule install`. See what is due at any time with `hireframe remind`.
 
-Two warnings:
+What the daily run reminds you about on its own: follow-ups at 14 and 30 days, shortlisted jobs you have not decided on, interviews in play, the weekly review on Mondays, and proposed updates from your email.
 
-- **Each run uses part of your plan**, even if you do not read it. See [usage](../docs/usage.md). Start with one or two.
+You can also ask Claude for a **scheduled task** for anything else ("Every Monday at 9, run my weekly review"). Two warnings:
+
+- **Each agent run uses part of your plan**, even if you do not read it. See [usage](../docs/usage.md). Start with one or two.
 - **A run cannot press buttons for you.** Reminders read and suggest. They never apply, send or submit.
 
 ## Reminders worth having

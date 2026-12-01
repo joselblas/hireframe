@@ -2,15 +2,17 @@
 
 Versión en inglés: [privacy.md](privacy.md).
 
-**Resumen.** hireframe tiene dos capas y funcionan de forma distinta. El panel y tus archivos son locales. El asistente es Claude, así que lo que le des lo procesa Claude según los ajustes de tu cuenta. Tú decides qué le das.
+**Resumen.** hireframe tiene dos capas. El panel, tus archivos, la ejecución diaria y los filtros son siempre locales. La IA la eliges tú: un modelo en tu propio ordenador (nada sobre ti sale de él) o un agente en la nube como Claude, Codex o Gemini (lo que lee lo procesa ese proveedor según los ajustes de tu cuenta). Con `PRIVACY=local-only` el código se niega a enviar tus archivos a cualquier modelo que no esté en tu ordenador. Ver [models.es.md](models.es.md).
 
 ## Capa 1: en tu ordenador
 
 | Qué | Dónde vive | Qué sale de tu ordenador |
 |---|---|---|
 | El panel (`app/`) | Tu navegador, mediante `hireframe.command` / `scripts/serve.py` (`127.0.0.1`), desde un archivo o desde la página de demo | Nada externo. Sin analítica, sin cuentas, sin fuentes ni scripts de otros sitios |
-| `tracker.csv`, `proposals.csv`, `career-vault.md`, `hooks.csv` | Fuera del repo en `~/Documents/hireframe-private` por defecto (ruta guardada en `~/.config/hireframe/config`) | Nada |
-| Los scripts (`scripts/`) | Tu terminal | Solo `liveness.py`, que pregunta a APIs públicas de portales de empleo si una oferta sigue abierta |
+| `tracker.csv`, `career-context.md`, `profile.yml`, `sources.csv`, `today.json`, `activity.csv` y el resto de tus archivos | Fuera del repo en `~/hireframe-private` por defecto (instalaciones antiguas: `~/Documents/hireframe-private`; ruta guardada en `~/.config/hireframe/config`) | Nada |
+| La ejecución diaria (`hireframe daily`, lanzada por el programador de tu ordenador) | Tu ordenador | Peticiones de ofertas públicas a las fuentes de `sources.csv`. No llevan nada sobre ti |
+| Un modelo local (Ollama, LM Studio, llama.cpp) | Tu ordenador, en `127.0.0.1` | Nada |
+| Los scripts (`scripts/`) | Tu terminal | Solo `liveness.py` y `scout_feeds.py`, que piden ofertas a portales públicos. No se envía nada sobre ti |
 | Ajustes del panel (tema, idioma, tu nombre para los borradores de seguimiento, marcas en Proof) | El almacenamiento local de tu navegador, en este ordenador | Nada |
 | El servidor local (`scripts/serve.py`) y el enlace de carpeta | Solo loopback (`127.0.0.1`) con un token aleatorio por sesión, o permiso de carpeta del navegador | Nada sale de tu ordenador |
 
@@ -20,7 +22,9 @@ Una salvedad. Si abres la demo en `joselblas.github.io`, la propia página se ca
 
 ## Capa 2: el asistente
 
-El asistente es Claude, dentro de tu cuenta de Claude. Lo que escribes, los archivos que adjuntas a un chat y los que subes a un Proyecto llegan a los servidores de Anthropic para que Claude pueda leerlos. Cómo se conservan, y si pueden usarse para mejorar Claude, depende del tipo de cuenta y de tus ajustes de privacidad.
+**Con un modelo local** (`PRIVACY=local-only`), esta capa también está en tu ordenador. Salta a los límites del asistente, más abajo.
+
+**Con un agente o modelo en la nube**, por ejemplo Claude en tu cuenta de Claude: Lo que escribes, los archivos que adjuntas a un chat y los que subes a un Proyecto llegan a los servidores de Anthropic para que Claude pueda leerlos. Cómo se conservan, y si pueden usarse para mejorar Claude, depende del tipo de cuenta y de tus ajustes de privacidad.
 
 Haz esto una vez:
 
@@ -58,7 +62,8 @@ Son reglas de `AGENTS.md`, no suposiciones sobre su comportamiento:
 
 - Usa solo el panel, con tu propio `tracker.csv`. No se envía nada a ningún sitio.
 - Usa solo los scripts. Igual.
-- Usa Claude Code con tus archivos en disco. Los archivos se quedan en tu ordenador, pero las partes que Claude lee se envían a Claude para procesarlas.
+- Usa un modelo local (Ollama o LM Studio) con `PRIVACY=local-only`, y un agente local (OpenCode o Goose apuntando a ese modelo) si también quieres formularios rellenados. Nada sobre ti sale de tu ordenador. Ver [models.es.md](models.es.md).
+- Usa Claude Code, Codex o Gemini con tus archivos en disco. Los archivos se quedan en tu ordenador, pero lo que el agente lee se envía a su proveedor para procesarlo.
 
 No hay manera de usar un asistente de IA sin enviarle el texto con el que trabaja. hireframe lo reduce al mínimo y te dice dónde está la línea.
 

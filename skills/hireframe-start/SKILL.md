@@ -19,8 +19,8 @@ Ask: "Is there anything I should never ask about or write down, for example an N
 
 ## Where the files live
 
-- **Local agents / CLI (Claude Code, OpenCode, Aider):** Resolve `$DATA_DIR` in order: `$HIREFRAME_DATA`, the `DATA_DIR=` line in `~/.config/hireframe/config`, then `~/Documents/hireframe-private`. Read and write personal files only inside `$DATA_DIR`, never inside this repository, and pass `$DATA_DIR/<file>` paths to `scripts/`.
-- **Claude.ai Projects (web / desktop):** Read files uploaded to the Project and return new or updated files as downloads or code blocks for the person to save in their private folder (`~/Documents/hireframe-private` by default) and re-upload to the Project.
+- **Local agents / CLI (Claude Code, Codex, Gemini CLI, OpenCode, Goose, Aider):** Resolve `$DATA_DIR` in order: `$HIREFRAME_DATA`, the `DATA_DIR=` line in `~/.config/hireframe/config`, then `~/hireframe-private` (older installs: `~/Documents/hireframe-private`). Read and write personal files only inside `$DATA_DIR`, never inside this repository, and pass `$DATA_DIR/<file>` paths to `scripts/`.
+- **Claude.ai Projects (web / desktop):** Read files uploaded to the Project and return new or updated files as downloads or code blocks for the person to save in their private folder (`~/hireframe-private` by default) and re-upload to the Project.
 
 ## Check what exists
 
@@ -64,10 +64,12 @@ Before you hand over the files, show a short summary and ask: "Anything here tha
 
 For `tracker.csv` write only the header row:
 
-`date_found,company,role,source,score,gate_result,status,date_applied,date_outcome,outcome,notes`
+`date_found,company,role,source,score,gate_result,status,date_applied,date_outcome,outcome,notes,domain,skill,level,evidence,terms,cv_version,portfolio_lead,url`
 
-- **Local agents / CLI:** Write the three files straight to `$DATA_DIR` (`~/Documents/hireframe-private` by default), never inside the repository. Tell the person to run `hireframe.command` (or `python3 scripts/serve.py`) to open the dashboard already connected to that folder.
-- **Claude.ai Projects:** If you can create files in this chat, give the three files as downloads; otherwise give each in its own code block with the file name above it. Say: "Save these three files in your private folder outside the repo (`~/Documents/hireframe-private` by default), then upload the same three files to this Project so I can use them next time. Run `hireframe.command` (or `python3 scripts/serve.py`) to open the dashboard connected to that folder."
+If `tracker.csv` already exists (the installer makes it), never replace it.
+
+- **Local agents / CLI:** Write the three files straight to `$DATA_DIR` (`~/hireframe-private` by default), never inside the repository. Tell the person to run `hireframe.command` (or `python3 scripts/serve.py`) to open the dashboard already connected to that folder.
+- **Claude.ai Projects:** If you can create files in this chat, give the three files as downloads; otherwise give each in its own code block with the file name above it. Say: "Save these three files in your private folder outside the repo (`~/hireframe-private` by default), then upload the same three files to this Project so I can use them next time. Run `hireframe.command` (or `python3 scripts/serve.py`) to open the dashboard connected to that folder."
 
 ## Rules
 

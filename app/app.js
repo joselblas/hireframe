@@ -175,13 +175,37 @@
     "soon.prepare.b": [["A story bank: situation, action, result, and the claim each one proves.", "Practice questions for the stage you are about to face.", "A short debrief after each interview, saved to the tracker."], ["Un banco de historias: situación, acción, resultado y qué afirmación prueba cada una.", "Preguntas de práctica para la fase que vas a afrontar.", "Un breve repaso tras cada entrevista, guardado en el seguimiento."]]
   };
   var NAV = [
-    ["grp.work", [["overview", "live"], ["tracker", "live"], ["log", "live"], ["followups", "live"], ["inbox", "live"], ["craft", "live"], ["proof", "live"], ["review", "live"], ["steady", "preview"]]],
-    ["grp.soon", [["scout", "soon"], ["apply", "soon"], ["prepare", "soon"]]]
+    ["grp.work", [["today", "live"], ["overview", "live"], ["tracker", "live"], ["log", "live"], ["followups", "live"], ["inbox", "live"], ["craft", "live"], ["proof", "live"], ["review", "live"], ["activity", "live"], ["steady", "preview"]]],
+    ["grp.soon", [["prepare", "soon"]]]
   ];
   var PHASE = { scout: "5", craft: "3", apply: "4", prepare: "3" };
 
 
   var I2 = {
+    "nav.today": ["Today", "Hoy"], "title.today": ["Ready to send today.", "Listo para enviar hoy."],
+    "nav.activity": ["Activity", "Actividad"], "title.activity": ["What was done, and by whom.", "Qué se ha hecho, y quién."],
+    "td.none": ["No daily run yet. After install it runs every morning on your computer and leaves up to five jobs here.", "Aún no hay ejecución diaria. Tras instalar, se ejecuta cada mañana en tu ordenador y deja aquí hasta cinco ofertas."],
+    "td.cmd": ["To run it now:", "Para ejecutarla ahora:"], "td.sample": ["See a sample day", "Ver un día de ejemplo"],
+    "td.setup": ["Finish setup first: run hireframe start. It writes your facts, audits your CV and portfolio, and finds your sources.", "Primero termina la configuración: ejecuta hireframe start. Escribe tus datos, revisa tu CV y portafolio y busca tus fuentes."],
+    "td.meta": ["Run {d} · {m} · scorer {s} · {p}", "Ejecución {d} · {m} · puntuación {s} · {p}"],
+    "td.local": ["files stay on this computer", "los archivos no salen de este ordenador"], "td.cloud": ["your agent's provider reads what it needs", "el proveedor de tu agente lee lo que necesita"],
+    "td.top": ["Your top {n}", "Tus {n} mejores"], "td.top.s": ["Gates checked first, then fit. Review everything before you press Submit.", "Primero los filtros, luego el encaje. Revisa todo antes de pulsar Enviar."],
+    "td.empty": ["No job passed the gates today. That is a result, not a failure: nothing weak was added to fill the list.", "Hoy ninguna oferta ha pasado los filtros. Es un resultado, no un fallo: no se ha añadido nada flojo para rellenar."],
+    "td.open": ["Open posting", "Abrir oferta"], "td.match": ["Match", "Encaje"], "td.gap": ["Gap", "Hueco"], "td.cv": ["CV", "CV"],
+    "td.rough": ["rough keyword score", "puntuación aproximada por palabras"],
+    "td.apply": ["When you are ready: hireframe apply. The assistant opens each form, fills it and stops. You press Submit.", "Cuando quieras: hireframe apply. El asistente abre cada formulario, lo rellena y se detiene. Tú pulsas Enviar."],
+    "td.rem": ["Reminders", "Recordatorios"], "rk.follow-up": ["Follow-up", "Seguimiento"], "rk.decide": ["Decide", "Decidir"], "rk.interview": ["Interview", "Entrevista"], "rk.review": ["Review", "Revisión"], "rk.mail": ["Email", "Correo"], "td.rem.none": ["Nothing due today.", "Nada pendiente hoy."],
+    "td.skills": ["Skills to check", "Habilidades a revisar"], "td.skills.s": ["Several listings ask for these and your facts do not mention them. If you have real experience, tell your assistant in your own words and it adds it after you confirm. If not, leave it. Nothing is added for you.", "Varias ofertas las piden y tus datos no las mencionan. Si tienes experiencia real, cuéntaselo a tu asistente con tus palabras y la añade cuando lo confirmes. Si no, déjalo. No se añade nada por ti."],
+    "td.skills.n": ["{n} listings", "{n} ofertas"],
+    "td.persp": ["A point of view", "Un punto de vista"], "td.mode": ["Mode", "Modo"],
+    "td.persp.note": ["Not therapy. If the search is making you feel low for weeks, talk to a person you trust or a professional.", "No es terapia. Si la búsqueda te tiene mal durante semanas, habla con alguien de confianza o con un profesional."],
+    "td.saved": ["Saved. Next daily run uses it too.", "Guardado. La próxima ejecución diaria también lo usará."],
+    "pm.auto": ["Auto (matched to your week)", "Auto (según tu semana)"], "pm.off": ["Off", "Desactivado"], "pm.stoic": ["Stoic", "Estoico"], "pm.ikigai": ["Ikigai", "Ikigai"],
+    "pm.critical": ["Critical thinking", "Pensamiento crítico"], "pm.balance": ["Life balance", "Equilibrio vital"], "pm.socratic": ["Socratic", "Socrático"],
+    "pm.pragmatist": ["Pragmatist", "Pragmático"], "pm.epicurean": ["Epicurean", "Epicúreo"], "pm.taoist": ["Taoist", "Taoísta"], "pm.existentialist": ["Existentialist", "Existencialista"], "pm.ubuntu": ["Ubuntu", "Ubuntu"],
+    "act.none": ["No activity yet. Every action by hireframe, your agent and the dashboard is written to activity.csv in your folder and shows here.", "Aún no hay actividad. Cada acción de hireframe, tu agente y el panel se escribe en activity.csv en tu carpeta y aparece aquí."],
+    "act.th.t": ["When", "Cuándo"], "act.th.a": ["Who", "Quién"], "act.th.x": ["What", "Qué"], "act.th.d": ["Detail", "Detalle"], "act.th.f": ["File", "Archivo"],
+    "act.all": ["Everyone", "Todos"], "act.count": ["{n} entries", "{n} entradas"],
     "fd.title": ["Your folder", "Tu carpeta"],
     "fd.lede": ["Pick the folder that holds tracker.csv. The dashboard reads it and saves your changes straight back. Nothing is uploaded.", "Elige la carpeta con tracker.csv. El panel la lee y guarda tus cambios directamente. No se sube nada."],
     "fd.sample": ["You are looking at sample data.", "Estás viendo datos de ejemplo."],
@@ -221,7 +245,8 @@
   var state = {
     rows: [], head: [], handle: null, dirty: false, editing: null, selected: null,
     filter: "all", q: "", sortKey: "date_found", sortDir: -1, ref: new Date(), label: "",
-    view: "overview", lang: "en", theme: "light", limit: 3, wiz: null, props: [], rev: null, craft: { by: "cv_version", pick: -1 }, fu: { open: -1, lang: "", tone: "", text: "", edited: false }, fb: null, proof: { hooks: null, vault: null, hl: "", vl: "" }
+    view: "overview", lang: "en", theme: "light", limit: 3, wiz: null, props: [], rev: null, craft: { by: "cv_version", pick: -1 }, fu: { open: -1, lang: "", tone: "", text: "", edited: false }, fb: null, proof: { hooks: null, vault: null, hl: "", vl: "" },
+    today: null, activity: [], settings: null, lines: null, actWho: "all"
   };
 
   state.dir = null; state.dirName = ""; state.dirState = "none"; state.fstat = {}; state.stale = false; state.trackerMtime = 0; state.backed = ""; state.lastScan = 0; state.scanning = false;
@@ -400,7 +425,9 @@
   function render() {
     renderNav(); renderTop();
     var v = state.view, box = $("#view");
-    if (v === "overview") box.innerHTML = viewOverview();
+    if (v === "today") box.innerHTML = viewToday();
+    else if (v === "activity") box.innerHTML = viewActivity();
+    else if (v === "overview") box.innerHTML = viewOverview();
     else if (v === "tracker") { box.innerHTML = viewTracker(); renderTableBody(); }
     else if (v === "log") { box.innerHTML = viewLog(); }
     else if (v === "inbox") box.innerHTML = viewInbox();
@@ -995,6 +1022,89 @@
     state.rev.done = true; render();
   }
 
+  /* ---------- Today ---------- */
+  var PMODES = ["auto", "stoic", "ikigai", "critical", "balance", "socratic", "pragmatist", "epicurean", "taoist", "existentialist", "ubuntu", "off"];
+  var PAUTO = { rejections: ["critical", "pragmatist", "socratic", "balance"], silence: ["stoic", "ubuntu", "pragmatist", "taoist"], overload: ["balance", "taoist", "epicurean", "stoic"], quiet: ["taoist", "existentialist", "ikigai", "pragmatist"], interview: ["stoic", "ikigai", "socratic"], start: ["ikigai", "socratic", "existentialist"], steady: ["ikigai", "critical", "balance", "stoic"] };
+  function persMode() { var s = state.settings && state.settings.philosophy; return s || fetchStore("hf.philosophy") || "auto"; }
+  function loadLines() {
+    if (state.lines || loadLines.busy) return;
+    loadLines.busy = true;
+    fetch("perspective-lines.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { state.lines = j; loadLines.busy = false; if (state.view === "today") render(); }, function () { loadLines.busy = false; });
+  }
+  function persPick() {
+    var d = state.today && state.today.perspective, mode = persMode();
+    if (mode === "off") return null;
+    if (!state.lines) return d || null;
+    var sit = (d && d.situation) || "steady", avoid = (state.settings && state.settings.avoid) || [];
+    var day = Math.floor(Date.now() / 86400000);
+    if (mode === "auto") { var order = (PAUTO[sit] || PAUTO.steady).filter(function (m) { return avoid.indexOf(m) < 0; }); mode = order.length ? order[day % Math.min(2, order.length)] : "socratic"; }
+    var L = state.lines[mode]; if (!L) return d || null;
+    var pool = L[state.lang === "es" ? "es" : "en"], x = pool[day % pool.length];
+    return { mode: mode, line: x[0], question: x[1], action: x[2], situation_name: d && d.situation_name };
+  }
+  function saveMode(m) {
+    store("hf.philosophy", m);
+    state.settings = state.settings || {}; state.settings.philosophy = m;
+    if (state.dirState === "ready" && state.dir) {
+      state.dir.getFileHandle("settings.json", { create: true }).then(function (h) { return writeTo(h, JSON.stringify(state.settings, null, 2) + "\n"); }).then(function () { toast(tl("td.saved")); }).catch(function (e) { toast(e.message); });
+    }
+    render();
+  }
+  function viewToday() {
+    loadLines();
+    if (!state.today && state.isSample && state.dirState !== "ready" && window.SAMPLE_TODAY) { try { state.today = JSON.parse(window.SAMPLE_TODAY); state.activity = actObjs(window.SAMPLE_ACTIVITY || ""); } catch (e) { /* ignore */ } }
+    var T = state.today;
+    if (!T) {
+      return '<div class="grid12"><section class="card c12"><p>' + esc(tl("td.none")) + '</p><p class="muted small">' + esc(tl("td.cmd")) + ' <code>hireframe daily</code></p><div class="fd-actions"><button class="btn accent" type="button" data-act="today-sample">' + esc(tl("td.sample")) + "</button></div></section>" + persCard() + "</div>";
+    }
+    var local = T.privacy === "local-only";
+    var h = '<p class="muted small" style="margin-bottom:12px">' + esc(t("td.meta", { d: T.generated || T.date, m: T.mode || "", s: T.scorer === "rough" ? tl("td.rough") : (T.scorer || "-"), p: local ? tl("td.local") : tl("td.cloud") })) + "</p>";
+    h += '<div class="grid12">';
+    if (T.setup_needed) h += '<section class="card c12 callout info"><p>' + esc(tl("td.setup")) + "</p></section>";
+    var top = T.top || [], body = "";
+    if (!T.setup_needed) {
+      if (!top.length) body = '<p class="muted">' + esc(tl("td.empty")) + "</p>";
+      else body = '<ol class="today-list">' + top.map(function (j, i) {
+        var g = String(j.gate_result || ""), gt = g.indexOf("pass") === 0 ? "calm" : g.indexOf("unclear") === 0 ? "caution" : "warn";
+        return '<li class="card" style="margin-bottom:12px"><div class="card-head" style="margin:0"><h3 style="margin:0">' + (i + 1) + ". " + esc(j.company) + " · " + esc(j.role) + "</h3><p>" +
+          '<span class="tag accent">' + esc(j.score || "-") + "</span> " + '<span class="tag ' + gt + '">' + esc(g || "-") + "</span>" + (j.scorer === "rough" ? ' <span class="tag">' + esc(tl("td.rough")) + "</span>" : "") + "</p></div>" +
+          (j.match ? "<p><strong>" + esc(tl("td.match")) + ":</strong> " + esc(j.match) + "</p>" : "") + (j.gap ? "<p><strong>" + esc(tl("td.gap")) + ":</strong> " + esc(j.gap) + "</p>" : "") +
+          (j.cv ? '<p class="muted small">' + esc(tl("td.cv")) + ": " + esc(j.cv) + (j.status ? " · " + esc(j.status) : "") + "</p>" : "") +
+          (/^https?:\/\//.test(j.url || "") ? '<p><a class="btn sm" href="' + esc(j.url) + '" target="_blank" rel="noopener noreferrer">' + esc(tl("td.open")) + '<span class="sr"> ' + esc(j.company) + "</span></a></p>" : "") + "</li>";
+      }).join("") + "</ol>" + '<p class="caveat">' + esc(tl("td.apply")) + "</p>";
+      h += card("c8", t("td.top", { n: top.length || (state.settings && state.settings.top_n) || 5 }), tl("td.top.s"), body);
+    }
+    var rem = T.reminders || [];
+    h += '<div class="c4">' + card("", tl("td.rem"), "", rem.length ? '<ul class="rem-list">' + rem.map(function (r) {
+      return '<li><span class="tag">' + esc(I["rk." + r.kind] ? tl("rk." + r.kind) : r.kind) + "</span><span>" + (r.company ? "<strong>" + esc(r.company) + "</strong> · " : "") + (r.where ? '<a href="' + esc(r.where) + '">' + esc(r.text) + "</a>" : esc(r.text)) + "</span></li>";
+    }).join("") + "</ul>" : '<p class="muted">' + esc(tl("td.rem.none")) + "</p>");
+    var sk = T.skills_to_check || [];
+    if (sk.length) h += card("", tl("td.skills"), tl("td.skills.s"), '<ul class="chips" style="list-style:none;padding:0">' + sk.map(function (k) { return '<li class="chip">' + esc(k.skill) + ' <span class="muted small">' + esc(t("td.skills.n", { n: k.listings })) + "</span></li>"; }).join(" ") + "</ul>");
+    h += "</div>" + persCard();
+    return h + "</div>";
+  }
+  function persCard() {
+    var m = persMode(), p = persPick();
+    var sel = '<label class="small" for="persMode">' + esc(tl("td.mode")) + '</label> <select id="persMode">' + PMODES.map(function (x) { return '<option value="' + x + '"' + (x === m ? " selected" : "") + ">" + esc(tl("pm." + x)) + "</option>"; }).join("") + "</select>";
+    var body = '<div class="craft-pick" style="margin-bottom:12px">' + sel + "</div>";
+    if (p) body += (p.situation_name ? '<p class="label">' + esc(tl("pm." + p.mode) || p.mode) + " · " + esc(p.situation_name) + "</p>" : "") + '<p style="font-size:1.15em">' + esc(p.line) + "</p><p><strong>?</strong> " + esc(p.question) + "</p><p><strong>→</strong> " + esc(p.action) + "</p>";
+    return card("c12 steady", tl("td.persp"), "", body + '<p class="caveat">' + esc(tl("td.persp.note")) + "</p>");
+  }
+
+  /* ---------- Activity ---------- */
+  function actObjs(text) { return parseCSV(text).map(function (r) { var o = {}; Object.keys(r).forEach(function (k) { o[k.trim()] = String(r[k] || "").trim(); }); return o; }).filter(function (o) { return o.time || o.action; }); }
+  function viewActivity() {
+    if (!state.activity.length && state.isSample && state.dirState !== "ready" && window.SAMPLE_ACTIVITY) state.activity = actObjs(window.SAMPLE_ACTIVITY);
+    var rows = (state.activity || []).slice().reverse();
+    if (!rows.length) return '<div class="grid12"><section class="card c12"><p class="muted">' + esc(tl("act.none")) + "</p></section></div>";
+    var who = {}; rows.forEach(function (r) { who[r.actor || "-"] = 1; });
+    var list = state.actWho === "all" ? rows : rows.filter(function (r) { return (r.actor || "-") === state.actWho; });
+    var chips = '<div class="chips" role="group" aria-label="' + esc(tl("act.th.a")) + '">' + ["all"].concat(Object.keys(who)).map(function (w) { return '<button type="button" class="chip" data-act="act-who" data-w="' + esc(w) + '" aria-pressed="' + (state.actWho === w) + '">' + esc(w === "all" ? tl("act.all") : w) + "</button>"; }).join("") + "</div>";
+    var tb = '<div class="table-wrap"><table class="craft-table"><caption class="sr">' + esc(tl("title.activity")) + "</caption><thead><tr><th>" + ["act.th.t", "act.th.a", "act.th.x", "act.th.d", "act.th.f"].map(function (k) { return esc(tl(k)); }).join("</th><th>") + "</th></tr></thead><tbody>" +
+      list.slice(0, 300).map(function (r) { return "<tr><td>" + esc(r.time) + "</td><td>" + esc(r.actor) + "</td><td>" + esc(r.action) + "</td><td>" + esc(r.detail) + "</td><td>" + esc(r.file) + "</td></tr>"; }).join("") + "</tbody></table></div>";
+    return '<div class="grid12"><section class="card c12">' + chips + '<p class="muted small" style="margin:10px 0">' + esc(t("act.count", { n: list.length })) + "</p>" + tb + "</section></div>";
+  }
+
   /* ---------- Soon ---------- */
   function viewSoon(v) {
     var p = tl("soon.p." + v);
@@ -1214,8 +1324,8 @@
 
 
   /* ---------- Folder ---------- */
-  var FILES = [["tracker.csv", "tracker"], ["proposals.csv", "props"], ["fit-proposals.csv", "props"], ["career-vault.md", "vault"], ["hooks.csv", "hooks"]];
-  var OPTIONAL = { "fit-proposals.csv": 1, "hooks.csv": 1 };
+  var FILES = [["tracker.csv", "tracker"], ["proposals.csv", "props"], ["fit-proposals.csv", "props"], ["career-vault.md", "vault"], ["hooks.csv", "hooks"], ["today.json", "today"], ["activity.csv", "activity"], ["settings.json", "settings"]];
+  var OPTIONAL = { "fit-proposals.csv": 1, "hooks.csv": 1, "today.json": 1, "activity.csv": 1, "settings.json": 1 };
   var canDir = typeof window.showDirectoryPicker === "function";
   function idb(mode, fn) {
     return new Promise(function (res, rej) {
@@ -1262,6 +1372,9 @@
           if (role === "tracker") { state.handle = x.r.h; load(x.text, name, true); state.trackerMtime = mt; state.stale = false; }
           else if (role === "vault") loadVault(x.text, name);
           else if (role === "hooks") loadHooks(x.text, name);
+          else if (role === "today") { try { state.today = JSON.parse(x.text); } catch (e) { state.today = null; } render(); }
+          else if (role === "activity") { state.activity = actObjs(x.text); render(); }
+          else if (role === "settings") { try { state.settings = JSON.parse(x.text) || {}; } catch (e) { state.settings = {}; } render(); }
           else propsChanged = true;
         });
         if (propsChanged) {
@@ -1354,7 +1467,7 @@
   }
   function disconnectDir() { state.dir = null; state.dirName = ""; state.dirState = "none"; state.fstat = {}; state.stale = false; idbDel("dir").catch(function () {}); renderNav(); renderTop(); }
   function createTracker() {
-    var head = "date_found,company,role,source,score,gate_result,status,date_applied,date_outcome,outcome,notes,domain,skill,level,evidence,terms,cv_version,portfolio_lead\n";
+    var head = "date_found,company,role,source,score,gate_result,status,date_applied,date_outcome,outcome,notes,domain,skill,level,evidence,terms,cv_version,portfolio_lead,url\n";
     state.dir.getFileHandle("tracker.csv", { create: true }).then(function (h) { return writeTo(h, head); }).then(function () { toast(t("toast.created", { d: state.dirName })); return scanFolder(true); }).catch(function (e) { toast(e.message); });
   }
   function autoScan() { if (state.dirState === "ready" && !document.hidden) scanFolder(false); }
@@ -1388,8 +1501,9 @@
 
   /* ---------- Events ---------- */
   function route() {
-    var v = (location.hash || "#overview").slice(1), ok = ["overview", "tracker", "log", "inbox", "review", "followups", "steady", "scout", "craft", "proof", "apply", "prepare"];
-    state.view = ok.indexOf(v) >= 0 ? v : "overview";
+    var v = (location.hash || "#today").slice(1), ok = ["today", "activity", "overview", "tracker", "log", "inbox", "review", "followups", "steady", "craft", "proof", "prepare"];
+    if (v === "scout" || v === "apply") v = "today";
+    state.view = ok.indexOf(v) >= 0 ? v : "today";
     if (state.view !== "log") state.wiz = state.wiz && state.wiz.done ? null : state.wiz;
     render(); window.scrollTo(0, 0);
   }
@@ -1404,6 +1518,8 @@
     var act = el.dataset.act, i = +el.dataset.i;
     var mo = el.closest("details.more"); if (mo) mo.removeAttribute("open");
     if (act === "select") { state.selected = state.rows[i]; $("#view").innerHTML = viewOverview(); var sb = $('.fit-item[data-i="' + i + '"]'); if (sb) sb.focus({ preventScroll: true }); }
+    else if (act === "today-sample") { try { state.today = JSON.parse(window.SAMPLE_TODAY || "null"); state.activity = actObjs(window.SAMPLE_ACTIVITY || ""); } catch (er) { state.today = null; } render(); }
+    else if (act === "act-who") { state.actWho = el.dataset.w; render(); }
     else if (act === "welcome-off") { state.welcomeOff = true; store("jo.welcome", "off"); render(); var tt = $("#title"); if (tt) tt.focus({ preventScroll: true }); }
     else if (act === "edit") openEditor(i);
     else if (act === "add") openEditor(-1);
@@ -1473,7 +1589,7 @@
   $("#editForm").addEventListener("submit", function (e) { if (e.submitter && e.submitter.value === "cancel") return; e.preventDefault(); saveEditor(); $("#editor").close(); });
   $("#hfile").addEventListener("change", function (e) { var f = e.target.files[0]; if (f) { var fr = new FileReader(); fr.onload = function () { loadHooks(String(fr.result), f.name); }; fr.readAsText(f); } e.target.value = ""; });
   $("#vfile").addEventListener("change", function (e) { var f = e.target.files[0]; if (f) { var fr = new FileReader(); fr.onload = function () { loadVault(String(fr.result), f.name); }; fr.readAsText(f); } e.target.value = ""; });
-  document.addEventListener("change", function (e) { if (e.target.id === "proofFmt") { var pm = prManual(); pm.fmt = e.target.value; prSave(pm); render(); } });
+  document.addEventListener("change", function (e) { if (e.target.id === "persMode") { saveMode(e.target.value); var pmEl = $("#persMode"); if (pmEl) pmEl.focus(); return; } if (e.target.id === "proofFmt") { var pm = prManual(); pm.fmt = e.target.value; prSave(pm); render(); } });
   $("#pfile").addEventListener("change", function (e) { var f = e.target.files[0]; if (f) { var fr = new FileReader(); fr.onload = function () { loadProps(String(fr.result)); }; fr.readAsText(f); } e.target.value = ""; });
   $("#file").addEventListener("change", function (e) { readFile(e.target.files[0]); e.target.value = ""; });
   ["dragenter", "dragover"].forEach(function (ev) { document.addEventListener(ev, function (e) { e.preventDefault(); document.body.classList.add("dragging"); }); });
@@ -1485,7 +1601,7 @@
   if (sl === "es" || sl === "en") state.lang = sl;
   if (sth === "dark" || sth === "light") state.theme = sth;
   document.documentElement.dataset.theme = state.theme;
-  state.view = (location.hash || "#overview").slice(1);
+  state.view = (location.hash || "#today").slice(1);
   load(window.SAMPLE_CSV || "", "Sample data (fictional)");
   route();
   window.addEventListener("focus", autoScan);

@@ -56,7 +56,9 @@ Before you hand over the files, show a short summary and ask: "Anything here tha
 
 For `tracker.csv` write only the header row:
 
-`date_found,company,role,source,score,gate_result,status,date_applied,date_outcome,outcome,notes`
+`date_found,company,role,source,score,gate_result,status,date_applied,date_outcome,outcome,notes,domain,skill,level,evidence,terms,cv_version,portfolio_lead,url`
+
+If `tracker.csv` already exists in the private folder (the installer makes it), never replace it.
 
 If you can create files in this chat, give the three files as downloads. If you cannot, give each in its own code block with the file name above it. Either way say:
 

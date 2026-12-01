@@ -20,7 +20,7 @@ import argparse
 import asyncio
 from playwright.async_api import async_playwright
 
-VIEWS = ["overview", "tracker", "log", "inbox", "review", "followups", "steady", "craft", "proof", "scout", "apply", "prepare"]
+VIEWS = ["today", "activity", "overview", "tracker", "log", "inbox", "review", "followups", "steady", "craft", "proof", "prepare"]
 RUN = ("axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa','best-practice']}})"
        ".then(r=>r.violations.map(x=>({id:x.id,impact:x.impact,help:x.help,ex:x.nodes.slice(0,2).map(n=>n.target.join(' '))})))")
 

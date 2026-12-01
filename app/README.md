@@ -6,7 +6,7 @@ A full-screen, no-dependency dashboard for `tracker.csv`. Rounded cards, a left 
 
 ## Use
 
-1. **Recommended (any browser, auto-connected):** Run `./install.sh` once, then double-click `hireframe.command` on macOS (or run `python3 scripts/serve.py`). It starts a local-only Python server (`127.0.0.1`) with a per-session token and opens the dashboard already connected to your private folder (`~/Documents/hireframe-private` by default, configured in `~/.config/hireframe/config`). No folder permission prompts after restarts, and it works in Safari, Firefox, Chrome, or Edge.
+1. **Recommended (any browser, auto-connected):** Install once (`curl -fsSL https://raw.githubusercontent.com/joselblas/hireframe/master/install.sh | bash`), then run `hireframe serve` or double-click `hireframe.command` on macOS. It starts a local-only Python server (`127.0.0.1`) with a per-session token and opens the dashboard already connected to your private folder (`~/hireframe-private` by default, configured in `~/.config/hireframe/config`). No folder permission prompts after restarts, and it works in Safari, Firefox, Chrome, or Edge.
 2. **Direct file mode (Chrome or Edge):** Open `index.html` directly, press **Connect folder** in the left menu, and pick the folder that holds your `tracker.csv`.
 3. **Demo / other browsers without `serve.py`:** First load shows fictional sample data (`sample-tracker.csv`). Use **Load tracker.csv** or drop the file on the page.
 
@@ -41,7 +41,7 @@ When launched via `hireframe.command` or `scripts/serve.py` (in any browser) or 
 - **Never overwrites silently:** if `tracker.csv` changed on disk while you were editing, you choose between loading the new file and saving yours over it.
 - **Remembers decisions:** proposals you accepted or skipped do not come back as pending when the file is read again.
 - **Stays connected across restarts:** via `hireframe.command` / `scripts/serve.py`, it reconnects automatically without browser permission prompts. In direct file mode (Chrome/Edge), the browser asks you to confirm access once after a restart.
-- **Private:** your folder stays on your computer (`~/Documents/hireframe-private` by default). Nothing is uploaded.
+- **Private:** your folder stays on your computer (`~/hireframe-private` by default). Nothing is uploaded.
 
 ![Your folder](../docs/screenshots/folder.png)
 
@@ -69,7 +69,7 @@ Use the switches at the bottom of the menu. Your choice is remembered in this br
 
 ## Privacy
 
-Your real tracker lives outside the repository (`~/Documents/hireframe-private` by default) so updates never touch your data. The sample data is invented. When run via `scripts/serve.py`, the page only talks to `127.0.0.1` using a per-session random token; it makes zero external network requests and uses system fonts.
+Your real tracker lives outside the repository (`~/hireframe-private` by default) so updates never touch your data. The sample data is invented. When run via `scripts/serve.py`, the page only talks to `127.0.0.1` using a per-session random token; it makes zero external network requests and uses system fonts.
 
 ## Proposed updates
 
