@@ -3,12 +3,13 @@
 <head>
 <meta charset="utf-8">
 <link rel="icon" href="../design/brand/assets/favicon.svg" type="image/svg+xml">
+<link rel="alternate" hreflang="es" href="es/">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>hireframe, the AI job search kit for designers. Find a job. Keep your head.</title>
-<meta name="description" content="hireframe is the AI job search kit for designers. It keeps an honest record of your job search, shows your real odds, and helps you stay steady when the replies are no. Open source. Runs in your browser.">
+<meta name="description" content="hireframe is the AI job search kit for designers. One-command local setup, up to five jobs each morning with tailored CVs, real odds, and any AI including local models. You press Submit.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="hireframe, the AI job search kit for designers">
-<meta property="og:description" content="hireframe is the AI job search kit for designers. It keeps an honest record of your job search, shows your real odds, and helps you stay steady when the replies are no. Open source. Runs in your browser.">
+<meta property="og:description" content="hireframe is the AI job search kit for designers. One-command local setup, up to five jobs each morning with tailored CVs, real odds, and any AI including local models. You press Submit.">
 <meta property="og:image" content="https://joselblas.github.io/hireframe/design/brand/assets/og-card-1200x630.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="../design/fx/fx.css">
@@ -40,7 +41,7 @@ a { color: inherit; }
 .wrap { width: min(1180px, 100% - 48px); margin-inline: auto; }
 .narrow { width: min(760px, 100% - 48px); margin-inline: auto; }
 .eyebrow { font-size: 13px;   color: var(--accent); margin: 0 0 18px; font-weight: 600; }
-.display { font-family: var(--serif); font-weight: 400; letter-spacing: -.025em; line-height: 1.02; margin: 0; text-wrap: balance; }
+.display { font-family: var(--serif); font-weight: 400; letter-spacing: -.025em; line-height: 1.02; margin: 0; text-wrap: balance; overflow-wrap: break-word; hyphens: auto; }
 .h1 { font-size: clamp(3rem, 8.4vw, 7rem); }
 .h2 { font-size: clamp(2.2rem, 5.4vw, 4.4rem); }
 .h3 { font-size: clamp(1.5rem, 2.6vw, 2.1rem); }
@@ -201,7 +202,9 @@ main:focus { outline: none; }
     <a class="hide-s" href="#voice">Voice</a>
     <a class="hide-s" href="../story/">Story</a>
     <a class="hide-s" href="#roadmap">Roadmap</a>
+    <a class="hide-s" href="../setup/">Set up</a>
     <a href="../app/">Demo</a>
+    <a href="es/">ES</a>
     <button type="button" id="theme" aria-pressed="false">Dark</button>
   </div>
 </nav>
@@ -212,12 +215,13 @@ main:focus { outline: none; }
     <div class="glow" aria-hidden="true"></div>
     <p class="eyebrow rv">The AI job search kit for designers</p>
     <h1 class="display h1 rv">Job hunting.<br>With a <span class="fx-mark fx-full">clear head.</span></h1>
-    <p class="lede rv">Keep an honest record of your search. See your real odds. Stay steady when the replies are no.</p>
+    <p class="lede rv">Install on your computer in one command. Get up to five matching jobs each morning with tailored CVs, see your real odds, and use any AI, including a local model. You press Submit.</p>
     <div class="cta rv">
       <a class="btn" href="../app/">Try the demo</a>
+      <a class="btn ghost" href="../setup/">Set up in one command</a>
       <a class="btn ghost" href="https://github.com/joselblas/hireframe">Get the kit</a>
     </div>
-    <div class="shot rv"><img class="light-img" src="../docs/screenshots/overview-light.png" alt="The hireframe overview: key numbers, funnel, odds of an interview and a fit radar, in light theme." width="1440" height="900"><img class="dark-img" src="../docs/screenshots/overview-dark.png" alt="The hireframe overview in dark theme." width="1440" height="900"></div>
+    <div class="shot rv"><img class="light-img" src="../docs/screenshots/today-light.png" alt="The hireframe Today page: up to five matching jobs, gates, score, tailored CVs, reminders, skills to check and a point of view, in light theme." width="1360" height="900"><img class="dark-img" src="../docs/screenshots/today-dark.png" alt="The hireframe Today page in dark theme." width="1360" height="900"></div>
   </div>
 </header>
 
@@ -241,21 +245,21 @@ main:focus { outline: none; }
 <section class="alt" style="padding-top: clamp(60px, 9vw, 120px)" data-thread="right">
   <div class="wrap feature">
     <div class="copy">
-      <p class="eyebrow rv">Track</p>
+      <p class="eyebrow rv">Overview</p>
       <h3 class="display h2 rv">One honest picture.</h3>
-      <p class="lede rv">The funnel, the waiting list, the sources, the fit. Small samples are labelled as small. <span class="fx-mark">There is no fake precision here.</span></p>
+      <p class="lede rv">The funnel, your interview odds with a range, the waiting list, sources and fit. Small samples are labelled as small. <span class="fx-mark">There is no fake precision here.</span></p>
     </div>
-    <div class="shot rv"><img class="light-img" src="../docs/screenshots/tracker.png" alt="The tracker: filter chips, search and a sortable table of listings." loading="lazy" width="1440" height="900"><img class="dark-img" src="../docs/screenshots/tracker-dark.png" alt="The tracker in dark theme." loading="lazy" width="1440" height="900"></div>
+    <div class="shot rv"><img class="light-img" src="../docs/screenshots/overview-light.png" alt="The hireframe overview: key numbers, funnel, odds of an interview and a fit radar, in light theme." loading="lazy" width="1440" height="900"><img class="dark-img" src="../docs/screenshots/overview-dark.png" alt="The hireframe overview in dark theme." loading="lazy" width="1440" height="900"></div>
   </div>
 </section>
 
 <section data-thread="left">
   <div class="wrap feature flip">
-    <div class="shot rv"><img class="light-img" src="../docs/screenshots/log.png" alt="A one-question form: What was the reply? with six large choices and a progress bar." loading="lazy" width="1440" height="900"><img class="dark-img" src="../docs/screenshots/log-dark.png" alt="The one-question form in dark theme." loading="lazy" width="1440" height="900"></div>
+    <div class="shot rv"><img class="light-img" src="../docs/screenshots/tracker.png" alt="The tracker: filter chips, search and a sortable table of listings." loading="lazy" width="1440" height="900"><img class="dark-img" src="../docs/screenshots/tracker-dark.png" alt="The tracker in dark theme." loading="lazy" width="1440" height="900"></div>
     <div class="copy">
-      <p class="eyebrow rv">Log</p>
-      <h3 class="display h2 rv">One question at a time.</h3>
-      <p class="lede rv">A reply arrived. You applied. You had an interview. Pick, press Enter, done. Nobody wants a long form on the day of a rejection.</p>
+      <p class="eyebrow rv">Track</p>
+      <h3 class="display h2 rv">Every listing kept.</h3>
+      <p class="lede rv">Filter, search and edit every row in place. Changes save straight back to <code>tracker.csv</code> in your private folder, with a daily backup first.</p>
     </div>
   </div>
 </section>
@@ -263,11 +267,33 @@ main:focus { outline: none; }
 <section class="alt">
   <div class="wrap feature">
     <div class="copy">
+      <p class="eyebrow rv">Log</p>
+      <h3 class="display h2 rv">One question at a time.</h3>
+      <p class="lede rv">A reply arrived. You applied. You had an interview. Pick, press Enter, done. Nobody wants a long form on the day of a rejection.</p>
+    </div>
+    <div class="shot rv"><img class="light-img" src="../docs/screenshots/log.png" alt="A one-question form: What was the reply? with six large choices and a progress bar." loading="lazy" width="1440" height="900"><img class="dark-img" src="../docs/screenshots/log-dark.png" alt="The one-question form in dark theme." loading="lazy" width="1440" height="900"></div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap feature flip">
+    <div class="shot rv"><img class="light-img" src="../docs/screenshots/inbox.png" alt="Proposed updates: cards showing a change, the evidence quoted from the email, and Accept or Skip." loading="lazy" width="1440" height="900"><img class="dark-img" src="../docs/screenshots/inbox-dark.png" alt="Proposed updates in dark theme." loading="lazy" width="1440" height="900"></div>
+    <div class="copy">
       <p class="eyebrow rv">Proposed updates</p>
       <h3 class="display h2 rv">Your inbox does the typing. You make the call.</h3>
-      <p class="lede rv">An agent reads your mail and proposes changes, each with the sentence that proves it. <span class="fx-mark">Nothing changes until you accept.</span></p>
+      <p class="lede rv">An email sweep or agent reads your mail and proposes tracker updates, each with the sentence that proves it. <span class="fx-mark">Nothing changes until you accept.</span></p>
     </div>
-    <div class="shot rv"><img class="light-img" src="../docs/screenshots/inbox.png" alt="Proposed updates: cards showing a change, the evidence quoted from the email, and Accept or Skip." loading="lazy" width="1440" height="900"><img class="dark-img" src="../docs/screenshots/inbox-dark.png" alt="Proposed updates in dark theme." loading="lazy" width="1440" height="900"></div>
+  </div>
+</section>
+
+<section class="alt">
+  <div class="wrap feature">
+    <div class="copy">
+      <p class="eyebrow rv">Activity</p>
+      <h3 class="display h2 rv">See what ran and when.</h3>
+      <p class="lede rv">Every action by hireframe, your agent and the dashboard is written to <code>activity.csv</code> in your folder, with who ran it and which file changed.</p>
+    </div>
+    <div class="shot rv"><img src="../docs/screenshots/activity-light.png" alt="The Activity page: chronological log of actions by hireframe, your agent and the dashboard." loading="lazy" width="1360" height="900"></div>
   </div>
 </section>
 
@@ -287,12 +313,12 @@ main:focus { outline: none; }
     <div class="center">
       <p class="eyebrow rv">Private by design</p>
       <h2 class="display h2 rv">Your search stays yours.</h2>
-      <p class="lede rv">hireframe runs in your browser and edits one CSV file on your computer. <span class="fx-mark">Nothing is uploaded.</span></p>
+      <p class="lede rv">Your files live in <code>~/hireframe-private</code> outside the repo, and the dashboard runs locally on <code>127.0.0.1</code> with a per-session token. <span class="fx-mark">No tracking.</span></p>
     </div>
     <div class="trio">
-      <div class="card rv"><div class="big-no">No</div><h3>account.</h3><p>Open the page. That is the whole setup.</p></div>
-      <div class="card rv"><div class="big-no">No</div><h3>cloud server.</h3><p>Your data lives in a local folder you can read, move, and delete.</p></div>
-      <div class="card rv"><div class="big-no">No</div><h3>cloud or tracking.</h3><p>Zero external network requests, strict 127.0.0.1 loopback, and system fonts.</p></div>
+      <div class="card rv"><div class="big-no">No</div><h3>account.</h3><p>Install in one command and open the dashboard. Nothing to sign up for.</p></div>
+      <div class="card rv"><div class="big-no">No</div><h3>cloud server.</h3><p>Your files live in <code>~/hireframe-private</code> on your computer. Read, move or delete them any time.</p></div>
+      <div class="card rv"><div class="big-no">Your</div><h3>choice of AI.</h3><p>Set <code>PRIVACY=local-only</code> to run with Ollama, LM Studio or llama.cpp, or use Claude, Codex or Gemini under your own account.</p></div>
     </div>
   </div>
 </section>
@@ -302,7 +328,7 @@ main:focus { outline: none; }
     <div class="center">
       <p class="eyebrow rv">Design</p>
       <h2 class="display h2 rv"><span class="fx-line">Calm</span> is a design decision.</h2>
-      <p class="lede rv">Mist blue and deep steel in light, deep night and warm gold in dark. Cards lift with shadow instead of borders. A no is a closed door, not a red alarm, so it gets a quiet slate. The action colour marks what is yours to act on, and gold is kept for the AI in the name and for small highlights.</p>
+      <p class="lede rv">Mist blue and deep steel in light, deep night and warm gold in dark. Cards lift with shadow instead of borders. A no is a closed door, not a red alarm, so it gets a quiet slate. The action colour marks what is yours to act on, and gold is kept for the core of the mark, dark-mode actions and small highlights.</p>
     </div>
 
     <div class="swatches rv" role="list" aria-label="Colour tokens">
@@ -371,19 +397,20 @@ main:focus { outline: none; }
       </div>
     </div>
     <div class="rules rv"><span>No streaks</span><span>No confetti</span><span>No forced positivity</span><span>Wit never mocks you</span><span>Small samples stay small</span></div>
+    <p class="lede center rv" style="margin-top:34px;font-size:18px">On Today, you can pick a point of view for the week or let hireframe match one: Stoic, ikigai, critical thinking, life balance, Socratic, pragmatist, and more. Not therapy, and you can turn it off.</p>
   </div>
 </section>
 
-<section class="alt" id="why">
+<section id="why">
   <div class="narrow center">
     <p class="eyebrow rv">Why this exists</p>
-    <h2 class="display h2 rv">Fifty-three noes.<br>One idea.</h2>
-    <p class="lede rv">I am a UX designer. I used AI to look for work, and the results were poor. So I designed the tool I wished I had, and built it with Claude. It is also my portfolio, and the numbers on the story page are my own.</p>
+    <h2 class="display h2 rv">Sixty-eight noes.<br>One idea.</h2>
+    <p class="lede rv">I am a UX designer. From 3 August to 30 November 2026 I logged 402 listings, stopped 167 at a gate, sent 150 applications, got 68 rejections and 1 interview. I designed the tool I wished I had, built it with Claude, and opened it to any AI or local model. The numbers on the story page are my own.</p>
     <div class="cta rv"><a class="btn" href="../story/">Read the story</a></div>
   </div>
 </section>
 
-<section id="roadmap">
+<section id="roadmap" class="alt">
   <div class="wrap">
     <div class="center">
       <p class="eyebrow rv">Roadmap</p>
@@ -392,24 +419,20 @@ main:focus { outline: none; }
     </div>
     <div class="road">
       <div class="card now rv"><span class="d-tag i">Now</span><ul>
-        <li>Overview and tracker<small>Edit in place, saves to your file</small></li>
-        <li>Log an update<small>One question per step</small></li>
-        <li>Proposed updates<small>Accept or skip with evidence</small></li>
-        <li>Weekly review<small>Five calm minutes, once a week</small></li>
-        <li>CV and portfolio page<small>Which CV version and portfolio lead gets replies, and prompts to tune them</small></li>
-        <li>Follow-up drafts<small>A calm note for every application gone quiet, yours to send</small></li>
-        <li>Folder connection<small>Connect your folder once. Files load on their own and changes save back, with a copy kept first</small></li>
-        <li>Feedback request<small>After a no, a short polite ask you copy and send yourself</small></li>
-        <li>Proof page<small>What a recruiter can see, your fact grades and your hook ledger</small></li>
-        <li>Steady<small>Preview: odds and pacing</small></li></ul></div>
+        <li>One-command setup &amp; CLI<small>install.sh, install.ps1 (beta), and hireframe start, daily, apply, serve, remind, doctor, model and schedule</small></li>
+        <li>Any AI or local model<small>Claude Code, Codex, Gemini, OpenCode, Goose, Aider, Ollama, LM Studio, llama.cpp, PRIVACY=local-only, plus lite mode</small></li>
+        <li>Today &amp; daily scheduler<small>Public feeds, rule-based gates, up to five jobs, reminders, skills to check and perspective modes</small></li>
+        <li>Overview, tracker &amp; activity log<small>activity.csv, live edits saved straight to ~/hireframe-private via 127.0.0.1 server or folder link, with daily backups and conflict prompts</small></li>
+        <li>Log, Proposed updates &amp; email sweep<small>email_sweep.py from a mailbox export or Gmail connector, with quoted evidence before accepting</small></li>
+        <li>CV, portfolio, Proof &amp; fact-check<small>Vault atoms, hook ledger, cv_factcheck.py, and hireframe apply stopping before Submit</small></li>
+        <li>Follow-ups, weekly review &amp; Steady<small>14 and 30 day reminders, EN and ES drafts, feedback requests, odds and pacing preview</small></li></ul></div>
       <div class="card rv"><span class="d-tag">Next</span><ul>
-        <li>Email sweep script<small>Writes proposals from your mailbox export</small></li>
-        <li>Confidence bank<small>Your proven strengths, with evidence</small></li></ul></div>
+        <li>Windows verification<small>Testing install.ps1 and Task Scheduler end to end on Windows</small></li>
+        <li>Interview prep page<small>Bringing the existing story-bank playbook into the dashboard</small></li>
+        <li>Confidence bank<small>Proven strengths with evidence from your vault, inside Steady</small></li></ul></div>
       <div class="card rv"><span class="d-tag">Later</span><ul>
-        <li>CV and portfolio<small>Built from facts you have confirmed</small></li>
-        <li>Apply<small>Prepared for you. You press submit</small></li>
-        <li>Interview prep<small>Stories from your own record</small></li>
-        <li>Odds engine<small>When to stop, when to explore</small></li></ul></div>
+        <li>Broader feed &amp; form coverage<small>More job boards beyond Greenhouse, Lever, Ashby, Remotive, Remote OK and RSS</small></li>
+        <li>Odds engine<small>Guidance on when to adjust channel, CV lead or pacing</small></li></ul></div>
     </div>
   </div>
 </section>
@@ -428,7 +451,7 @@ main:focus { outline: none; }
 <footer>
   <div class="wrap">
     <p class="center" style="margin:0;font-family:var(--serif);font-size:1.5rem"><svg class="wm" viewBox="0 0 461 110" role="img" aria-label="hireframe"><g transform="translate(-6 7.91) scale(0.9)"><path class="f" d="M14 34V22a8 8 0 0 1 8-8h12M66 14h12a8 8 0 0 1 8 8v12M86 66v12a8 8 0 0 1-8 8H66M34 86H22a8 8 0 0 1-8-8V66"/><circle class="r" cx="50" cy="50" r="15.5"/><circle class="o" cx="50" cy="50" r="9.0"/></g><path class="i" d="M257.84 45.02H250.5V78H242.22V45.02H237.54V38.33H242.22V35.52Q242.22 28.68 245.85 25.55Q249.49 22.42 257.26 22.42V29.26Q253.52 29.26 252.01 30.66Q250.5 32.06 250.5 35.52V38.33H257.84Z M285.2 37.68V46.18H283.11Q278.29 46.18 275.8 48.62Q273.32 51.07 273.32 57.12V78H265.11V38.33H273.32V44.09Q275.12 41.06 278.11 39.37Q281.1 37.68 285.2 37.68Z M308.74 37.68Q313.42 37.68 316.92 39.52Q320.41 41.35 322.5 44.09V38.33H330.78V78H322.5V72.1Q320.41 74.9 316.81 76.78Q313.21 78.65 308.6 78.65Q303.49 78.65 299.24 76.02Q294.99 73.39 292.51 68.68Q290.02 63.96 290.02 57.98Q290.02 52.01 292.51 47.4Q294.99 42.79 299.28 40.24Q303.56 37.68 308.74 37.68ZM310.47 44.81Q307.3 44.81 304.57 46.36Q301.83 47.9 300.14 50.89Q298.45 53.88 298.45 57.98Q298.45 62.09 300.14 65.18Q301.83 68.28 304.6 69.9Q307.38 71.52 310.47 71.52Q313.64 71.52 316.38 69.94Q319.11 68.35 320.8 65.29Q322.5 62.23 322.5 58.13Q322.5 54.02 320.8 51Q319.11 47.98 316.38 46.39Q313.64 44.81 310.47 44.81Z M405.94 54.6V78H397.81V55.82Q397.81 50.5 395.14 47.65Q392.48 44.81 387.87 44.81Q383.26 44.81 380.56 47.65Q377.86 50.5 377.86 55.82V78H369.73V55.82Q369.73 50.5 367.06 47.65Q364.4 44.81 359.79 44.81Q355.18 44.81 352.48 47.65Q349.78 50.5 349.78 55.82V78H341.58V38.33H349.78V42.86Q351.8 40.42 354.9 39.05Q357.99 37.68 361.52 37.68Q366.27 37.68 370.02 39.7Q373.76 41.71 375.78 45.53Q377.58 41.93 381.39 39.8Q385.21 37.68 389.6 37.68Q394.28 37.68 397.99 39.62Q401.7 41.57 403.82 45.38Q405.94 49.2 405.94 54.6Z M452.46 61.22H422.14Q422.5 65.98 425.67 68.86Q428.84 71.74 433.45 71.74Q440.07 71.74 442.81 66.19H451.66Q449.86 71.66 445.15 75.16Q440.43 78.65 433.45 78.65Q427.76 78.65 423.26 76.09Q418.76 73.54 416.2 68.89Q413.65 64.25 413.65 58.13Q413.65 52.01 416.13 47.36Q418.62 42.72 423.12 40.2Q427.62 37.68 433.45 37.68Q439.06 37.68 443.46 40.13Q447.85 42.58 450.3 47Q452.74 51.43 452.74 57.19Q452.74 59.42 452.46 61.22ZM444.18 54.6Q444.1 50.06 440.94 47.33Q437.77 44.59 433.09 44.59Q428.84 44.59 425.82 47.29Q422.79 49.99 422.22 54.6Z"/><path class="a" d="M139.69 54.6V78H131.55V55.82Q131.55 50.5 128.89 47.65Q126.22 44.81 121.62 44.81Q117.01 44.81 114.31 47.65Q111.61 50.5 111.61 55.82V78H103.4V24.72H111.61V42.94Q113.7 40.42 116.9 39.05Q120.1 37.68 123.92 37.68Q128.46 37.68 132.02 39.62Q135.58 41.57 137.64 45.38Q139.69 49.2 139.69 54.6Z M149.05 27.82Q149.05 25.58 150.56 24.07Q152.07 22.56 154.3 22.56Q156.46 22.56 157.98 24.07Q159.49 25.58 159.49 27.82Q159.49 30.05 157.98 31.56Q156.46 33.07 154.3 33.07Q152.07 33.07 150.56 31.56Q149.05 30.05 149.05 27.82ZM158.34 38.33V78H150.13V38.33Z M189.22 37.68V46.18H187.14Q182.31 46.18 179.83 48.62Q177.34 51.07 177.34 57.12V78H169.14V38.33H177.34V44.09Q179.14 41.06 182.13 39.37Q185.12 37.68 189.22 37.68Z M232.86 61.22H202.54Q202.9 65.98 206.07 68.86Q209.24 71.74 213.85 71.74Q220.47 71.74 223.21 66.19H232.06Q230.26 71.66 225.55 75.16Q220.83 78.65 213.85 78.65Q208.16 78.65 203.66 76.09Q199.16 73.54 196.6 68.89Q194.05 64.25 194.05 58.13Q194.05 52.01 196.53 47.36Q199.02 42.72 203.52 40.2Q208.02 37.68 213.85 37.68Q219.46 37.68 223.86 40.13Q228.25 42.58 230.7 47Q233.14 51.43 233.14 57.19Q233.14 59.42 232.86 61.22ZM224.58 54.6Q224.5 50.06 221.34 47.33Q218.17 44.59 213.49 44.59Q209.24 44.59 206.22 47.29Q203.19 49.99 202.62 54.6Z"/></svg></p>
-    <div class="links"><a href="../app/">Demo</a><a href="../setup/">Set up</a><a href="../story/">Story</a><a href="brand/">Brand</a><a href="system/">Design system</a><a href="https://github.com/joselblas/hireframe">GitHub</a><a href="https://joselblas.com">Built by Jose L. Blas</a></div>
+    <div class="links"><a href="../app/">Demo</a><a href="../setup/">Set up</a><a href="../story/">Story</a><a href="brand/">Brand</a><a href="system/">Design system</a><a href="es/">Español</a><a href="https://github.com/joselblas/hireframe">GitHub</a><a href="https://joselblas.com">Built by Jose L. Blas</a></div>
     <p class="fine">Open source, MIT licence. Made by a product designer during a real search. This page is a design board and the product is in active development. The demo uses fictional data.</p>
   </div>
 </footer>

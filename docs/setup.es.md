@@ -1,6 +1,6 @@
 # Instalar hireframe
 
-Versión en inglés: [setup.md](setup.md). Versión ilustrada: https://joselblas.github.io/hireframe/setup/
+Versión en inglés: [setup.md](setup.md). Versión ilustrada: https://joselblas.github.io/hireframe/setup/es/
 
 Un comando lo instala todo en unos dos minutos. Después, una conversación de 15 minutos para que hireframe te conozca. No escribes código ni rellenas plantillas. **Todo es contexto, escrito como texto:** unos pocos archivos te describen a ti y lo que buscas, y el asistente los lee. Nunca adivina.
 

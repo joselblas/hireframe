@@ -6,7 +6,7 @@
 
 Para diseñadores UX, UI y de producto que nunca han usado Git, código ni un agente de IA. Funciona con Claude, Codex, Gemini o un modelo que corre en tu propio ordenador.
 
-[English](README.md) · [Demo](https://joselblas.github.io/hireframe/app/) · [Instalación](https://joselblas.github.io/hireframe/setup/) · [Historia](https://joselblas.github.io/hireframe/story/es/) · [Privacidad](docs/privacy.es.md) · [Modelos](docs/models.es.md)
+[English](README.md) · [Demo](https://joselblas.github.io/hireframe/app/) · [Instalación](https://joselblas.github.io/hireframe/setup/es/) · [Diseño](https://joselblas.github.io/hireframe/design/es/) · [Historia](https://joselblas.github.io/hireframe/story/es/) · [Privacidad](docs/privacy.es.md) · [Modelos](docs/models.es.md)
 
 ![Hoy: cinco ofertas listas para enviar](docs/screenshots/today-es.png)
 

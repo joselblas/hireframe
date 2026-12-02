@@ -6,10 +6,10 @@
 <link rel="alternate" hreflang="es" href="es/">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The hireframe story: an AI job search kit, designed by a designer</title>
-<meta name="description" content="A UX designer used AI to look for work, got 53 rejections, and designed the tool he wished he had. Real numbers, honest limits, open source.">
+<meta name="description" content="A UX designer used AI to look for work, got 68 rejections, and designed the tool he wished he had. Real numbers, honest limits, open source.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="The hireframe story: an AI job search kit, designed by a designer">
-<meta property="og:description" content="A UX designer used AI to look for work, got 53 rejections, and designed the tool he wished he had. Real numbers, honest limits, open source.">
+<meta property="og:description" content="A UX designer used AI to look for work, got 68 rejections, and designed the tool he wished he had. Real numbers, honest limits, open source.">
 <meta property="og:image" content="https://joselblas.github.io/hireframe/design/brand/assets/og-card-1200x630.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="../design/fx/fx.css">
@@ -41,7 +41,7 @@ a { color: inherit; }
 .wrap { width: min(1180px, 100% - 48px); margin-inline: auto; }
 .narrow { width: min(760px, 100% - 48px); margin-inline: auto; }
 .eyebrow { font-size: 13px;   color: var(--accent); margin: 0 0 18px; font-weight: 600; }
-.display { font-family: var(--serif); font-weight: 400; letter-spacing: -.025em; line-height: 1.02; margin: 0; text-wrap: balance; }
+.display { font-family: var(--serif); font-weight: 400; letter-spacing: -.025em; line-height: 1.02; margin: 0; text-wrap: balance; overflow-wrap: break-word; hyphens: auto; }
 .h1 { font-size: clamp(3rem, 8.4vw, 7rem); }
 .h2 { font-size: clamp(2.2rem, 5.4vw, 4.4rem); }
 .h3 { font-size: clamp(1.5rem, 2.6vw, 2.1rem); }
@@ -213,6 +213,7 @@ main:focus { outline: none; }
 .wm .f { fill: none; stroke: #2E5C72; stroke-width: 7.5; stroke-linecap: round; stroke-linejoin: round; } .wm .r { fill: #2E5C72; }
 :root[data-theme="dark"] .wm .f { stroke: var(--wm-disc); } :root[data-theme="dark"] .wm .r { fill: none; } :root[data-theme="dark"] .wm .o { r: 11.5px; }
 .pill .wm { height: 24px; } .center .wm { height: 38px; }
+code { font-family: var(--mono); font-size: .86em; background: var(--sunken); padding: 2px 7px; border-radius: 8px; }
 </style>
 </head>
 <body>
@@ -222,9 +223,9 @@ main:focus { outline: none; }
 <main id="main" tabindex="-1">
 <header class="hero"><div class="wrap center hero-stage"><div class="glow" aria-hidden="true"></div>
 <p class="eyebrow rv">The story</p>
-<h1 class="display h1 rv">Fifty-three noes.<br><span class="fx-mark fx-full">One idea.</span></h1>
+<h1 class="display h1 rv">Sixty-eight noes.<br><span class="fx-mark fx-full">One idea.</span></h1>
 <p class="lede rv">I am a UX designer. I used AI to look for work, and the results were poor. So I did what designers do. I designed the tool I wished I had.</p>
-<div class="cta rv"><a class="btn" href="../app/">Try the demo</a><a class="btn ghost" href="../setup/">Set it up in 30 minutes</a></div>
+<div class="cta rv"><a class="btn" href="../app/">Try the demo</a><a class="btn ghost" href="../setup/">Set it up in one command</a></div>
 </div></header>
 
 <section class="statement" style="margin-top: clamp(80px, 12vw, 160px)"><div class="wrap center">
@@ -235,15 +236,15 @@ main:focus { outline: none; }
 
 <section id="numbers" data-thread="weave"><div class="wrap"><div class="center"><p class="eyebrow rv">Real numbers</p><h2 class="display h2 rv">My own search.<br>Not a demo.</h2></div>
 <div class="nums">
-<div class="num-card rv"><span class="big-no" data-count>202</span><p>listings found and logged</p></div>
-<div class="num-card hl rv"><span class="big-no" data-count>65</span><p>stopped at a gate, before any work</p></div>
-<div class="num-card rv"><span class="big-no" data-count>105</span><p>applications sent</p></div>
-<div class="num-card rv"><span class="big-no" data-count>53</span><p>rejections, 2 automatic and 1 after an interview</p></div>
+<div class="num-card rv"><span class="big-no" data-count>402</span><p>listings found and logged</p></div>
+<div class="num-card hl rv"><span class="big-no" data-count>167</span><p>stopped at a gate, before any work</p></div>
+<div class="num-card rv"><span class="big-no" data-count>150</span><p>applications sent</p></div>
+<div class="num-card rv"><span class="big-no" data-count>68</span><p>rejections</p></div>
 <div class="num-card rv"><span class="big-no"><span class="fx-ring">1</span></span><p>interview call, which ended in a no</p></div>
 </div>
-<div class="card rv" style="margin-top:20px;padding:34px 32px 36px"><h3>What the gates caught</h3><p>65 of the 202 listings failed a hard check on the employer's own page. Almost all were caught before I wrote a CV for them.</p>
-<div class="break"><div><b>23</b><span>already closed</span></div><div><b>18</b><span>my country excluded</span></div><div><b>16</b><span>hybrid or office days</span></div><div><b>8</b><span>language, domain or contract</span></div></div></div>
-<p class="note rv">From my own tracker, 3 August to 16 November 2026. No company is named. One person, one search: a story, not a study.</p>
+<div class="card rv" style="margin-top:20px;padding:34px 32px 36px"><h3>What the gates caught</h3><p>167 of the 402 listings (41%) failed a hard check on the employer's own page. Almost all were caught before I wrote a CV for them.</p>
+<div class="break"><div><b>Closed</b><span>postings already gone or redirected</span></div><div><b>Country</b><span>"remote" roles excluding my country</span></div><div><b>Hybrid</b><span>office days hidden in the body text</span></div><div><b>Fit gates</b><span>language, domain or contract mismatch</span></div></div></div>
+<p class="note rv">From my own tracker, 3 August to 30 November 2026. No company is named. One person, one search: a story, not a study.</p>
 </div></section>
 
 <section class="alt" data-thread="left"><div class="wrap"><div class="chap">
@@ -266,10 +267,10 @@ main:focus { outline: none; }
 <div class="card rv"><h3>You press the button.</h3><p>It never submits, sends a message, creates an account or enters a password. Drafts only. The last click is always yours.</p></div>
 </div>
 <div class="feat">
-<div class="card rv"><h3>A dashboard that tells the truth.</h3><p>Your real odds, in plain words, with a range. Funnel, fit radar, and a calm line after a rejection.</p></div>
-<div class="card rv"><h3>Small tools for the boring parts.</h3><p>Log an update one question at a time. Follow-up drafts in English or Spanish. A five minute weekly review.</p></div>
-<div class="card rv"><h3>An assistant that proposes.</h3><p>It reads your email export and suggests tracker changes, each with a quote. You accept or skip.</p></div>
-<div class="card rv"><h3>Nine skills, one-click setup.</h3><p>Capture, screen, craft, apply, follow up, interview, negotiate, review, and weekly rhythm. Run one script to isolate your private data and launch locally.</p></div>
+<div class="card rv"><h3>A dashboard that tells the truth.</h3><p>Today's top five, the Activity log, your real odds in plain words with a range, funnel, fit radar, and a selectable daily point of view: Stoic, ikigai, life balance and more.</p></div>
+<div class="card rv"><h3>Small tools for the boring parts.</h3><p>Log an update one question at a time. Follow-up drafts in English or Spanish, reminders at 14 and 30 days, and a five-minute weekly review.</p></div>
+<div class="card rv"><h3>An assistant that proposes.</h3><p>It reads your mailbox export or Gmail connector and suggests tracker changes with a quote, flags recurring missing skills to confirm, and logs every action in Activity.</p></div>
+<div class="card rv"><h3>One command, nine skills, any AI.</h3><p>A two-minute install on Mac, Linux or Windows beta. Nine <code>hireframe-*</code> skills for onboarding, screening, vault, CV building, tailoring, hooks, applying, review and perspective. Works with Claude Code, Codex, Gemini, OpenCode, Goose, Aider, Ollama/LM Studio, or lite mode.</p></div>
 </div></div></section>
 
 <section id="built" data-thread="left"><div class="wrap"><div class="chap">
@@ -277,7 +278,7 @@ main:focus { outline: none; }
 <p class="rv">hireframe was designed by me and built with Claude. I set the direction, made the design decisions and reviewed what came back. Claude wrote code and drafts. <span class="fx-mark">I commit every change myself.</span></p>
 <p class="rv">Every rule the AI follows is written in the repository, so you can read what it may and may not do.</p>
 <div class="rules left rv"><span>Never submits</span><span>Never invents</span><span>Never sends</span><span>Never creates accounts</span></div>
-<p class="rv"><strong>I also failed my own usability test.</strong> Every session I carried CSV files between the browser and a folder by hand. Nobody should have to do that. The dashboard now connects to your folder once, reads your files on its own, saves changes straight back, keeps a copy before it writes, and asks you before it overwrites anything Claude changed.</p>
+<p class="rv"><strong>I also failed my own usability test.</strong> Every session I carried CSV files between the browser and a folder by hand. Nobody should have to do that. Your files now live in a private folder outside the repo (<code>~/hireframe-private</code>), and a local loopback server on <code>127.0.0.1</code> with a session token (started by <code>hireframe serve</code> or <code>hireframe.command</code>, alongside browser folder connection) reads them on its own, saves changes straight back, keeps a daily backup first, and asks before overwriting anything your agent changed.</p>
 <p class="pull rv">That is my answer to the question about AI at work. Not a promise. <span class="fx-mark">A working example.</span></p>
 </div></div></section>
 
@@ -285,9 +286,9 @@ main:focus { outline: none; }
 <p class="eyebrow rv">Chapter five</p><h2 class="display h2 rv">The <span class="fx-line">honest</span> part.</h2>
 <p class="rv">I would rather tell you than have you find out.</p>
 <div class="limits">
-<div class="card rv"><span class="n">1</span><p>One interview from 105 applications.</p><small>The tool did not fix the market. It made my search clearer and my effort less wasteful.</small></div>
+<div class="card rv"><span class="n">1</span><p>One interview from 150 applications.</p><small>The tool did not fix the market. It made my search clearer and my effort less wasteful.</small></div>
 <div class="card rv"><span class="n">2</span><p>It is early, and it is one person's search.</p><small>A few months of data. Treat every number as a story, not a study.</small></div>
-<div class="card rv"><span class="n">3</span><p>It misses things.</p><small>The email sweep matches phrases and still misses some replies. Read every CV before it goes anywhere.</small></div>
+<div class="card rv"><span class="n">3</span><p>It has real limits.</p><small>Automatic feeds cover Greenhouse, Lever, Ashby, Remotive, Remote OK and RSS (other boards need a browser agent). Small local models under about 14B score unevenly, and the email sweep still misses some replies. Read every CV before it goes anywhere.</small></div>
 </div></div></div></section>
 
 <section><div class="wrap center"><p class="eyebrow rv">One more thing</p>

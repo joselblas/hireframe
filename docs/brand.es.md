@@ -1,6 +1,6 @@
 # Marca hireframe
 
-La versión en vivo, con descargas, está en [design/brand/](https://joselblas.github.io/hireframe/design/brand/) (en inglés).
+La versión en vivo, con descargas, está en [design/brand/es/](https://joselblas.github.io/hireframe/design/brand/es/).
 
 ## La idea
 
@@ -35,17 +35,17 @@ La marca Hireframe y el nombre, dibujados como curvas para que se vean igual en 
 |--------|-------|-----|
 | Bruma | `#E1EBF0` | Superficie clara |
 | Teal | `#A9CDD4` | Rellenos suaves, la marca sobre oscuro |
-| Acero | `#477A91` | La marca y la IA sobre claro |
+| Acero | `#477A91` | La marca y acentos secundarios sobre claro |
 | Acero profundo | `#2E5C72` | Botones y enlaces sobre claro |
 | Tinta | `#17313E` | Texto sobre claro |
-| Dorado | `#D6AA58` | La IA sobre oscuro, el punto, el color de acción en oscuro |
+| Dorado | `#D6AA58` | El núcleo de la marca, el punto, el color de acción en oscuro |
 | Noche | `#0F2029` | Superficie oscura |
 
 Contraste medido: dorado sobre blanco es 2,15 a 1, así que nunca se usa para texto pequeño sobre claro. Dorado sobre noche es 7,74 a 1. Acero profundo sobre blanco es 7,27 a 1. En el [design system](design-system.es.md) están todos los pares.
 
 ## Voz
 
-Humor seco y columna estoica. Di el número, qué significa y una frase que valga la pena guardar. Nunca "no te preocupes".
+Humor seco y columna estoica. Di el número, qué significa y una frase que valga la pena guardar. Nunca "no te preocupes". En Hoy puedes elegir también un modo de punto de vista (estoico, ikigai, equilibrio vital y otros) o dejar que hireframe lo ajuste a tu semana.
 
 - Suena a hireframe: "A rejection is mail. Not a verdict." "26 applications is a small sample. Treat every comparison as a hint, not a result."
 - No suena a: "Don't worry, the right role is out there!" "Supercharge your career with AI."
@@ -53,13 +53,13 @@ Humor seco y columna estoica. Di el número, qué significa y una frase que valg
 
 ## Textos listos
 
-Cada uno es cierto hoy. Ojo con las dos capas de privacidad: el panel y tus archivos son locales, y lo que le das a Claude lo procesa Claude según los ajustes de tu cuenta. Mira [privacidad](privacy.es.md).
+Cada uno es cierto hoy. Ojo con las dos capas de privacidad: el panel y tus archivos son locales, y con un agente en la nube lo que lee lo procesa ese proveedor según los ajustes de tu cuenta (o usa `PRIVACY=local-only` para un modelo local). Mira [privacidad](privacy.es.md).
 
 - **Lema:** Find a job. Keep your head.
 - **Una línea:** hireframe es el kit de búsqueda de empleo con IA para diseñadores. Código abierto. Lleva un registro honesto, muestra tus probabilidades reales y mantiene tus archivos en tu ordenador.
-- **Descripción corta:** hireframe, el kit de búsqueda de empleo con IA para diseñadores, te ayuda a llevar una búsqueda tranquila y honesta con Claude. Sin código: todo es texto plano, el panel funciona en tu navegador y tus archivos siguen siendo tuyos.
-- **Bio (LinkedIn, X, GitHub):** hireframe: el kit de búsqueda de empleo con IA para diseñadores. Código abierto, sobre Claude, hecho por un diseñador UX durante una búsqueda real. Números honestos, tus archivos en tu ordenador.
-- **Descripción del repositorio:** The AI job search kit for designers, built on Claude. No code, honest numbers, a local dashboard, your files stay on your computer.
+- **Descripción corta:** hireframe, el kit de búsqueda de empleo con IA para diseñadores, se instala con un comando y funciona con Claude, Codex, Gemini o un modelo local. Sin código: todo es texto plano, el panel corre en local en `127.0.0.1` y tus archivos siguen siendo tuyos.
+- **Bio (LinkedIn, X, GitHub):** hireframe: el kit de búsqueda de empleo con IA para diseñadores. Código abierto, compatible con cualquier IA o modelo local, hecho por un diseñador UX durante una búsqueda real. Números honestos, tus archivos en tu ordenador.
+- **Descripción del repositorio:** The AI job search kit for designers. One-command local setup, honest numbers, gate-first screening, any AI including local models, and a dashboard on `127.0.0.1`.
 
 ## Recursos
 

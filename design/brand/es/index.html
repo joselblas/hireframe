@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="es" data-theme="light">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="alternate" hreflang="en" href="../">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Marca hireframe</title>
+<meta name="description" content="El nombre, logotipo, color, voz y textos e imágenes listos para usar de hireframe.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Marca hireframe">
+<meta property="og:description" content="El nombre, logotipo, color, voz y textos e imágenes listos para usar de hireframe.">
+<meta property="og:image" content="https://joselblas.github.io/hireframe/design/brand/assets/og-card-1200x630.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="../../../app/style.css">
+<style>
+body { font-size: 16px; }
+.ds-skip { position: absolute; left: 12px; top: -60px; background: var(--accent); color: var(--on-accent); padding: 10px 16px; border-radius: var(--r-pill); z-index: 50; }
+.ds-skip:focus { top: 12px; }
+.ds-bar { position: sticky; top: 0; z-index: 10; display: flex; gap: var(--s-4); align-items: center; justify-content: space-between; flex-wrap: wrap; padding: var(--s-3) var(--gutter); background: var(--surface); border-bottom: 1px solid var(--line); }
+.ds-bar nav { display: flex; gap: var(--s-4); flex-wrap: wrap; }
+.ds-bar a { color: var(--ink-muted); text-decoration: none; font-size: 14px; }
+.ds-bar a:hover { color: var(--ink); text-decoration: underline; }
+.ds-wrap { width: min(1080px, 100% - 2 * var(--gutter)); margin-inline: auto; padding-bottom: var(--s-8); }
+.ds-hero { padding: var(--s-7) 0 var(--s-5); }
+.ds-hero h1 { max-width: 16ch; }
+.ds-hero p { font-size: 20px; color: var(--ink-muted); max-width: 52ch; margin-top: var(--s-4); }
+.ds-sec { padding-top: var(--s-7); }
+.ds-sec > h2 { font-size: clamp(1.8rem, 3.2vw, 2.6rem); margin-bottom: var(--s-2); }
+.ds-sec > .lead { color: var(--ink-muted); max-width: 62ch; margin-bottom: var(--s-5); }
+footer.ds-foot { padding: var(--s-6) var(--gutter); color: var(--ink-muted); font-size: 13px; }
+
+/* hireframe wordmark: colours come from tokens, so it follows the theme */
+:root { --gold: #D6AA58; --wm-ai: #477A91; --wm-disc: #477A91; }
+:root[data-theme="dark"] { --wm-ai: #D6AA58; --wm-disc: #A9CDD4; }
+.wm { display: inline-block; height: 30px; width: auto; vertical-align: middle; }
+.wm .i { fill: var(--ink); } .wm .a { fill: var(--wm-ai); } .wm .o { fill: var(--gold); }
+.wm .f { fill: none; stroke: #2E5C72; stroke-width: 7.5; stroke-linecap: round; stroke-linejoin: round; } .wm .r { fill: #2E5C72; }
+:root[data-theme="dark"] .wm .f { stroke: var(--wm-disc); } :root[data-theme="dark"] .wm .r { fill: none; } :root[data-theme="dark"] .wm .o { r: 11.5px; }
+
+.ds-lock { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--s-4); }
+.ds-lock > figure { margin: 0; border-radius: var(--r-md); padding: var(--s-6) var(--s-5); display: grid; gap: var(--s-3); justify-items: start; border: 1px solid var(--line); }
+.ds-lock figcaption { font-size: 13px; opacity: .85; }
+.ds-lock img { height: 64px; width: auto; max-width: 100%; }
+.lk-l { background: #E1EBF0; color: #17313E; } .lk-d { background: #0F2029; color: #E1EBF0; } .lk-i { background: #17313E; color: #fff; }
+.bp { background: var(--surface-raised); box-shadow: var(--shadow); border-radius: var(--r-md); padding: var(--s-5); }
+.bp + .bp { margin-top: var(--s-4); }
+.bp h3 { font-size: 18px; margin-bottom: var(--s-2); }
+.bp-t { font-size: 16px; max-width: 68ch; }
+.ds-assets { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: var(--s-4); }
+.ds-assets li { background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--r-md); padding: var(--s-4); display: grid; gap: var(--s-2); }
+.ds-assets .th { background: #E1EBF0; border-radius: var(--r-sm); height: 110px; display: grid; place-items: center; overflow: hidden; }
+.ds-assets .th img { max-width: 90%; max-height: 90px; }
+.ds-assets a { color: var(--accent); }
+.say { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--s-4); }
+.say > div { background: var(--surface-raised); box-shadow: var(--shadow); border-radius: var(--r-md); padding: var(--s-5); }
+.say h3 { font-size: 16px; margin-bottom: var(--s-3); }
+.say p + p { margin-top: var(--s-2); }
+.say .no { color: var(--ink-muted); text-decoration: line-through; }
+.pal { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--s-3); list-style: none; padding: 0; margin: 0; }
+.pal li { border-radius: var(--r-md); padding: var(--s-4); min-height: 130px; display: flex; flex-direction: column; justify-content: flex-end; font-size: 13px; }
+.pal b { font-size: 14px; }
+</style>
+</head>
+<body>
+<a class="ds-skip" href="#main">Saltar al contenido</a>
+<header class="ds-bar">
+  <a class="brand" href="../../../app/index.html" style="padding:0"><svg class="wm" viewBox="0 0 461 110" role="img" aria-label="hireframe"><g transform="translate(-6 7.91) scale(0.9)"><path class="f" d="M14 34V22a8 8 0 0 1 8-8h12M66 14h12a8 8 0 0 1 8 8v12M86 66v12a8 8 0 0 1-8 8H66M34 86H22a8 8 0 0 1-8-8V66"/><circle class="r" cx="50" cy="50" r="15.5"/><circle class="o" cx="50" cy="50" r="9.0"/></g><path class="i" d="M257.84 45.02H250.5V78H242.22V45.02H237.54V38.33H242.22V35.52Q242.22 28.68 245.85 25.55Q249.49 22.42 257.26 22.42V29.26Q253.52 29.26 252.01 30.66Q250.5 32.06 250.5 35.52V38.33H257.84Z M285.2 37.68V46.18H283.11Q278.29 46.18 275.8 48.62Q273.32 51.07 273.32 57.12V78H265.11V38.33H273.32V44.09Q275.12 41.06 278.11 39.37Q281.1 37.68 285.2 37.68Z M308.74 37.68Q313.42 37.68 316.92 39.52Q320.41 41.35 322.5 44.09V38.33H330.78V78H322.5V72.1Q320.41 74.9 316.81 76.78Q313.21 78.65 308.6 78.65Q303.49 78.65 299.24 76.02Q294.99 73.39 292.51 68.68Q290.02 63.96 290.02 57.98Q290.02 52.01 292.51 47.4Q294.99 42.79 299.28 40.24Q303.56 37.68 308.74 37.68ZM310.47 44.81Q307.3 44.81 304.57 46.36Q301.83 47.9 300.14 50.89Q298.45 53.88 298.45 57.98Q298.45 62.09 300.14 65.18Q301.83 68.28 304.6 69.9Q307.38 71.52 310.47 71.52Q313.64 71.52 316.38 69.94Q319.11 68.35 320.8 65.29Q322.5 62.23 322.5 58.13Q322.5 54.02 320.8 51Q319.11 47.98 316.38 46.39Q313.64 44.81 310.47 44.81Z M405.94 54.6V78H397.81V55.82Q397.81 50.5 395.14 47.65Q392.48 44.81 387.87 44.81Q383.26 44.81 380.56 47.65Q377.86 50.5 377.86 55.82V78H369.73V55.82Q369.73 50.5 367.06 47.65Q364.4 44.81 359.79 44.81Q355.18 44.81 352.48 47.65Q349.78 50.5 349.78 55.82V78H341.58V38.33H349.78V42.86Q351.8 40.42 354.9 39.05Q357.99 37.68 361.52 37.68Q366.27 37.68 370.02 39.7Q373.76 41.71 375.78 45.53Q377.58 41.93 381.39 39.8Q385.21 37.68 389.6 37.68Q394.28 37.68 397.99 39.62Q401.7 41.57 403.82 45.38Q405.94 49.2 405.94 54.6Z M452.46 61.22H422.14Q422.5 65.98 425.67 68.86Q428.84 71.74 433.45 71.74Q440.07 71.74 442.81 66.19H451.66Q449.86 71.66 445.15 75.16Q440.43 78.65 433.45 78.65Q427.76 78.65 423.26 76.09Q418.76 73.54 416.2 68.89Q413.65 64.25 413.65 58.13Q413.65 52.01 416.13 47.36Q418.62 42.72 423.12 40.2Q427.62 37.68 433.45 37.68Q439.06 37.68 443.46 40.13Q447.85 42.58 450.3 47Q452.74 51.43 452.74 57.19Q452.74 59.42 452.46 61.22ZM444.18 54.6Q444.1 50.06 440.94 47.33Q437.77 44.59 433.09 44.59Q428.84 44.59 425.82 47.29Q422.79 49.99 422.22 54.6Z"/><path class="a" d="M139.69 54.6V78H131.55V55.82Q131.55 50.5 128.89 47.65Q126.22 44.81 121.62 44.81Q117.01 44.81 114.31 47.65Q111.61 50.5 111.61 55.82V78H103.4V24.72H111.61V42.94Q113.7 40.42 116.9 39.05Q120.1 37.68 123.92 37.68Q128.46 37.68 132.02 39.62Q135.58 41.57 137.64 45.38Q139.69 49.2 139.69 54.6Z M149.05 27.82Q149.05 25.58 150.56 24.07Q152.07 22.56 154.3 22.56Q156.46 22.56 157.98 24.07Q159.49 25.58 159.49 27.82Q159.49 30.05 157.98 31.56Q156.46 33.07 154.3 33.07Q152.07 33.07 150.56 31.56Q149.05 30.05 149.05 27.82ZM158.34 38.33V78H150.13V38.33Z M189.22 37.68V46.18H187.14Q182.31 46.18 179.83 48.62Q177.34 51.07 177.34 57.12V78H169.14V38.33H177.34V44.09Q179.14 41.06 182.13 39.37Q185.12 37.68 189.22 37.68Z M232.86 61.22H202.54Q202.9 65.98 206.07 68.86Q209.24 71.74 213.85 71.74Q220.47 71.74 223.21 66.19H232.06Q230.26 71.66 225.55 75.16Q220.83 78.65 213.85 78.65Q208.16 78.65 203.66 76.09Q199.16 73.54 196.6 68.89Q194.05 64.25 194.05 58.13Q194.05 52.01 196.53 47.36Q199.02 42.72 203.52 40.2Q208.02 37.68 213.85 37.68Q219.46 37.68 223.86 40.13Q228.25 42.58 230.7 47Q233.14 51.43 233.14 57.19Q233.14 59.42 232.86 61.22ZM224.58 54.6Q224.5 50.06 221.34 47.33Q218.17 44.59 213.49 44.59Q209.24 44.59 206.22 47.29Q203.19 49.99 202.62 54.6Z"/></svg></a>
+  <nav aria-label="En esta página"><a href="#name">Nombre</a><a href="#wordmark">Logotipo</a><a href="#colour">Color</a><a href="#voice">Voz</a><a href="#words">Textos listos</a><a href="#assets">Descargas</a><a href="../">EN</a></nav>
+  <div class="seg" role="group" aria-label="Tema"><button type="button" data-theme-set="light" aria-pressed="true">Claro</button><button type="button" data-theme-set="dark" aria-pressed="false">Oscuro</button></div>
+</header>
+<main id="main" tabindex="-1" class="ds-wrap">
+  <div class="ds-hero">
+    <p class="eyebrow">Marca</p>
+    <h1>Encuentra trabajo. Sin perder la cabeza.</h1>
+    <p>Cómo se nombra, dibuja y habla de hireframe, con los textos e imágenes listos para usar en un perfil, una web o una publicación.</p>
+  </div>
+
+  <section class="ds-sec" id="name" aria-labelledby="h-n"><h2 id="h-n">El nombre</h2>
+    <p class="lead">Se pronuncia «hire-frame». Hire más wireframe: un kit de búsqueda de empleo hecho por un diseñador, para diseñadores.</p>
+    <div class="say">
+      <div><h3>Escríbelo así</h3><p>hireframe, todo en minúscula, también al principio de una frase.</p><p>Nunca solo: la primera vez en una página, un título o un texto, añade qué es: «hireframe, el kit de búsqueda de empleo con IA para diseñadores». Los buscadores leen el nombre como «wireframe», así que la descripción hace que te encuentren.</p></div>
+      <div><h3>Así no</h3><p class="no">Hireframe, HireFrame, Hire Frame, FaiND, JobOps</p><p>Una palabra, en minúscula. FaiND y JobOps son nombres retirados.</p></div>
+      <div><h3>Un nombre en todas partes</h3><p>El producto, el repositorio (<code>hireframe</code>, antes <code>jobops-kit</code>), la web y las skills (<code>hireframe-start</code> y las demás) usan el mismo nombre.</p></div>
+    </div>
+  </section>
+
+  <section class="ds-sec" id="wordmark" aria-labelledby="h-w"><h2 id="h-w">Logotipo</h2>
+    <p class="lead">La marca Hireframe y el nombre. Cuatro esquinas de wireframe, como los tiradores de una selección en una herramienta de diseño, encuadran un núcleo dorado: hire más wireframe, y elegir lo que importa. «hire» va en el color de acento.</p>
+    <div class="ds-lock">
+      <figure class="lk-l"><img src="../assets/wordmark-light.svg" alt="Logotipo de hireframe sobre fondo claro"><figcaption>Sobre azul bruma o blanco</figcaption></figure>
+      <figure class="lk-d"><img src="../assets/wordmark-dark.svg" alt="Logotipo de hireframe sobre fondo oscuro"><figcaption>Sobre azul noche</figcaption></figure>
+      <figure class="lk-i"><img src="../assets/wordmark-onink.svg" alt="Logotipo de hireframe sobre tinta profunda"><figcaption>Sobre tinta profunda, para cabeceras</figcaption></figure>
+    </div>
+    <div class="say" style="margin-top:var(--s-5)">
+      <div><h3>Espacio y tamaño</h3><p>Mantén un espacio libre alrededor del logotipo igual a tres veces el ancho del núcleo dorado. El logotipo nunca mide menos de 96 px de ancho. La marca sola nunca baja de 16 px.</p></div>
+      <div><h3>Sí</h3><p>Usa los archivos suministrados. Usa la versión clara sobre claro y la oscura sobre oscuro. Reserva el dorado para el núcleo y para «hire» en oscuro. Sobre claro, el núcleo va siempre dentro de su anillo acero profundo.</p></div>
+      <div><h3>No</h3><p>No lo reescribas con una fuente. No pongas «hire» en dorado ni el núcleo dorado sin anillo sobre fondo claro, falla contraste. No lo estires, contornees, le pongas sombra ni lo recolorees.</p></div>
+    </div>
+  </section>
+
+  <section class="ds-sec" id="colour" aria-labelledby="h-c"><h2 id="h-c">Color</h2>
+    <p class="lead">Seis colores de una paleta de bruma, teal, acero y dorado. El dorado es un acento. Nunca se usa para texto pequeño sobre fondo claro.</p>
+    <ul class="pal">
+      <li style="background:#E1EBF0;color:#17313E"><b>Bruma</b>#E1EBF0<br>Superficie clara</li>
+      <li style="background:#A9CDD4;color:#17313E"><b>Teal</b>#A9CDD4<br>Rellenos suaves, marca en oscuro</li>
+      <li style="background:#477A91;color:#fff"><b>Acero</b>#477A91<br>Marca, secundario</li>
+      <li style="background:#2E5C72;color:#fff"><b>Acero profundo</b>#2E5C72<br>Botones, enlaces</li>
+      <li style="background:#17313E;color:#fff"><b>Tinta</b>#17313E<br>Texto</li>
+      <li style="background:#D6AA58;color:#17313E"><b>Dorado</b>#D6AA58<br>Núcleo, acento en oscuro</li>
+    </ul>
+    <p class="muted" style="margin-top:var(--s-3)">Los tokens del producto, con comprobaciones de contraste en vivo, están en la <a href="../../system/es/">página del sistema de diseño</a>.</p>
+  </section>
+
+  <section class="ds-sec" id="voice" aria-labelledby="h-v"><h2 id="h-v">Voz</h2>
+    <p class="lead">Humor seco y columna estoica. Di el número, qué significa y una frase que valga la pena guardar. Nunca «no te preocupes». En Hoy puedes elegir un modo de punto de vista (estoico, ikigai, equilibrio vital y otros) o dejar que hireframe lo ajuste a tu semana.</p>
+    <div class="say">
+      <div><h3>Suena a hireframe</h3><p>A rejection is mail. Not a verdict.</p><p>26 applications is a small sample. Treat every comparison as a hint, not a result.</p></div>
+      <div><h3>No suena a</h3><p class="no">Don't worry, the right role is out there!</p><p class="no">Supercharge your career with AI.</p></div>
+      <div><h3>Palabras sencillas</h3><p>Frases cortas. Sin palabras vacías. Números con su etiqueta. Escribe para alguien que lee inglés como segunda lengua.</p></div>
+    </div>
+  </section>
+
+  <section class="ds-sec" id="words" aria-labelledby="h-t"><h2 id="h-t">Textos listos</h2>
+    <p class="lead">Copia y pega. Cada uno refleja el producto hoy.</p>
+    <div class="bp"><h3>Una línea</h3><p class="bp-t" id="bp-39356">hireframe es el kit de búsqueda de empleo con IA para diseñadores. Código abierto. Lleva un registro honesto, muestra tus probabilidades reales y mantiene tus archivos en tu ordenador.</p></div><div class="bp"><h3>Descripción corta</h3><p class="bp-t" id="bp-57499">hireframe, el kit de búsqueda de empleo con IA para diseñadores, se instala con un comando y funciona con Claude, Codex, Gemini o un modelo local. Sin código: todo es texto plano, el panel corre en local en 127.0.0.1 y tus archivos siguen siendo tuyos.</p></div><div class="bp"><h3>Bio para LinkedIn, X y GitHub</h3><p class="bp-t" id="bp-56973">hireframe: el kit de búsqueda de empleo con IA para diseñadores. Código abierto, compatible con cualquier IA o modelo local, hecho por un diseñador UX durante una búsqueda real. Números honestos, tus archivos en tu ordenador.</p></div><div class="bp"><h3>Descripción del repositorio</h3><p class="bp-t" id="bp-52601">The AI job search kit for designers. One-command local setup, honest numbers, gate-first screening, any AI including local models, and a dashboard on 127.0.0.1.</p></div><div class="bp"><h3>Lema</h3><p class="bp-t" id="bp-37357">Find a job. Keep your head.</p></div>
+  </section>
+
+  <section class="ds-sec" id="assets" aria-labelledby="h-a"><h2 id="h-a">Descargas</h2>
+    <p class="lead">El logotipo está trazado como curvas, así que se ve igual en todas partes sin ninguna fuente. Haz clic derecho y guarda, o usa los enlaces.</p>
+    <ul class="ds-assets">
+      <li><div class="th"><img src="../assets/wordmark-light.svg" alt=""></div><a href="../assets/wordmark-light.svg" download>wordmark-light.svg</a><span class="muted">Logotipo con marca, para fondos claros</span></li><li><div class="th"><img src="../assets/wordmark-dark.svg" alt=""></div><a href="../assets/wordmark-dark.svg" download>wordmark-dark.svg</a><span class="muted">Logotipo con marca, para fondos oscuros</span></li><li><div class="th"><img src="../assets/wordmark-onink.svg" alt=""></div><a href="../assets/wordmark-onink.svg" download>wordmark-onink.svg</a><span class="muted">Logotipo con marca, para azul noche profundo</span></li><li><div class="th"><img src="../assets/wordmark-text-light.svg" alt=""></div><a href="../assets/wordmark-text-light.svg" download>wordmark-text-light.svg</a><span class="muted">Logotipo sin la marca, claro</span></li><li><div class="th"><img src="../assets/wordmark-text-dark.svg" alt=""></div><a href="../assets/wordmark-text-dark.svg" download>wordmark-text-dark.svg</a><span class="muted">Logotipo sin la marca, oscuro</span></li><li><div class="th"><img src="../assets/mark.svg" alt=""></div><a href="../assets/mark.svg" download>mark.svg</a><span class="muted">La marca sola, para fondos claros</span></li><li><div class="th" style="background:#0F2029"><img src="../assets/mark-dark.svg" alt=""></div><a href="../assets/mark-dark.svg" download>mark-dark.svg</a><span class="muted">La marca sola, para fondos oscuros</span></li><li><div class="th"><img src="../assets/favicon.svg" alt=""></div><a href="../assets/favicon.svg" download>favicon.svg</a><span class="muted">Favicon, sigue el tema del sistema</span></li><li><div class="th"><img src="../assets/avatar-512.png" alt=""></div><a href="../assets/avatar-512.png" download>avatar-512.png</a><span class="muted">Imagen de perfil, 512 px</span></li><li><div class="th"><img src="../assets/og-card-1200x630.png" alt=""></div><a href="../assets/og-card-1200x630.png" download>og-card-1200x630.png</a><span class="muted">Tarjeta para compartir enlaces, 1200 por 630</span></li><li><div class="th"><img src="../assets/linkedin-banner-1584x396.png" alt=""></div><a href="../assets/linkedin-banner-1584x396.png" download>linkedin-banner-1584x396.png</a><span class="muted">Banner de LinkedIn, 1584 por 396</span></li>
+    </ul>
+  </section>
+</main>
+<footer class="ds-foot">Parte de <a href="https://github.com/joselblas/hireframe">hireframe</a>. <a href="../../es/">Diseño</a> · <a href="../../system/es/">Sistema de diseño</a> · <a href="../../../setup/es/">Instalar</a> · <a href="../../../story/es/">Historia</a> · <a href="../">English</a></footer>
+<script>
+(function () {
+  var root = document.documentElement;
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-theme-set]"); if (!b) return;
+    root.dataset.theme = b.dataset.themeSet; try { localStorage.setItem("jo.theme", b.dataset.themeSet); } catch (x) {}
+    document.querySelectorAll("[data-theme-set]").forEach(function (y) { y.setAttribute("aria-pressed", String(y === b)); });
+  });
+  try { var sv = localStorage.getItem("jo.theme"); if (sv === "dark" || sv === "light") { root.dataset.theme = sv; document.querySelectorAll("[data-theme-set]").forEach(function (y) { y.setAttribute("aria-pressed", String(y.dataset.themeSet === sv)); }); } } catch (x) {}
+})();
+</script>
+</body>
+</html>

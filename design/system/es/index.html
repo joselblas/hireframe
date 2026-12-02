@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="es" data-theme="light">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="../../brand/assets/favicon.svg" type="image/svg+xml">
+<link rel="alternate" hreflang="en" href="../">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sistema de diseño de hireframe</title>
+<meta name="description" content="Los tokens y componentes detrás del panel de hireframe, mostrados con la hoja de estilos real.">
+<link rel="stylesheet" href="../../../app/style.css">
+<style>
+body { font-size: 16px; }
+.ds-skip { position: absolute; left: 12px; top: -60px; background: var(--accent); color: var(--on-accent); padding: 10px 16px; border-radius: var(--r-pill); z-index: 50; }
+.ds-skip:focus { top: 12px; }
+.ds-bar { position: sticky; top: 0; z-index: 10; display: flex; gap: var(--s-4); align-items: center; justify-content: space-between; flex-wrap: wrap; padding: var(--s-3) var(--gutter); background: var(--surface); border-bottom: 1px solid var(--line); }
+.ds-bar nav { display: flex; gap: var(--s-4); flex-wrap: wrap; }
+.ds-bar a { color: var(--ink-muted); text-decoration: none; font-size: 14px; }
+.ds-bar a:hover { color: var(--ink); text-decoration: underline; }
+.ds-wrap { width: min(1080px, 100% - 2 * var(--gutter)); margin-inline: auto; padding-bottom: var(--s-8); }
+.ds-hero { padding: var(--s-7) 0 var(--s-5); }
+.ds-hero h1 { max-width: 16ch; }
+.ds-hero p { font-size: 20px; color: var(--ink-muted); max-width: 52ch; margin-top: var(--s-4); }
+.ds-sec { padding-top: var(--s-7); }
+.ds-sec > h2 { font-size: clamp(1.8rem, 3.2vw, 2.6rem); margin-bottom: var(--s-2); }
+.ds-sec > .lead { color: var(--ink-muted); max-width: 62ch; margin-bottom: var(--s-5); }
+.ds-principles { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: var(--s-4); list-style: none; padding: 0; margin: 0; }
+.ds-principles li { background: var(--surface-raised); box-shadow: var(--shadow); border-radius: var(--r-md); padding: var(--s-5); }
+.ds-principles h3 { font-size: 20px; margin-bottom: var(--s-2); }
+.ds-principles p { color: var(--ink-muted); font-size: 14px; }
+.ds-swatches { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: var(--s-4); }
+.ds-swatches li { display: flex; gap: var(--s-3); align-items: flex-start; font-size: 13px; }
+.ds-sw { width: 44px; height: 44px; border-radius: var(--r-sm); border: 1px solid var(--line-strong); flex: none; }
+table.ds-t { width: 100%; border-collapse: collapse; font-size: 14px; background: var(--surface-raised); border-radius: var(--r-md); overflow: hidden; box-shadow: var(--shadow); }
+.ds-t th, .ds-t td { text-align: left; padding: 10px var(--s-4); border-bottom: 1px solid var(--line); }
+.ds-t th { font-weight: 500; color: var(--ink-muted); font-size: 13px; }
+.ds-pass { font-weight: 600; }
+.ds-type { display: grid; gap: var(--s-4); }
+.ds-type > div { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: var(--s-4); align-items: baseline; border-bottom: 1px solid var(--line); padding-bottom: var(--s-3); }
+.ds-type code { color: var(--ink-muted); font-size: 12px; }
+.ds-scale { display: grid; gap: var(--s-2); }
+.ds-scale > div { display: grid; grid-template-columns: 110px 60px minmax(0, 1fr); gap: var(--s-3); align-items: center; font-size: 13px; }
+.ds-scale i { display: block; max-width: 100%; height: 14px; background: var(--accent); border-radius: 3px; }
+.ds-radii { display: flex; gap: var(--s-5); flex-wrap: wrap; }
+.ds-radii div { width: 120px; height: 84px; background: var(--surface-raised); box-shadow: var(--shadow); display: grid; place-items: center; font-size: 13px; text-align: center; }
+.ds-comp { margin-top: var(--s-6); padding: var(--s-5); background: var(--surface-sunken); border-radius: var(--r-md); }
+.ds-comp-head { margin-bottom: var(--s-4); }
+.ds-comp-head h3 { font-size: 24px; }
+.ds-comp-head p { color: var(--ink-muted); max-width: 64ch; margin-top: 4px; }
+.ds-demo { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-sm); padding: var(--s-5); display: flex; flex-wrap: wrap; gap: var(--s-3); align-items: flex-start; }
+.ds-demo > .callout, .ds-demo > .field, .ds-demo > .kpis, .ds-demo > .chk, .ds-demo > .proof-empty, .ds-demo > .chips, .ds-demo > .seg { flex: 1 1 100%; }
+.ds-demo .more-menu { position: static; margin-top: 6px; }
+.ds-demo details.more { position: static; }
+.ds-code { margin-top: var(--s-3); }
+.ds-code summary { cursor: pointer; font-size: 14px; color: var(--ink-muted); }
+.ds-code pre { overflow-x: auto; background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--r-sm); padding: var(--s-4); font-size: 12.5px; line-height: 1.5; }
+.ds-a11y { margin-top: var(--s-3); font-size: 14px; color: var(--ink-muted); max-width: 70ch; }
+@media (max-width: 560px) { .ds-type > div { grid-template-columns: minmax(0, 1fr); gap: 4px; } .ds-scale > div { grid-template-columns: 70px 50px minmax(0, 1fr); } .ds-demo { padding: var(--s-4); } .ds-comp { padding: var(--s-4); } }
+footer.ds-foot { padding: var(--s-6) var(--gutter); color: var(--ink-muted); font-size: 13px; }
+
+/* hireframe wordmark: colours come from tokens, so it follows the theme */
+:root { --gold: #D6AA58; --wm-ai: #477A91; --wm-disc: #477A91; }
+:root[data-theme="dark"] { --wm-ai: #D6AA58; --wm-disc: #A9CDD4; }
+.wm { display: inline-block; height: 30px; width: auto; vertical-align: middle; }
+.wm .i { fill: var(--ink); } .wm .a { fill: var(--wm-ai); } .wm .o { fill: var(--gold); }
+.wm .f { fill: none; stroke: #2E5C72; stroke-width: 7.5; stroke-linecap: round; stroke-linejoin: round; } .wm .r { fill: #2E5C72; }
+:root[data-theme="dark"] .wm .f { stroke: var(--wm-disc); } :root[data-theme="dark"] .wm .r { fill: none; } :root[data-theme="dark"] .wm .o { r: 11.5px; }
+</style>
+</head>
+<body>
+<a class="ds-skip" href="#main">Saltar al contenido</a>
+<header class="ds-bar">
+  <a class="brand" href="../../../app/index.html" style="padding:0"><svg class="wm" viewBox="0 0 461 110" role="img" aria-label="hireframe"><g transform="translate(-6 7.91) scale(0.9)"><path class="f" d="M14 34V22a8 8 0 0 1 8-8h12M66 14h12a8 8 0 0 1 8 8v12M86 66v12a8 8 0 0 1-8 8H66M34 86H22a8 8 0 0 1-8-8V66"/><circle class="r" cx="50" cy="50" r="15.5"/><circle class="o" cx="50" cy="50" r="9.0"/></g><path class="i" d="M257.84 45.02H250.5V78H242.22V45.02H237.54V38.33H242.22V35.52Q242.22 28.68 245.85 25.55Q249.49 22.42 257.26 22.42V29.26Q253.52 29.26 252.01 30.66Q250.5 32.06 250.5 35.52V38.33H257.84Z M285.2 37.68V46.18H283.11Q278.29 46.18 275.8 48.62Q273.32 51.07 273.32 57.12V78H265.11V38.33H273.32V44.09Q275.12 41.06 278.11 39.37Q281.1 37.68 285.2 37.68Z M308.74 37.68Q313.42 37.68 316.92 39.52Q320.41 41.35 322.5 44.09V38.33H330.78V78H322.5V72.1Q320.41 74.9 316.81 76.78Q313.21 78.65 308.6 78.65Q303.49 78.65 299.24 76.02Q294.99 73.39 292.51 68.68Q290.02 63.96 290.02 57.98Q290.02 52.01 292.51 47.4Q294.99 42.79 299.28 40.24Q303.56 37.68 308.74 37.68ZM310.47 44.81Q307.3 44.81 304.57 46.36Q301.83 47.9 300.14 50.89Q298.45 53.88 298.45 57.98Q298.45 62.09 300.14 65.18Q301.83 68.28 304.6 69.9Q307.38 71.52 310.47 71.52Q313.64 71.52 316.38 69.94Q319.11 68.35 320.8 65.29Q322.5 62.23 322.5 58.13Q322.5 54.02 320.8 51Q319.11 47.98 316.38 46.39Q313.64 44.81 310.47 44.81Z M405.94 54.6V78H397.81V55.82Q397.81 50.5 395.14 47.65Q392.48 44.81 387.87 44.81Q383.26 44.81 380.56 47.65Q377.86 50.5 377.86 55.82V78H369.73V55.82Q369.73 50.5 367.06 47.65Q364.4 44.81 359.79 44.81Q355.18 44.81 352.48 47.65Q349.78 50.5 349.78 55.82V78H341.58V38.33H349.78V42.86Q351.8 40.42 354.9 39.05Q357.99 37.68 361.52 37.68Q366.27 37.68 370.02 39.7Q373.76 41.71 375.78 45.53Q377.58 41.93 381.39 39.8Q385.21 37.68 389.6 37.68Q394.28 37.68 397.99 39.62Q401.7 41.57 403.82 45.38Q405.94 49.2 405.94 54.6Z M452.46 61.22H422.14Q422.5 65.98 425.67 68.86Q428.84 71.74 433.45 71.74Q440.07 71.74 442.81 66.19H451.66Q449.86 71.66 445.15 75.16Q440.43 78.65 433.45 78.65Q427.76 78.65 423.26 76.09Q418.76 73.54 416.2 68.89Q413.65 64.25 413.65 58.13Q413.65 52.01 416.13 47.36Q418.62 42.72 423.12 40.2Q427.62 37.68 433.45 37.68Q439.06 37.68 443.46 40.13Q447.85 42.58 450.3 47Q452.74 51.43 452.74 57.19Q452.74 59.42 452.46 61.22ZM444.18 54.6Q444.1 50.06 440.94 47.33Q437.77 44.59 433.09 44.59Q428.84 44.59 425.82 47.29Q422.79 49.99 422.22 54.6Z"/><path class="a" d="M139.69 54.6V78H131.55V55.82Q131.55 50.5 128.89 47.65Q126.22 44.81 121.62 44.81Q117.01 44.81 114.31 47.65Q111.61 50.5 111.61 55.82V78H103.4V24.72H111.61V42.94Q113.7 40.42 116.9 39.05Q120.1 37.68 123.92 37.68Q128.46 37.68 132.02 39.62Q135.58 41.57 137.64 45.38Q139.69 49.2 139.69 54.6Z M149.05 27.82Q149.05 25.58 150.56 24.07Q152.07 22.56 154.3 22.56Q156.46 22.56 157.98 24.07Q159.49 25.58 159.49 27.82Q159.49 30.05 157.98 31.56Q156.46 33.07 154.3 33.07Q152.07 33.07 150.56 31.56Q149.05 30.05 149.05 27.82ZM158.34 38.33V78H150.13V38.33Z M189.22 37.68V46.18H187.14Q182.31 46.18 179.83 48.62Q177.34 51.07 177.34 57.12V78H169.14V38.33H177.34V44.09Q179.14 41.06 182.13 39.37Q185.12 37.68 189.22 37.68Z M232.86 61.22H202.54Q202.9 65.98 206.07 68.86Q209.24 71.74 213.85 71.74Q220.47 71.74 223.21 66.19H232.06Q230.26 71.66 225.55 75.16Q220.83 78.65 213.85 78.65Q208.16 78.65 203.66 76.09Q199.16 73.54 196.6 68.89Q194.05 64.25 194.05 58.13Q194.05 52.01 196.53 47.36Q199.02 42.72 203.52 40.2Q208.02 37.68 213.85 37.68Q219.46 37.68 223.86 40.13Q228.25 42.58 230.7 47Q233.14 51.43 233.14 57.19Q233.14 59.42 232.86 61.22ZM224.58 54.6Q224.5 50.06 221.34 47.33Q218.17 44.59 213.49 44.59Q209.24 44.59 206.22 47.29Q203.19 49.99 202.62 54.6Z"/></svg></a>
+  <nav aria-label="En esta página"><a href="#principles">Principios</a><a href="#color">Color</a><a href="#type">Tipografía</a><a href="#space">Espacio y forma</a><a href="#motion">Movimiento</a><a href="#components">Componentes</a><a href="../../brand/es/">Marca</a><a href="../">EN</a></nav>
+  <div class="seg" role="group" aria-label="Tema"><button type="button" data-theme-set="light" aria-pressed="true">Claro</button><button type="button" data-theme-set="dark" aria-pressed="false">Oscuro</button></div>
+</header>
+<main id="main" tabindex="-1" class="ds-wrap">
+  <div class="ds-hero">
+    <p class="eyebrow">Sistema de diseño</p>
+    <h1>Calma, a propósito.</h1>
+    <p>Los tokens y componentes detrás del panel. Esta página usa la hoja de estilos real, así que lo que ves aquí es lo que se publica.</p>
+  </div>
+
+  <section class="ds-sec" id="principles" aria-labelledby="h-pr"><h2 id="h-pr">Principios</h2>
+    <p class="lead">Cuatro reglas deciden la mayoría de las cuestiones de diseño en este producto.</p>
+    <ul class="ds-principles">
+      <li><h3>Calma antes que urgencia</h3><p>Una búsqueda de empleo ya es estresante. Sin alarmas rojas, sin rachas, sin cuentas atrás. La precaución es ámbar y siempre dice por qué.</p></li>
+      <li><h3>Números honestos</h3><p>Las muestras pequeñas se etiquetan como pequeñas. Un número nunca aparece sin su etiqueta y, cuando importa, su rango.</p></li>
+      <li><h3>El texto lleva el significado</h3><p>El color, la forma y la posición solo añaden énfasis. Cada estado tiene palabras, así que sobrevive a colores forzados y daltonismo.</p></li>
+      <li><h3>Funciona con teclado</h3><p>Cada control es un botón, enlace o campo real con anillo de foco visible y objetivo de 40 px.</p></li>
+    </ul>
+  </section>
+
+  <section class="ds-sec" id="color" aria-labelledby="h-co"><h2 id="h-co">Color</h2>
+    <p class="lead">Los tokens son propiedades CSS con un juego claro y otro oscuro. Cambia el tema arriba y los valores y proporciones de abajo se actualizan.</p>
+    <ul class="ds-swatches"><li><span class="ds-sw" style="background:var(--surface)"></span><span><code>--surface</code><br><span class="muted">Fondo de página</span><br><span class="muted ds-hex" data-v="surface"></span></span></li><li><span class="ds-sw" style="background:var(--surface-raised)"></span><span><code>--surface-raised</code><br><span class="muted">Tarjetas</span><br><span class="muted ds-hex" data-v="surface-raised"></span></span></li><li><span class="ds-sw" style="background:var(--surface-sunken)"></span><span><code>--surface-sunken</code><br><span class="muted">Barra lateral, huecos</span><br><span class="muted ds-hex" data-v="surface-sunken"></span></span></li><li><span class="ds-sw" style="background:var(--ink)"></span><span><code>--ink</code><br><span class="muted">Texto</span><br><span class="muted ds-hex" data-v="ink"></span></span></li><li><span class="ds-sw" style="background:var(--ink-muted)"></span><span><code>--ink-muted</code><br><span class="muted">Texto secundario</span><br><span class="muted ds-hex" data-v="ink-muted"></span></span></li><li><span class="ds-sw" style="background:var(--ink-faint)"></span><span><code>--ink-faint</code><br><span class="muted">Texto terciario</span><br><span class="muted ds-hex" data-v="ink-faint"></span></span></li><li><span class="ds-sw" style="background:var(--accent)"></span><span><code>--accent</code><br><span class="muted">Acción principal</span><br><span class="muted ds-hex" data-v="accent"></span></span></li><li><span class="ds-sw" style="background:var(--accent-soft)"></span><span><code>--accent-soft</code><br><span class="muted">Seleccionado, info</span><br><span class="muted ds-hex" data-v="accent-soft"></span></span></li><li><span class="ds-sw" style="background:var(--calm)"></span><span><code>--calm</code><br><span class="muted">Calma</span><br><span class="muted ds-hex" data-v="calm"></span></span></li><li><span class="ds-sw" style="background:var(--calm-soft)"></span><span><code>--calm-soft</code><br><span class="muted">Relleno de calma</span><br><span class="muted ds-hex" data-v="calm-soft"></span></span></li><li><span class="ds-sw" style="background:var(--closed)"></span><span><code>--closed</code><br><span class="muted">Cerrada, rechazada</span><br><span class="muted ds-hex" data-v="closed"></span></span></li><li><span class="ds-sw" style="background:var(--closed-soft)"></span><span><code>--closed-soft</code><br><span class="muted">Relleno de cerrada</span><br><span class="muted ds-hex" data-v="closed-soft"></span></span></li><li><span class="ds-sw" style="background:var(--caution)"></span><span><code>--caution</code><br><span class="muted">Cuidado</span><br><span class="muted ds-hex" data-v="caution"></span></span></li><li><span class="ds-sw" style="background:var(--caution-soft)"></span><span><code>--caution-soft</code><br><span class="muted">Relleno de cuidado</span><br><span class="muted ds-hex" data-v="caution-soft"></span></span></li><li><span class="ds-sw" style="background:var(--line)"></span><span><code>--line</code><br><span class="muted">Líneas finas</span><br><span class="muted ds-hex" data-v="line"></span></span></li><li><span class="ds-sw" style="background:var(--line-strong)"></span><span><code>--line-strong</code><br><span class="muted">Bordes de control</span><br><span class="muted ds-hex" data-v="line-strong"></span></span></li></ul>
+    <h3 style="margin:var(--s-6) 0 var(--s-3);font-size:22px">Contraste, medido en vivo</h3>
+    <p class="muted" style="margin-bottom:var(--s-3);max-width:62ch">El texto necesita 4,5 a 1. Los bordes de controles necesitan 3 a 1. Los números se calculan en tu navegador con el tema actual.</p>
+    <div class="table-wrap" style="overflow-x:auto"><table class="ds-t"><thead><tr><th scope="col">Uso</th><th scope="col">Par</th><th scope="col">Proporción</th><th scope="col">Resultado</th></tr></thead><tbody><tr data-fg="ink" data-bg="surface" data-min="4.5"><td>Texto principal</td><td><code>--ink</code> sobre <code>--surface</code></td><td class="num ds-ratio"></td><td class="ds-pass"></td></tr><tr data-fg="ink-muted" data-bg="surface" data-min="4.5"><td>Texto secundario</td><td><code>--ink-muted</code> sobre <code>--surface</code></td><td class="num ds-ratio"></td><td class="ds-pass"></td></tr><tr data-fg="ink-muted" data-bg="surface-raised" data-min="4.5"><td>Texto secundario en tarjetas</td><td><code>--ink-muted</code> sobre <code>--surface-raised</code></td><td class="num ds-ratio"></td><td class="ds-pass"></td></tr><tr data-fg="ink-faint" data-bg="surface" data-min="4.5"><td>Texto terciario</td><td><code>--ink-faint</code> sobre <code>--surface</code></td><td class="num ds-ratio"></td><td class="ds-pass"></td></tr><tr data-fg="accent" data-bg="surface" data-min="4.5"><td>Enlaces, acento KPI</td><td><code>--accent</code> sobre <code>--surface</code></td><td class="num ds-ratio"></td><td class="ds-pass"></td></tr><tr data-fg="on-accent" data-bg="accent" data-min="4.5"><td>Botón relleno</td><td><code>--on-accent</code> sobre <code>--accent</code></td><td class="num ds-ratio"></td><td class="ds-pass"></td></tr><tr data-fg="accent" data-bg="accent-soft" data-min="4.5"><td>Etiqueta info</td><td><code>--accent</code> sobre <code>--accent-soft</code></td><td class="num ds-ratio"></td><td class="ds-pass"></td></tr><tr data-fg="calm" data-bg="calm-soft" data-min="4.5"><td>Etiqueta calma</td><td><code>--calm</code> sobre <code>--calm-soft</code></td><td class="num ds-ratio"></td><td class="ds-pass"></td></tr><tr data-fg="closed" data-bg="closed-soft" data-min="4.5"><td>Etiqueta cerrada</td><td><code>--closed</code> sobre <code>--closed-soft</code></td><td class="num ds-ratio"></td><td class="ds-pass"></td></tr><tr data-fg="caution" data-bg="caution-soft" data-min="4.5"><td>Etiqueta cuidado, aviso</td><td><code>--caution</code> sobre <code>--caution-soft</code></td><td class="num ds-ratio"></td><td class="ds-pass"></td></tr><tr data-fg="line-strong" data-bg="surface" data-min="3"><td>Bordes de control (no texto)</td><td><code>--line-strong</code> sobre <code>--surface</code></td><td class="num ds-ratio"></td><td class="ds-pass"></td></tr></tbody></table></div>
+  </section>
+
+  <section class="ds-sec" id="type" aria-labelledby="h-ty"><h2 id="h-ty">Tipografía</h2>
+    <p class="lead">Dos familias, ambas del sistema, para que la página no haga peticiones de fuentes. Display para titulares y números, sans para todo lo demás, mono para fechas y código.</p>
+    <div class="ds-type">
+      <div><code>h1 / --t-xl</code><span style="font-family:var(--display);font-size:clamp(2.2rem,4vw,3.4rem);line-height:1.02;letter-spacing:-.02em">La búsqueda, en cifras.</span></div>
+      <div><code>Cifra KPI</code><span class="num" style="font-family:var(--display);font-weight:300;font-size:clamp(2.6rem,4.4vw,4.2rem);line-height:1">94</span></div>
+      <div><code>h2 / --t-lg 28</code><span style="font-family:var(--display);font-size:28px;letter-spacing:-.02em">Embudo</span></div>
+      <div><code>--t-md 18</code><span style="font-size:18px;color:var(--ink-muted)">Busca libremente, desde nuevas fuentes o comprueba un enlace.</span></div>
+      <div><code>--t-base 15</code><span>Texto base. Interlineado 1,55, como máximo 70 caracteres de ancho.</span></div>
+      <div><code>--t-sm 13</code><span class="label">Texto de etiqueta y pie</span></div>
+      <div><code>--mono</code><span style="font-family:var(--mono);font-size:13px">2026-03-16</span></div>
+    </div>
+  </section>
+
+  <section class="ds-sec" id="space" aria-labelledby="h-sp"><h2 id="h-sp">Espacio y forma</h2>
+    <p class="lead">El espacio sigue una escala de 4 puntos. Las esquinas son suaves: píldoras para controles, cuadrados redondeados para tarjetas.</p>
+    <div class="ds-scale" aria-label="Escala de espaciado">
+      <div><code>--s-1</code><span class="num">4px</span><i style="width:16px"></i></div><div><code>--s-2</code><span class="num">8px</span><i style="width:32px"></i></div><div><code>--s-3</code><span class="num">12px</span><i style="width:48px"></i></div><div><code>--s-4</code><span class="num">16px</span><i style="width:64px"></i></div><div><code>--s-5</code><span class="num">24px</span><i style="width:96px"></i></div><div><code>--s-6</code><span class="num">32px</span><i style="width:128px"></i></div><div><code>--s-7</code><span class="num">48px</span><i style="width:192px"></i></div><div><code>--s-8</code><span class="num">64px</span><i style="width:256px"></i></div>
+    </div>
+    <div class="ds-radii" style="margin-top:var(--s-6)">
+      <div style="border-radius:var(--r-sm)"><span><code>--r-sm</code><br>12</span></div>
+      <div style="border-radius:var(--r-md)"><span><code>--r-md</code><br>22</span></div>
+      <div style="border-radius:var(--r-lg)"><span><code>--r-lg</code><br>28</span></div>
+      <div style="border-radius:var(--r-pill)"><span><code>--r-pill</code></span></div>
+      <div style="border-radius:var(--r-md);box-shadow:var(--shadow-pop)"><span><code>--shadow-pop</code><br>menús</span></div>
+    </div>
+  </section>
+
+  <section class="ds-sec" id="motion" aria-labelledby="h-mo"><h2 id="h-mo">Movimiento</h2>
+    <p class="lead">El movimiento es breve y solo confirma una acción. Dos duraciones: 120 ms para controles, 250 ms para barras que cambian de ancho. Todo se apaga cuando el sistema pide movimiento reducido.</p>
+    <div style="overflow-x:auto"><table class="ds-t"><thead><tr><th scope="col">Token</th><th scope="col">Valor</th><th scope="col">Para qué</th></tr></thead><tbody>
+      <tr><td><code>--dur-1</code></td><td class="num">120 ms</td><td>Al pasar, pulsar y seleccionar en botones, chips y etiquetas</td></tr>
+      <tr><td><code>--dur-2</code></td><td class="num">250 ms</td><td>Barras en los gráficos de embudo, filtros y encaje</td></tr>
+      <tr><td><code>--ease</code></td><td>ease</td><td>Todas las transiciones</td></tr>
+    </tbody></table></div>
+  </section>
+
+  <section class="ds-sec" id="components" aria-labelledby="h-cm"><h2 id="h-cm">Componentes</h2>
+    <p class="lead">Cada componente muestra el marcado real, cuándo usarlo y qué hace por la accesibilidad.</p>
+    <section class="ds-comp" aria-labelledby="c0"><div class="ds-comp-head"><h3 id="c0">Botón</h3><p>La acción principal de la vista es un botón relleno. Todo lo demás es fantasma. Usa pequeño para filas densas y precaución solo para acciones que pierden datos.</p></div>
+<div class="ds-demo"><button class="btn" type="button">Añadir oferta</button>
+<button class="btn ghost" type="button">Descargar CSV</button>
+<button class="btn ghost sm" type="button">Editar</button>
+<button class="btn caution" type="button">Borrar datos</button>
+<button class="btn" type="button" aria-disabled="true">Guardar</button>
+<button class="btn ghost" type="button" aria-pressed="true">Hecho</button></div>
+<details class="ds-code"><summary>Marcado</summary><pre><code>&lt;button class=&quot;btn&quot; type=&quot;button&quot;&gt;Añadir oferta&lt;/button&gt;
+&lt;button class=&quot;btn ghost&quot; type=&quot;button&quot;&gt;Descargar CSV&lt;/button&gt;
+&lt;button class=&quot;btn ghost sm&quot; type=&quot;button&quot;&gt;Editar&lt;/button&gt;
+&lt;button class=&quot;btn caution&quot; type=&quot;button&quot;&gt;Borrar datos&lt;/button&gt;
+&lt;button class=&quot;btn&quot; type=&quot;button&quot; aria-disabled=&quot;true&quot;&gt;Guardar&lt;/button&gt;
+&lt;button class=&quot;btn ghost&quot; type=&quot;button&quot; aria-pressed=&quot;true&quot;&gt;Hecho&lt;/button&gt;</code></pre></details>
+<p class="ds-a11y"><strong>Accesibilidad.</strong> Elementos &lt;button&gt; reales. Altura mínima 40 px (WCAG 2.2 pide 24). Desactivado usa aria-disabled para seguir siendo enfocable y explicable. Los conmutadores usan aria-pressed y cambian su texto, no solo el color.</p></section>
+<section class="ds-comp" aria-labelledby="c1"><div class="ds-comp-head"><h3 id="c1">Etiqueta</h3><p>Un estado que la persona necesita ver de un vistazo. Siempre lleva texto. El color solo añade énfasis.</p></div>
+<div class="ds-demo"><span class="tag">Esperando</span>
+<span class="tag accent">Entrevista</span>
+<span class="tag closed">Cerrada</span>
+<span class="tag calm">Calma</span>
+<span class="tag caution">Revisar</span></div>
+<details class="ds-code"><summary>Marcado</summary><pre><code>&lt;span class=&quot;tag&quot;&gt;Esperando&lt;/span&gt;
+&lt;span class=&quot;tag accent&quot;&gt;Entrevista&lt;/span&gt;
+&lt;span class=&quot;tag closed&quot;&gt;Cerrada&lt;/span&gt;
+&lt;span class=&quot;tag calm&quot;&gt;Calma&lt;/span&gt;
+&lt;span class=&quot;tag caution&quot;&gt;Revisar&lt;/span&gt;</code></pre></details>
+<p class="ds-a11y"><strong>Accesibilidad.</strong> El texto lleva el significado, así que la etiqueta funciona también en modo de colores forzados y para lectores con daltonismo. El contraste se comprueba en ambos temas en la tabla de arriba.</p></section>
+<section class="ds-comp" aria-labelledby="c2"><div class="ds-comp-head"><h3 id="c2">Filtro por chips y control segmentado</h3><p>Los chips filtran una lista. Un control segmentado cambia entre dos o tres modos de la misma vista.</p></div>
+<div class="ds-demo"><div class="chips" role="group" aria-label="Filtro">
+  <button class="chip" type="button" aria-pressed="true">Todas</button>
+  <button class="chip" type="button" aria-pressed="false">Esperando</button>
+  <button class="chip" type="button" aria-pressed="false">Entrevista</button>
+</div>
+<div class="seg" role="group" aria-label="Idioma" style="max-width:160px;margin-top:12px">
+  <button type="button" aria-pressed="false">EN</button>
+  <button type="button" aria-pressed="true">ES</button>
+</div></div>
+<details class="ds-code"><summary>Marcado</summary><pre><code>&lt;div class=&quot;chips&quot; role=&quot;group&quot; aria-label=&quot;Filtro&quot;&gt;
+  &lt;button class=&quot;chip&quot; type=&quot;button&quot; aria-pressed=&quot;true&quot;&gt;Todas&lt;/button&gt;
+  &lt;button class=&quot;chip&quot; type=&quot;button&quot; aria-pressed=&quot;false&quot;&gt;Esperando&lt;/button&gt;
+  &lt;button class=&quot;chip&quot; type=&quot;button&quot; aria-pressed=&quot;false&quot;&gt;Entrevista&lt;/button&gt;
+&lt;/div&gt;
+&lt;div class=&quot;seg&quot; role=&quot;group&quot; aria-label=&quot;Idioma&quot; style=&quot;max-width:160px;margin-top:12px&quot;&gt;
+  &lt;button type=&quot;button&quot; aria-pressed=&quot;false&quot;&gt;EN&lt;/button&gt;
+  &lt;button type=&quot;button&quot; aria-pressed=&quot;true&quot;&gt;ES&lt;/button&gt;
+&lt;/div&gt;</code></pre></details>
+<p class="ds-a11y"><strong>Accesibilidad.</strong> Un grupo con aria-label y cada botón con aria-pressed. No hacen falta flechas porque cada opción es una parada de tabulador. El estado pulsado lleva relleno y mayor peso.</p></section>
+<section class="ds-comp" aria-labelledby="c3"><div class="ds-comp-head"><h3 id="c3">Campo</h3><p>Una etiqueta arriba, una ayuda debajo y un error en texto. El error nunca depende solo del color.</p></div>
+<div class="ds-demo"><div class="field">
+  <label class="label" for="ds-name">Tu nombre</label>
+  <input class="input" id="ds-name" type="text" aria-describedby="ds-name-h">
+  <span class="hint" id="ds-name-h">Solo se usa en los borradores de seguimiento que tú copias.</span>
+</div>
+<div class="field" style="margin-top:16px">
+  <label class="label" for="ds-link">Enlace al portafolio</label>
+  <input class="input" id="ds-link" type="url" value="joselblas" aria-invalid="true" aria-describedby="ds-link-e">
+  <span class="err" id="ds-link-e">Añade https:// al principio.</span>
+</div></div>
+<details class="ds-code"><summary>Marcado</summary><pre><code>&lt;div class=&quot;field&quot;&gt;
+  &lt;label class=&quot;label&quot; for=&quot;ds-name&quot;&gt;Tu nombre&lt;/label&gt;
+  &lt;input class=&quot;input&quot; id=&quot;ds-name&quot; type=&quot;text&quot; aria-describedby=&quot;ds-name-h&quot;&gt;
+  &lt;span class=&quot;hint&quot; id=&quot;ds-name-h&quot;&gt;Solo se usa en los borradores de seguimiento que tú copias.&lt;/span&gt;
+&lt;/div&gt;
+&lt;div class=&quot;field&quot; style=&quot;margin-top:16px&quot;&gt;
+  &lt;label class=&quot;label&quot; for=&quot;ds-link&quot;&gt;Enlace al portafolio&lt;/label&gt;
+  &lt;input class=&quot;input&quot; id=&quot;ds-link&quot; type=&quot;url&quot; value=&quot;joselblas&quot; aria-invalid=&quot;true&quot; aria-describedby=&quot;ds-link-e&quot;&gt;
+  &lt;span class=&quot;err&quot; id=&quot;ds-link-e&quot;&gt;Añade https:// al principio.&lt;/span&gt;
+&lt;/div&gt;</code></pre></details>
+<p class="ds-a11y"><strong>Accesibilidad.</strong> La etiqueta es un elemento label real. La ayuda y el error se enlazan con aria-describedby. Los campos inválidos reciben un borde más grueso además del mensaje.</p></section>
+<section class="ds-comp" aria-labelledby="c4"><div class="ds-comp-head"><h3 id="c4">Aviso</h3><p>Una nota corta dentro de una página. Info explica, calma tranquiliza, cuidado pide atención.</p></div>
+<div class="ds-demo"><div class="callout info"><i aria-hidden="true">i</i><p><strong>Datos de ejemplo.</strong> Nada aquí es real hasta que conectas tu carpeta.</p></div>
+<div class="callout calm" style="margin-top:12px"><i aria-hidden="true">&#10003;</i><p><strong>Se queda en tu ordenador.</strong> Funciona en local en 127.0.0.1 sin rastreo externo.</p></div>
+<div class="callout caution" style="margin-top:12px"><i aria-hidden="true">!</i><p><strong>Muestra pequeña.</strong> 26 candidaturas son una pista, no un resultado.</p></div></div>
+<details class="ds-code"><summary>Marcado</summary><pre><code>&lt;div class=&quot;callout info&quot;&gt;&lt;i aria-hidden=&quot;true&quot;&gt;i&lt;/i&gt;&lt;p&gt;&lt;strong&gt;Datos de ejemplo.&lt;/strong&gt; Nada aquí es real hasta que conectas tu carpeta.&lt;/p&gt;&lt;/div&gt;
+&lt;div class=&quot;callout calm&quot; style=&quot;margin-top:12px&quot;&gt;&lt;i aria-hidden=&quot;true&quot;&gt;&amp;#10003;&lt;/i&gt;&lt;p&gt;&lt;strong&gt;Se queda en tu ordenador.&lt;/strong&gt; Funciona en local en 127.0.0.1 sin rastreo externo.&lt;/p&gt;&lt;/div&gt;
+&lt;div class=&quot;callout caution&quot; style=&quot;margin-top:12px&quot;&gt;&lt;i aria-hidden=&quot;true&quot;&gt;!&lt;/i&gt;&lt;p&gt;&lt;strong&gt;Muestra pequeña.&lt;/strong&gt; 26 candidaturas son una pista, no un resultado.&lt;/p&gt;&lt;/div&gt;</code></pre></details>
+<p class="ds-a11y"><strong>Accesibilidad.</strong> El icono es decorativo y se oculta a la tecnología de apoyo; la primera palabra hace el trabajo. Usa role=&quot;status&quot; solo para una nota que aparece tras una acción.</p></section>
+<section class="ds-comp" aria-labelledby="c5"><div class="ds-comp-head"><h3 id="c5">Tarjeta y KPI</h3><p>Una tarjeta agrupa una idea. Un KPI es un número y una etiqueta, nunca un número solo.</p></div>
+<div class="ds-demo"><div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(120px,1fr))">
+  <div class="card kpi"><div class="n">37</div><div class="label">Registradas</div></div>
+  <div class="card kpi"><div class="n">26</div><div class="label">Enviadas</div></div>
+  <div class="card kpi accent"><div class="n">2</div><div class="label">Entrevista o mejor</div></div>
+</div></div>
+<details class="ds-code"><summary>Marcado</summary><pre><code>&lt;div class=&quot;kpis&quot; style=&quot;grid-template-columns:repeat(auto-fit,minmax(120px,1fr))&quot;&gt;
+  &lt;div class=&quot;card kpi&quot;&gt;&lt;div class=&quot;n&quot;&gt;37&lt;/div&gt;&lt;div class=&quot;label&quot;&gt;Registradas&lt;/div&gt;&lt;/div&gt;
+  &lt;div class=&quot;card kpi&quot;&gt;&lt;div class=&quot;n&quot;&gt;26&lt;/div&gt;&lt;div class=&quot;label&quot;&gt;Enviadas&lt;/div&gt;&lt;/div&gt;
+  &lt;div class=&quot;card kpi accent&quot;&gt;&lt;div class=&quot;n&quot;&gt;2&lt;/div&gt;&lt;div class=&quot;label&quot;&gt;Entrevista o mejor&lt;/div&gt;&lt;/div&gt;
+&lt;/div&gt;</code></pre></details>
+<p class="ds-a11y"><strong>Accesibilidad.</strong> Las tarjetas son secciones con título. Las cifras KPI usan números tabulares para no saltar. La etiqueta es siempre texto visible.</p></section>
+<section class="ds-comp" aria-labelledby="c6"><div class="ds-comp-head"><h3 id="c6">Fila de lista de control</h3><p>Un paso con un estado y, cuando hace falta, una acción. Se usa en Pruebas.</p></div>
+<div class="ds-demo"><ul class="chk" style="max-width:460px">
+  <li class="ok"><i aria-hidden="true">&#10003;</i><span>Frase de posicionamiento escrita</span><button class="btn ghost" type="button" aria-pressed="true">Hecho</button></li>
+  <li><i aria-hidden="true"></i><span>Prueba de señal de seis segundos hecha</span><button class="btn ghost" type="button" aria-pressed="false">Marcar hecho</button></li>
+</ul></div>
+<details class="ds-code"><summary>Marcado</summary><pre><code>&lt;ul class=&quot;chk&quot; style=&quot;max-width:460px&quot;&gt;
+  &lt;li class=&quot;ok&quot;&gt;&lt;i aria-hidden=&quot;true&quot;&gt;&amp;#10003;&lt;/i&gt;&lt;span&gt;Frase de posicionamiento escrita&lt;/span&gt;&lt;button class=&quot;btn ghost&quot; type=&quot;button&quot; aria-pressed=&quot;true&quot;&gt;Hecho&lt;/button&gt;&lt;/li&gt;
+  &lt;li&gt;&lt;i aria-hidden=&quot;true&quot;&gt;&lt;/i&gt;&lt;span&gt;Prueba de señal de seis segundos hecha&lt;/span&gt;&lt;button class=&quot;btn ghost&quot; type=&quot;button&quot; aria-pressed=&quot;false&quot;&gt;Marcar hecho&lt;/button&gt;&lt;/li&gt;
+&lt;/ul&gt;</code></pre></details>
+<p class="ds-a11y"><strong>Accesibilidad.</strong> El círculo es decorativo. El estado está en el texto del botón (Marcar hecho, Hecho) y en aria-pressed.</p></section>
+<section class="ds-comp" aria-labelledby="c7"><div class="ds-comp-head"><h3 id="c7">Menú Más</h3><p>Una acción principal y el resto guardado. Construido sobre un elemento details nativo.</p></div>
+<div class="ds-demo"><div class="actions" style="min-height:190px;align-items:flex-start">
+  <button class="btn" type="button">Añadir oferta</button>
+  <details class="more"><summary class="btn ghost">Más</summary>
+    <div class="more-menu"><button class="btn ghost" type="button">Cargar tracker.csv</button><button class="btn ghost" type="button">Datos de ejemplo</button><button class="btn ghost" type="button">Descargar CSV</button></div>
+  </details>
+</div></div>
+<details class="ds-code"><summary>Marcado</summary><pre><code>&lt;div class=&quot;actions&quot; style=&quot;min-height:190px;align-items:flex-start&quot;&gt;
+  &lt;button class=&quot;btn&quot; type=&quot;button&quot;&gt;Añadir oferta&lt;/button&gt;
+  &lt;details class=&quot;more&quot;&gt;&lt;summary class=&quot;btn ghost&quot;&gt;Más&lt;/summary&gt;
+    &lt;div class=&quot;more-menu&quot;&gt;&lt;button class=&quot;btn ghost&quot; type=&quot;button&quot;&gt;Cargar tracker.csv&lt;/button&gt;&lt;button class=&quot;btn ghost&quot; type=&quot;button&quot;&gt;Datos de ejemplo&lt;/button&gt;&lt;button class=&quot;btn ghost&quot; type=&quot;button&quot;&gt;Descargar CSV&lt;/button&gt;&lt;/div&gt;
+  &lt;/details&gt;
+&lt;/div&gt;</code></pre></details>
+<p class="ds-a11y"><strong>Accesibilidad.</strong> Funciona sin JavaScript. La aplicación lo cierra al elegir y con Escape, y devuelve el foco al summary.</p></section>
+<section class="ds-comp" aria-labelledby="c8"><div class="ds-comp-head"><h3 id="c8">Estado vacío</h3><p>Di qué falta y qué hacer a continuación, en una línea.</p></div>
+<div class="ds-demo"><p class="proof-empty">Nada cargado aún. Prueba los datos de ejemplo para ver cómo funciona, o carga tus propios archivos.</p></div>
+<details class="ds-code"><summary>Marcado</summary><pre><code>&lt;p class=&quot;proof-empty&quot;&gt;Nada cargado aún. Prueba los datos de ejemplo para ver cómo funciona, o carga tus propios archivos.&lt;/p&gt;</code></pre></details>
+<p class="ds-a11y"><strong>Accesibilidad.</strong> Texto plano junto a la acción principal, no solo una ilustración.</p></section>
+
+  </section>
+</main>
+<footer class="ds-foot">Parte de <a href="https://github.com/joselblas/hireframe">hireframe</a>. Los tokens viven en <code>app/style.css</code>. <a href="../../es/">Diseño</a> · <a href="../../brand/es/">Marca</a> · <a href="../">English</a></footer>
+<script>
+(function () {
+  var root = document.documentElement;
+  function probe(v) { var p = document.createElement("span"); p.style.color = "var(--" + v + ")"; p.style.display = "none"; document.body.appendChild(p); var c = getComputedStyle(p).color; p.remove(); return c; }
+  function rgb(s) { var m = s.match(/[\d.]+/g).map(Number); return m.slice(0, 3); }
+  function lum(c) { var a = c.map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * a[0] + 0.7152 * a[1] + 0.0722 * a[2]; }
+  function hex(c) { return "#" + c.map(function (v) { return ("0" + Math.round(v).toString(16)).slice(-2); }).join(""); }
+  function update() {
+    document.querySelectorAll(".ds-hex").forEach(function (e) { e.textContent = hex(rgb(probe(e.dataset.v))); });
+    document.querySelectorAll("tr[data-fg]").forEach(function (r) {
+      var a = lum(rgb(probe(r.dataset.fg))), b = lum(rgb(probe(r.dataset.bg))), hi = Math.max(a, b), lo = Math.min(a, b), ratio = (hi + 0.05) / (lo + 0.05), min = +r.dataset.min;
+      r.querySelector(".ds-ratio").textContent = ratio.toFixed(2) + " : 1";
+      r.querySelector(".ds-pass").textContent = ratio >= min ? "Pasa" : "Falla";
+    });
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-theme-set]"); if (!b) return;
+    root.dataset.theme = b.dataset.themeSet; try { localStorage.setItem("jo.theme", b.dataset.themeSet); } catch (e) {}
+    document.querySelectorAll("[data-theme-set]").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+    update();
+  });
+  try { var sv = localStorage.getItem("jo.theme"); if (sv === "dark" || sv === "light") { root.dataset.theme = sv; document.querySelectorAll("[data-theme-set]").forEach(function (x) { x.setAttribute("aria-pressed", String(x.dataset.themeSet === sv)); }); } } catch (e) {}
+  update();
+})();
+</script>
+</body>
+</html>

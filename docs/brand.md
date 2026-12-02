@@ -35,17 +35,17 @@ The Hireframe mark and the name, drawn as outlines so they look the same everywh
 |------|-------|-----|
 | Mist | `#E1EBF0` | Light surface |
 | Teal | `#A9CDD4` | Soft fills, the mark on dark |
-| Steel | `#477A91` | The mark and the AI on light |
+| Steel | `#477A91` | The mark and secondary accents on light |
 | Deep steel | `#2E5C72` | Buttons and links on light |
 | Ink | `#17313E` | Text on light |
-| Gold | `#D6AA58` | The AI on dark, the dot, the action colour on dark |
+| Gold | `#D6AA58` | The core of the mark, the dot, the action colour on dark |
 | Night | `#0F2029` | Dark surface |
 
 Contrast, measured: gold on white is 2.15 to 1, so it is never used for small text on light. Gold on night is 7.74 to 1. Deep steel on white is 7.27 to 1. See the [design system](design-system.md) for every pair.
 
 ## Voice
 
-Dry wit and a stoic backbone. Say the number, what it means, and one line worth keeping. Never "don't worry".
+Dry wit and a stoic backbone. Say the number, what it means, and one line worth keeping. Never "don't worry". On Today, you can also pick a point-of-view mode (Stoic, ikigai, life balance and more) or let hireframe match one to your week.
 
 - Sounds like hireframe: "A rejection is mail. Not a verdict." "26 applications is a small sample. Treat every comparison as a hint, not a result."
 - Does not: "Don't worry, the right role is out there!" "Supercharge your career with AI."
@@ -53,13 +53,13 @@ Dry wit and a stoic backbone. Say the number, what it means, and one line worth 
 
 ## Words to use
 
-Each is true of the product today. Note the two layers of privacy: the dashboard and your files are local, and what you give Claude is processed under your Claude account's settings. See [privacy](privacy.md).
+Each is true of the product today. Note the two layers of privacy: the dashboard and your files are local, and with a cloud agent what it reads is processed under your account's settings (or set `PRIVACY=local-only` for a local model). See [privacy](privacy.md).
 
 - **Tagline:** Find a job. Keep your head.
 - **One line:** hireframe is the AI job search kit for designers. Open source. It keeps an honest record, shows your real odds, and keeps your files on your computer.
-- **Short description:** hireframe, the AI job search kit for designers, helps you run a calm, honest job search with Claude. No code: everything is plain text, the dashboard runs in your browser, and your files stay yours.
-- **Bio (LinkedIn, X, GitHub):** hireframe: the AI job search kit for designers. Open source, built on Claude, made by a UX designer during a real search. Honest numbers, your files on your computer.
-- **Repository description:** The AI job search kit for designers, built on Claude. No code, honest numbers, a local dashboard, your files stay on your computer.
+- **Short description:** hireframe, the AI job search kit for designers, installs in one command and works with Claude, Codex, Gemini or a local model. No code: everything is plain text, the dashboard runs locally on `127.0.0.1`, and your files stay yours.
+- **Bio (LinkedIn, X, GitHub):** hireframe: the AI job search kit for designers. Open source, works with any AI or local model, made by a UX designer during a real search. Honest numbers, your files on your computer.
+- **Repository description:** The AI job search kit for designers. One-command local setup, honest numbers, gate-first screening, any AI including local models, and a dashboard on `127.0.0.1`.
 
 ## Assets
 
