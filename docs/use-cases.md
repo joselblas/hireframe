@@ -25,17 +25,17 @@ Key: **Yes** works today. **By hand** you do it with hireframe's help. **To buil
 | # | I want to... | 1 No AI | 2 Local AI | 3 Free chat | 4 Free agent | 5 Paid |
 |---|---|---|---|---|---|---|
 | 1 | Install and see the dashboard | Yes | Yes | Yes | Yes | Yes |
-| 2 | Turn my CV into confirmed facts (`career-context.md`) | To build | To build | To build (only Claude web with skills) | Yes | Yes |
-| 3 | Know where to look for my profile and country | By hand (starter sources) | By hand | To build | Yes | Yes |
+| 2 | Turn my CV into confirmed facts (`career-context.md`) | With a free chat | With a free chat | Yes (Start with any chat) | Yes | Yes |
+| 3 | Know where to look for my profile and country | With a free chat | With a free chat | Yes (same chat) | Yes | Yes |
 | 4 | Get new jobs every morning without searching | Yes | Yes | Yes | Yes | Yes |
 | 5 | Drop jobs whose title fits but whose description does not (remote, country, language) | Yes | Yes | Yes | Yes, and checks the employer's page | Yes, and checks |
 | 6 | Know how well each job fits my CV | Rough (keywords) | Yes | By hand | Yes | Yes |
 | 7 | Never read or apply to the same job twice: history | Yes | Yes | Yes | Yes | Yes |
-| 8 | Search sites behind a login: LinkedIn, Indeed, InfoJobs | To build | To build | To build | To test | Yes |
+| 8 | Search sites behind a login: LinkedIn, Indeed, InfoJobs | Yes, by email alerts | Yes, by email alerts | Yes, by email alerts | Yes, by email alerts | Yes |
 | 9 | Check the posting is still open | By hand | By hand | By hand | Yes | Yes |
-| 10 | A CV tailored to each job, inventing nothing | No | To build | To build | Yes | Yes |
-| 11 | True hooks in the CV (details that make people ask) | No | To build | To build | Yes | Yes |
-| 12 | Answers for the form and a cover note | No | To build | To build | Yes | Yes |
+| 10 | A CV tailored to each job, inventing nothing | With a free chat | With a free chat | Yes (Copy for chat, fact checked) | Yes | Yes |
+| 11 | True hooks in the CV (details that make people ask) | With a free chat | With a free chat | Yes | Yes | Yes |
+| 12 | Answers for the form and a cover note | With a free chat | With a free chat | Yes | Yes | Yes |
 | 13 | Forms filled up to Submit | By hand (opens the posting) | By hand | By hand | To test | Yes |
 | 14 | Learn about rejections and replies by email | Yes (mailbox export) | Yes | Yes | Yes | Yes, also Gmail |
 | 15 | Reminders at 14 and 30 days | Yes | Yes | Yes | Yes | Yes |
@@ -43,23 +43,25 @@ Key: **Yes** works today. **By hand** you do it with hireframe's help. **To buil
 | 17 | Improve CV and portfolio (audit) | No | No | To build | Yes | Yes |
 | 18 | Know which skill jobs keep asking for that my CV lacks | Yes | Yes | Yes | Yes | Yes |
 | 19 | See my funnel: seen, filtered, applied, replies | Yes | Yes | Yes | Yes | Yes |
-| 20 | Be asked for new sources | To build | To build | To build | Yes | Yes |
+| 20 | Be asked for new sources | Yes (dashboard) | Yes | Yes | Yes | Yes |
 | 21 | Prepare for an interview | To build | To build | To build | To build | To build |
 | 22 | A point of view to keep my head | Yes | Yes | Yes | Yes | Yes |
 
 ## Common questions
 
-**Does it work without paying for any AI?** Yes, and it is not a trial mode. The daily search is started by your own computer's scheduler, not by an AI plan. It reads public sources (Greenhouse, Lever, Ashby, Remotive, Remote OK, RSS), applies the remote, country and language rules to the full description, scores, and leaves the best five in the dashboard, with history. Without AI it does not do what needs judgment: writing your facts, tailoring the CV, drafting answers.
+**Does it work without paying for any AI?** Yes, and it is not a trial mode. The daily search is started by your own computer's scheduler, not by an AI plan. It reads public sources (Greenhouse, Lever, Ashby, Remotive, Remote OK, RSS), applies the remote, country and language rules to the full description, scores, and leaves the best five in the dashboard, with history. What needs judgment (writing your facts, tailoring the CV, drafting answers) it does with any chat you paste into, free ones included.
 
 **Does the daily scheduled run need a paid plan?** No. Your computer runs it (launchd, systemd, cron or Windows Task Scheduler). What changes with the path is what happens inside: on paths 1 to 3, search, rules and scoring; on 4 and 5 it also verifies on the employer's page and prepares the CVs.
 
-**Do I need a browser agent to add sources?** To research where to look, no: any chat with web search works, a free one included, and the result is a list you copy into `sources.csv`. A browser is only needed to search inside sites with a login (LinkedIn, Indeed, InfoJobs). For those there is a free path still to build: job alert emails (see P1-4).
+**Do I need a browser agent to add sources?** To research where to look, no: any chat with web search works, a free one included, and the result is a list you copy into `sources.csv`. A browser is only needed to search inside sites with a login (LinkedIn, Indeed, InfoJobs). For those there is a free path: their job alert emails ([job-alerts.md](job-alerts.md)).
 
-**And filling forms?** With a browser, an agent does it (path 5, maybe 4). Without one, hireframe opens each posting and gives you an answer pack to copy. Today that pack is only your `career-context.md`; it needs to become useful (P1-3).
+**And filling forms?** With a browser, an agent does it (path 5, maybe 4). Without one, hireframe opens each posting and gives you an answer pack to copy. With 'Copy for chat' on each job, any chat drafts the CV summary and the answers, and the fact check runs on what comes back.
 
 ## What is missing, by priority
 
 ### P1: before testing with friends
+
+Status on 5 December 2026: 1 to 5 built and tested with sample data. Left: the illustrated setup page still shows the old flow.
 
 1. **Choose a path at install, in plain words.** One question, "What do you have?", with the five paths, their cost and what you will do yourself. The installer already detects what is there; it needs to explain it and recommend one. The setup page shows the same five paths.
 2. **Onboarding without an agent (cases 2 and 3).** `hireframe start --chat` and a dashboard button: it prepares a text to paste into any free chat, with your CV and the onboarding instructions. You paste the answer back into the dashboard, see and confirm each fact, and hireframe saves `career-context.md`, `profile.yml` and a proposed `sources.csv`.

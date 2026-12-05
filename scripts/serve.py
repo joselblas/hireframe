@@ -17,7 +17,10 @@ Safety:
   DNS rebinding and other sites calling the API.
 - A random token is made at each start. The API answers only requests that carry it.
 - Only a fixed list of files can be read. Only tracker.csv, its daily backups and
-  settings.json (your dashboard choices) can be written. No paths from the request reach the disk.
+  settings.json (your dashboard choices) can be written as files. No paths from the request reach the disk.
+- Chat packs (chatpack.py): the dashboard can ask for a text to paste into any chat, and
+  send the answer back. Saving writes only career-context.md, profile.yml, sources.csv
+  (new rows only), hooks.csv (placed_in) and new files in cv/, each with a backup first.
 - Static files come only from app/ and design/brand/assets/.
 
 Standard library only. Python 3.8 or later.
@@ -37,9 +40,11 @@ import threading
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
 REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import chatpack  # noqa: E402
 CONFIG = Path.home() / ".config" / "hireframe" / "config"
 DEFAULT_DATA = Path.home() / "Documents" / "hireframe-private"
 DEFAULT_PORT = 8765
@@ -194,8 +199,65 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, target.read_bytes(), ctype, head=head)
         return self.send(404, "Not found", head=head)
 
+    def read_json(self):
+        try:
+            length = int(self.headers.get("Content-Length") or "-1")
+        except ValueError:
+            length = -1
+        if length < 0 or length > MAX_BODY:
+            return None
+        try:
+            return json.loads(self.rfile.read(length).decode("utf-8") or "{}")
+        except ValueError:
+            return None
+
+    def chat_api(self, method, rest, query):
+        data = self.data_dir
+        lang = chatpack.lang_of(data)
+        if method == "GET" and rest == "chat/onboarding":
+            return self.send_json(200, {"prompt": chatpack.onboarding_prompt(data, lang)})
+        if method == "GET" and rest == "chat/job":
+            q = parse_qs(query)
+            idx = q.get("i", [None])[0]
+            job = chatpack.find_job(data, url=q.get("url", [None])[0], index=int(idx) if idx and idx.isdigit() else None)
+            if not job:
+                return self.send(404, "Job not found")
+            return self.send_json(200, {"prompt": chatpack.job_prompt(data, job, lang),
+                                        "job": {k: job.get(k, "") for k in ("company", "role", "url")}})
+        if method != "PUT":
+            return self.send(405, "Method not allowed")
+        body = self.read_json()
+        if body is None:
+            return self.send(400, "Bad body")
+        if rest == "chat/parse":
+            blocks = chatpack.parse_blocks(body.get("text", ""))
+            probs = chatpack.check_onboarding(blocks) if body.get("kind") == "onboarding" else []
+            return self.send_json(200, {"blocks": blocks, "problems": probs})
+        if rest == "chat/onboarding":
+            blocks = {k: str(v) for k, v in (body.get("blocks") or {}).items() if k in chatpack.ONBOARD_FILES}
+            return self.send_json(200, chatpack.save_onboarding(data, blocks))
+        if rest == "chat/job":
+            idx = body.get("i")
+            job = chatpack.find_job(data, url=body.get("url"), index=idx if isinstance(idx, int) else None)
+            if not job:
+                return self.send(404, "Job not found")
+            blocks = {k: str(v) for k, v in (body.get("blocks") or {}).items() if k in chatpack.JOB_BLOCKS}
+            return self.send_json(200, chatpack.save_job(data, job, blocks))
+        if rest == "sources/add":
+            url = str(body.get("url") or "").strip()
+            if not re.match(r"^https?://", url):
+                return self.send(400, "Give a link that starts with http")
+            row = chatpack.source_from_url(str(body.get("name") or "").strip()[:80], url[:500])
+            added = chatpack.merge_sources(data, [row], "dashboard")
+            if added:
+                chatpack.hfcore.log(data, "dashboard", "source added", "%s (%s)" % (row["name"], row["type"]), "sources.csv")
+            return self.send_json(200, {"row": row, "added": added})
+        return self.send(404, "Not found")
+
     def api(self, method, rest):
         head = method == "HEAD"
+        if rest.startswith("chat/") or rest.startswith("sources/"):
+            return self.chat_api(method, rest, urlsplit(self.path).query)
         if rest == "ping" and method in ("GET", "HEAD"):
             return self.send_json(200, {"ok": True, "name": self.data_dir.name}, head=head)
         if rest.startswith("file/"):

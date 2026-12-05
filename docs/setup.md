@@ -60,6 +60,8 @@ Your agent opens and follows `playbooks/onboarding.md` with you:
 
 If `hireframe` is not found, use `python3 ~/hireframe/scripts/hireframe.py start`, or add `~/.local/bin` to your PATH.
 
+**No agent? Use any chat, free ones included.** Open the dashboard (`hireframe serve`), go to Today and press **Start with any chat**: copy the text, paste it into ChatGPT, Gemini or Claude, answer its questions, and paste its final answer back. You read and fix each file before it is saved. In Terminal the same is `hireframe chat start`. Later, each job on Today has **Copy for chat** for a tailored CV summary and answers, fact checked when you paste them back. Which path fits you: [use-cases.md](use-cases.md). For LinkedIn and Indeed without a browser: [job-alerts.md](job-alerts.md).
+
 **Using Claude on the web instead of an agent?** In Claude open **Settings, Skills**, add the zips from `~/hireframe/dist/skills/`, make a Project called "Job search", attach your CV and type `Start`. Save the files it gives you in your private folder. The daily run on your computer then uses lite mode.
 
 ## 3. Every day

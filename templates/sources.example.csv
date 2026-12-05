@@ -1,6 +1,7 @@
 enabled,type,name,target,notes
 yes,remotive,Remotive (design),category=design,Public API. Remote roles only. Check the location line: many are US only.
 yes,remoteok,Remote OK (design),design,Public API. Link back to Remote OK if you share a listing.
+yes,mail-alerts,Job alert emails,mail-inbox,"LinkedIn, Indeed, InfoJobs and Tecnoempleo alerts from your mailbox export in mail-inbox/. Free way to sites that need a login. See docs/job-alerts.md"
 yes,rss,We Work Remotely (design),https://weworkremotely.com/categories/remote-design-jobs.rss,RSS feed. Title is Company: Role.
 no,greenhouse,ExampleCo,exampleco,Company careers on Greenhouse: the slug after boards.greenhouse.io/
 no,lever,ExampleCo,exampleco,Company careers on Lever: the slug after jobs.lever.co/

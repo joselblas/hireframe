@@ -60,6 +60,8 @@ Se abre tu agente y sigue `playbooks/onboarding.md` contigo:
 
 Si no encuentra `hireframe`, usa `python3 ~/hireframe/scripts/hireframe.py start`, o añade `~/.local/bin` a tu PATH.
 
+**¿Sin agente? Usa cualquier chat, también los gratis.** Abre el panel (`hireframe serve`), ve a Hoy y pulsa **Empieza con cualquier chat**: copia el texto, pégalo en ChatGPT, Gemini o Claude, responde a sus preguntas y pega su respuesta final. Lees y corriges cada archivo antes de guardarlo. En la Terminal es `hireframe chat start`. Después, cada oferta de Hoy tiene **Copiar para el chat** para el resumen del CV y las respuestas, con control de datos al pegarlas. Qué camino te encaja: [use-cases.es.md](use-cases.es.md). Para LinkedIn e Indeed sin navegador: [job-alerts.es.md](job-alerts.es.md).
+
 **¿Usas Claude en la web en lugar de un agente?** En Claude abre **Settings, Skills**, añade los zip de `~/hireframe/dist/skills/`, crea un Proyecto llamado "Búsqueda de empleo", adjunta tu CV y escribe `Start`. Guarda los archivos que te dé en tu carpeta privada. La ejecución diaria de tu ordenador usará entonces el modo lite.
 
 ## 3. Cada día

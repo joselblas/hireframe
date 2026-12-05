@@ -186,11 +186,33 @@
     "nav.activity": ["Activity", "Actividad"], "title.activity": ["What was done, and by whom.", "Qué se ha hecho, y quién."],
     "td.none": ["No daily run yet. After install it runs every morning on your computer and leaves up to five jobs here.", "Aún no hay ejecución diaria. Tras instalar, se ejecuta cada mañana en tu ordenador y deja aquí hasta cinco ofertas."],
     "td.cmd": ["To run it now:", "Para ejecutarla ahora:"], "td.sample": ["See a sample day", "Ver un día de ejemplo"],
+    "td.setup2": ["Finish setup first: run hireframe start if you have an agent, or use Start with any chat below. Either one writes your facts and finds your sources.", "Primero termina la configuración: ejecuta hireframe start si tienes un agente, o usa Empieza con cualquier chat, aquí debajo. Cualquiera de los dos escribe tus datos y busca tus fuentes."],
     "td.setup": ["Finish setup first: run hireframe start. It writes your facts, audits your CV and portfolio, and finds your sources.", "Primero termina la configuración: ejecuta hireframe start. Escribe tus datos, revisa tu CV y portafolio y busca tus fuentes."],
     "td.meta": ["Run {d} · {m} · scorer {s} · {p}", "Ejecución {d} · {m} · puntuación {s} · {p}"],
     "td.local": ["files stay on this computer", "los archivos no salen de este ordenador"], "td.cloud": ["your agent's provider reads what it needs", "el proveedor de tu agente lee lo que necesita"],
     "td.top": ["Your top {n}", "Tus {n} mejores"], "td.top.s": ["Gates checked first, then fit. Review everything before you press Submit.", "Primero los filtros, luego el encaje. Revisa todo antes de pulsar Enviar."],
     "td.empty": ["No job passed the gates today. That is a result, not a failure: nothing weak was added to fill the list.", "Hoy ninguna oferta ha pasado los filtros. Es un resultado, no un fallo: no se ha añadido nada flojo para rellenar."],
+    "ch.ob.t": ["Start with any chat", "Empieza con cualquier chat"],
+    "ch.ob.s": ["No agent needed. Works with ChatGPT, Gemini or Claude, free plans included.", "Sin agente. Funciona con ChatGPT, Gemini o Claude, también en sus planes gratis."],
+    "ch.ob.1": ["1. Copy this text and paste it into a new chat. Add your CV when the chat asks.", "1. Copia este texto y pégalo en un chat nuevo. Añade tu CV cuando el chat te lo pida."],
+    "ch.ob.2": ["2. Answer its questions. When it gives you the three files, copy its whole answer and paste it here.", "2. Responde a sus preguntas. Cuando te dé los tres archivos, copia su respuesta entera y pégala aquí."],
+    "ch.copy": ["Copy text for the chat", "Copiar texto para el chat"], "ch.paste": ["Chat answer", "Respuesta del chat"],
+    "ch.check": ["Check the answer", "Revisar la respuesta"], "ch.save": ["Save my files", "Guardar mis archivos"],
+    "ch.review": ["Read each file. Fix anything that is wrong right here, then save. Nothing is saved until you press Save.", "Lee cada archivo. Corrige aquí lo que esté mal y luego guarda. No se guarda nada hasta que pulses Guardar."],
+    "ch.none": ["No files found in the answer. Paste the chat's whole answer, with the === lines.", "No hay archivos en la respuesta. Pega la respuesta entera del chat, con las líneas ===."],
+    "ch.saved": ["Saved: {f}. Sources added: {n}. Earlier versions were kept as backups.", "Guardado: {f}. Fuentes añadidas: {n}. Las versiones anteriores quedan como copia."],
+    "ch.job": ["Copy for chat", "Copiar para el chat"], "ch.jobpaste": ["Paste the chat's answer", "Pegar la respuesta del chat"],
+    "ch.jobhint": ["Paste the chat's whole answer. hireframe saves the headline, summary and answers in cv/ and runs the fact check.", "Pega la respuesta entera del chat. hireframe guarda el titular, el resumen y las respuestas en cv/ y pasa el control de datos."],
+    "ch.jobsave": ["Save and check", "Guardar y comprobar"],
+    "ch.jobok": ["Saved {cv} and {a}. Fact check: nothing unsupported. Read it before you send.", "Guardado {cv} y {a}. Control de datos: nada sin respaldo. Léelo antes de enviar."],
+    "ch.jobflag": ["Saved {cv}. The fact check flagged these, fix them before you use it:", "Guardado {cv}. El control de datos marca esto, corrígelo antes de usarlo:"],
+    "ch.copied": ["Copied. Paste it into your chat.", "Copiado. Pégalo en tu chat."], "ch.err": ["Could not do that: {e}", "No se ha podido: {e}"],
+    "src.t": ["Any other source I should check?", "¿Alguna otra fuente que deba revisar?"],
+    "src.s": ["A job board, a company careers page, a newsletter feed. Paste the link.", "Un portal de empleo, la página de empleo de una empresa, el feed de una newsletter. Pega el enlace."],
+    "src.name": ["Name", "Nombre"], "src.url": ["Link", "Enlace"], "src.add": ["Add source", "Añadir fuente"],
+    "src.added": ["Added {n} as {k}. It is read from the next daily run.", "Añadida {n} como {k}. Se lee desde la próxima ejecución diaria."],
+    "src.manual": ["Added {n}. This site needs a browser: an agent with one, or set up an email alert there and hireframe reads it from your mailbox export.", "Añadida {n}. Este sitio necesita navegador: un agente con navegador, o crea ahí una alerta por correo y hireframe la lee de tu buzón exportado."],
+    "src.dup": ["{n} is already in your sources.", "{n} ya está en tus fuentes."],
     "td.open": ["Open posting", "Abrir oferta"], "td.match": ["Match", "Encaje"], "td.gap": ["Gap", "Hueco"], "td.cv": ["CV", "CV"],
     "td.rough": ["rough keyword score", "puntuación aproximada por palabras"],
     "td.apply": ["When you are ready: hireframe apply. The assistant opens each form, fills it and stops. You press Submit.", "Cuando quieras: hireframe apply. El asistente abre cada formulario, lo rellena y se detiene. Tú pulsas Enviar."],
@@ -1056,12 +1078,13 @@
     if (!state.today && state.isSample && state.dirState !== "ready" && window.SAMPLE_TODAY) { try { state.today = JSON.parse(window.SAMPLE_TODAY); state.activity = actObjs(window.SAMPLE_ACTIVITY || ""); } catch (e) { /* ignore */ } }
     var T = state.today;
     if (!T) {
-      return '<div class="grid12"><section class="card c12"><p>' + esc(tl("td.none")) + '</p><p class="muted small">' + esc(tl("td.cmd")) + ' <code>hireframe daily</code></p><div class="fd-actions"><button class="btn accent" type="button" data-act="today-sample">' + esc(tl("td.sample")) + "</button></div></section>" + persCard() + "</div>";
+      return '<div class="grid12">' + chatOnboardCard() + '<section class="card c12"><p>' + esc(tl("td.none")) + '</p><p class="muted small">' + esc(tl("td.cmd")) + ' <code>hireframe daily</code></p><div class="fd-actions"><button class="btn accent" type="button" data-act="today-sample">' + esc(tl("td.sample")) + "</button></div></section>" + persCard() + "</div>";
     }
     var local = T.privacy === "local-only";
     var h = '<p class="muted small" style="margin-bottom:12px">' + esc(t("td.meta", { d: T.generated || T.date, m: T.mode || "", s: T.scorer === "rough" ? tl("td.rough") : (T.scorer || "-"), p: local ? tl("td.local") : tl("td.cloud") })) + "</p>";
     h += '<div class="grid12">';
-    if (T.setup_needed) h += '<section class="card c12 callout info"><p>' + esc(tl("td.setup")) + "</p></section>";
+    if (T.setup_needed) h += '<section class="card c12 callout info"><i>i</i><p>' + esc(tl(srv.token ? "td.setup2" : "td.setup")) + "</p></section>";
+    if (T.setup_needed) h += chatOnboardCard();
     var top = T.top || [], body = "";
     if (!T.setup_needed) {
       if (!top.length) body = '<p class="muted">' + esc(tl("td.empty")) + "</p>";
@@ -1071,7 +1094,9 @@
           '<span class="tag accent">' + esc(j.score || "-") + "</span> " + '<span class="tag ' + gt + '">' + esc(g || "-") + "</span>" + (j.scorer === "rough" ? ' <span class="tag">' + esc(tl("td.rough")) + "</span>" : "") + "</p></div>" +
           (j.match ? "<p><strong>" + esc(tl("td.match")) + ":</strong> " + esc(j.match) + "</p>" : "") + (j.gap ? "<p><strong>" + esc(tl("td.gap")) + ":</strong> " + esc(j.gap) + "</p>" : "") +
           (j.cv ? '<p class="muted small">' + esc(tl("td.cv")) + ": " + esc(j.cv) + (j.status ? " · " + esc(j.status) : "") + "</p>" : "") +
-          (/^https?:\/\//.test(j.url || "") ? '<p><a class="btn sm" href="' + esc(j.url) + '" target="_blank" rel="noopener noreferrer">' + esc(tl("td.open")) + '<span class="sr"> ' + esc(j.company) + "</span></a></p>" : "") + "</li>";
+          '<p class="fd-actions">' + (/^https?:\/\//.test(j.url || "") ? '<a class="btn sm" href="' + esc(j.url) + '" target="_blank" rel="noopener noreferrer">' + esc(tl("td.open")) + '<span class="sr"> ' + esc(j.company) + "</span></a> " : "") +
+          (srv.token ? '<button class="btn sm ghost" type="button" data-act="chat-job" data-i="' + i + '">' + esc(tl("ch.job")) + '<span class="sr"> ' + esc(j.company) + '</span></button> <button class="btn sm ghost" type="button" data-act="chat-job-open" data-i="' + i + '" aria-expanded="' + (state.chatJob === i) + '">' + esc(tl("ch.jobpaste")) + "</button>" : "") + "</p>" +
+          (state.chatJob === i ? chatJobPanel(i) : "") + "</li>";
       }).join("") + "</ol>" + '<p class="caveat">' + esc(tl("td.apply")) + "</p>";
       h += card("c8", t("td.top", { n: top.length || (state.settings && state.settings.top_n) || 5 }), tl("td.top.s"), body);
     }
@@ -1081,8 +1106,73 @@
     }).join("") + "</ul>" : '<p class="muted">' + esc(tl("td.rem.none")) + "</p>");
     var sk = T.skills_to_check || [];
     if (sk.length) h += card("", tl("td.skills"), tl("td.skills.s"), '<ul class="chips" style="list-style:none;padding:0">' + sk.map(function (k) { return '<li class="chip">' + esc(k.skill) + ' <span class="muted small">' + esc(t("td.skills.n", { n: k.listings })) + "</span></li>"; }).join(" ") + "</ul>");
-    h += "</div>" + persCard();
+    h += "</div>" + sourcesCard() + persCard();
     return h + "</div>";
+  }
+  /* ---------- Chat packs: any chat, by copy and paste (scripts/chatpack.py) ---------- */
+  function chatOnboardCard() {
+    if (!srv.token) return "";
+    var c = state.chatOb || {}, body = '<p>' + esc(tl("ch.ob.1")) + '</p><p><button class="btn accent" type="button" data-act="chat-ob-copy">' + esc(tl("ch.copy")) + "</button></p>" +
+      '<div class="fu-panel"><p>' + esc(tl("ch.ob.2")) + '</p><label><span class="label">' + esc(tl("ch.paste")) + '</span><textarea id="chatObText" rows="6">' + esc(c.raw || "") + '</textarea></label><div class="fu-actions"><button class="btn" type="button" data-act="chat-ob-check">' + esc(tl("ch.check")) + "</button></div>";
+    if (c.blocks) {
+      var names = Object.keys(c.blocks);
+      body += (c.problems && c.problems.length ? '<p class="callout"><i>!</i><span>' + c.problems.map(esc).join("<br>") + "</span></p>" : "") + '<p class="muted">' + esc(tl("ch.review")) + "</p>" +
+        names.map(function (n, k) { return '<label><span class="label">' + esc(n) + '</span><textarea class="chat-file" data-name="' + esc(n) + '" rows="' + (n === "career-context.md" ? 12 : 7) + '">' + esc(c.blocks[n]) + "</textarea></label>"; }).join("") +
+        '<div class="fu-actions"><button class="btn accent" type="button" data-act="chat-ob-save">' + esc(tl("ch.save")) + "</button></div>";
+    }
+    return card("c12", tl("ch.ob.t"), tl("ch.ob.s"), body + "</div>");
+  }
+  function chatJobPanel(i) {
+    var r = state.chatJobRes;
+    var res = !r ? "" : r.factcheck_ok && !(r.factcheck || []).length ? '<p class="callout"><i>✓</i><span>' + esc(t("ch.jobok", { cv: r.cv, a: r.answers })) + "</span></p>" :
+      '<div class="callout"><i>!</i><div><p>' + esc(t("ch.jobflag", { cv: r.cv })) + "</p><ul>" + (r.factcheck || []).map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul></div></div>";
+    return '<div class="fu-panel"><p class="muted">' + esc(tl("ch.jobhint")) + '</p><label><span class="label">' + esc(tl("ch.paste")) + '</span><textarea id="chatJobText" rows="7"></textarea></label><div class="fu-actions"><button class="btn accent" type="button" data-act="chat-job-save" data-i="' + i + '">' + esc(tl("ch.jobsave")) + "</button></div>" + res + "</div>";
+  }
+  function sourcesCard() {
+    if (!srv.token) return "";
+    return card("c12", tl("src.t"), tl("src.s"), '<div class="fu-panel"><div class="grid"><label><span class="label">' + esc(tl("src.name")) + '</span><input id="srcName" autocomplete="off"></label><label><span class="label">' + esc(tl("src.url")) + '</span><input id="srcUrl" type="url" placeholder="https://" autocomplete="off"></label></div><div class="fu-actions"><button class="btn" type="button" data-act="src-add">' + esc(tl("src.add")) + "</button></div></div>");
+  }
+  function copyText(txt) {
+    var done = function () { toast(tl("ch.copied")); };
+    var old = function () { var ta = document.createElement("textarea"); ta.value = txt; document.body.appendChild(ta); ta.select(); try { document.execCommand("copy"); } catch (e) { /* ignore */ } ta.remove(); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, function () { old(); done(); }); else { old(); done(); }
+  }
+  function jsonApi(path, body) {
+    var o = body === undefined ? {} : { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+    return srvApi(path, o).then(function (r) { return r.json(); });
+  }
+  function chatAct(act, el) {
+    var fail = function (e) { toast(t("ch.err", { e: (e && e.message) || "" })); };
+    var i = +el.dataset.i;
+    if (act === "chat-ob-copy") return jsonApi("chat/onboarding").then(function (j) { copyText(j.prompt); }, fail);
+    if (act === "chat-ob-check") {
+      var raw = ($("#chatObText") || {}).value || "";
+      return jsonApi("chat/parse", { text: raw, kind: "onboarding" }).then(function (j) {
+        if (!Object.keys(j.blocks || {}).length) { toast(tl("ch.none")); return; }
+        state.chatOb = { raw: raw, blocks: j.blocks, problems: j.problems }; render();
+      }, fail);
+    }
+    if (act === "chat-ob-save") {
+      var blocks = {}; Array.prototype.forEach.call(document.querySelectorAll(".chat-file"), function (x) { blocks[x.dataset.name] = x.value; });
+      return jsonApi("chat/onboarding", { blocks: blocks }).then(function (j) { state.chatOb = null; toast(t("ch.saved", { f: (j.written || []).join(", ") || "-", n: j.sources_added || 0 })); render(); }, fail);
+    }
+    if (act === "chat-job") return jsonApi("chat/job?i=" + i).then(function (j) { copyText(j.prompt); }, fail);
+    if (act === "chat-job-open") { state.chatJob = state.chatJob === i ? null : i; state.chatJobRes = null; render(); var ta = $("#chatJobText"); if (ta) ta.focus(); return; }
+    if (act === "chat-job-save") {
+      var txt = ($("#chatJobText") || {}).value || "";
+      return jsonApi("chat/parse", { text: txt, kind: "job" }).then(function (j) {
+        if (!Object.keys(j.blocks || {}).length) { toast(tl("ch.none")); return null; }
+        return jsonApi("chat/job", { i: i, blocks: j.blocks }).then(function (r) { state.chatJobRes = r; render(); });
+      }).catch(fail);
+    }
+    if (act === "src-add") {
+      var nm = ($("#srcName") || {}).value || "", u = ($("#srcUrl") || {}).value || "";
+      return jsonApi("sources/add", { name: nm, url: u }).then(function (j) {
+        var r = j.row || {};
+        toast(!j.added ? t("src.dup", { n: r.name }) : r.type === "browser" ? t("src.manual", { n: r.name }) : t("src.added", { n: r.name, k: r.type }));
+        if (j.added) { $("#srcName").value = ""; $("#srcUrl").value = ""; }
+      }, fail);
+    }
   }
   function persCard() {
     var m = persMode(), p = persPick();
@@ -1520,6 +1610,7 @@
     var act = el.dataset.act, i = +el.dataset.i;
     var mo = el.closest("details.more"); if (mo) mo.removeAttribute("open");
     if (act === "select") { state.selected = state.rows[i]; $("#view").innerHTML = viewOverview(); var sb = $('.fit-item[data-i="' + i + '"]'); if (sb) sb.focus({ preventScroll: true }); }
+    else if (/^(chat-|src-add$)/.test(act)) chatAct(act, el);
     else if (act === "today-sample") { try { state.today = JSON.parse(window.SAMPLE_TODAY || "null"); state.activity = actObjs(window.SAMPLE_ACTIVITY || ""); } catch (er) { state.today = null; } render(); }
     else if (act === "act-who") { state.actWho = el.dataset.w; render(); }
     else if (act === "welcome-off") { state.welcomeOff = true; store("jo.welcome", "off"); render(); var tt = $("#title"); if (tt) tt.focus({ preventScroll: true }); }

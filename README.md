@@ -61,6 +61,7 @@ Set `PRIVACY=local-only` (the default when you have no cloud agent) and the code
 | `hireframe daily` | Today's run (the scheduler does this for you) |
 | `hireframe apply` | Fill today's forms, stop before Submit |
 | `hireframe serve` | Open the dashboard |
+| `hireframe chat start` / `chat job N` | No agent? Use any chat, free ones included, by copy and paste |
 | `hireframe remind` | What is due today |
 | `hireframe doctor` | What hireframe found on this computer, and your settings |
 | `hireframe model` | Choose or test the model, local or cloud |
@@ -116,7 +117,8 @@ Everything is context, written as text. Claude or any agent works from plain fil
 - Feeds cover Greenhouse, Lever, Ashby, Remotive, Remote OK and RSS. Other boards, including LinkedIn, Indeed and national job boards, need an agent with a browser (`enabled=manual` in `sources.csv`). They run in your own logged-in browser: the agent asks you to log in when needed and never types a password for you. Every daily summary also asks you for more sources.
 - Rule gates catch the common cases. Unclear ones are marked `unclear`, not passed. Read them.
 - Small local models (under about 14B parameters) score unevenly. The dashboard says which scorer was used.
-- Form filling needs an agent with a browser. Without one, `hireframe apply` opens each posting for you.
+- Form filling needs an agent with a browser. Without one, `hireframe apply` opens each posting, and **Copy for chat** on each job gets a CV summary and answers from any chat, fact checked.
+- LinkedIn, Indeed, InfoJobs and Tecnoempleo also come in for free through their job alert emails ([docs/job-alerts.md](docs/job-alerts.md)). LinkedIn alerts are tested; the others are best effort.
 - `cv_factcheck.py` catches unsupported numbers, dates and names, not rewording that changes meaning. Read every CV.
 - The Windows installer is new and not yet tested on Windows.
 - No tool fixes a weak portfolio or a poor fit. This one stops you wasting effort on the wrong listings.

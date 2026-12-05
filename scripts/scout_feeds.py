@@ -6,6 +6,7 @@
 
 Reads from your private folder:
     sources.csv         which feeds to read (see templates/sources.example.csv)
+    mail-inbox/         job alert emails, when sources.csv has a mail-alerts row (see alerts.py)
     profile.yml         your gates (roles, remote, regions, languages, never_apply)
     career-context.md   your facts, used only for scoring
     tracker.csv         so nothing is logged twice
@@ -36,7 +37,7 @@ import hfcore  # noqa: E402
 import llm  # noqa: E402
 
 UA = {"User-Agent": "hireframe/1.0 (personal job search; +https://github.com/joselblas/hireframe)"}
-CAND_HEAD = ["date_found", "company", "role", "url", "location", "source", "gate_result", "score", "scorer", "match", "gap", "skills_missing"]
+CAND_HEAD = ["date_found", "company", "role", "url", "location", "source", "gate_result", "score", "scorer", "match", "gap", "skills_missing", "text"]
 
 SKILL_WORDS = [
     "figma", "design system", "design systems", "accessibility", "wcag", "prototyping", "user research",
@@ -120,6 +121,10 @@ def fetch_source(src):
                 comp, title = [s.strip() for s in title.split(":", 1)]
             out.append(dict(company=comp, role=title, url=f.get("link", ""), location=f.get("region", ""),
                             text=text_of(f.get("description") or f.get("summary") or f.get("content", "")), remote_flag=None))
+    elif kind == "mail-alerts":
+        import alerts
+        folder = Path(src.get("_data") or ".") / (target or "mail-inbox")
+        out = alerts.as_feed_jobs(str(folder), days=14, details=10) if folder.exists() else []
     else:
         raise ValueError("unknown source type %r" % kind)
     for o in out:
@@ -260,6 +265,7 @@ def run(data, cfg, dry=False, max_score=40):
     today = date.today().isoformat()
     new_rows, cands, errors = [], [], []
     for src in sources:
+        src["_data"] = str(data)
         try:
             jobs = fetch_source(src)
         except (urllib.error.URLError, OSError, ValueError, ET.ParseError) as e:
@@ -280,7 +286,8 @@ def run(data, cfg, dry=False, max_score=40):
                 row["notes"] = "auto scout; score %s; %s" % (who, gap)
                 cands.append({"date_found": today, "company": job["company"], "role": job["role"], "url": job["url"],
                               "location": job.get("location", ""), "source": job["source"], "gate_result": g, "score": s,
-                              "scorer": who, "match": m, "gap": gap, "skills_missing": "; ".join(miss)})
+                              "scorer": who, "match": m, "gap": gap, "skills_missing": "; ".join(miss),
+                              "text": (job.get("text") or "")[:5000]})
             new_rows.append(row)
     if not dry and new_rows:
         hfcore.backup_tracker(data, "scout")

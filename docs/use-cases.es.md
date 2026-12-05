@@ -25,17 +25,17 @@ Leyenda: **Sí** funciona hoy. **A mano** lo haces tú con ayuda de hireframe. *
 | # | Quiero... | 1 Sin IA | 2 IA local | 3 Chat gratis | 4 Agente gratis | 5 De pago |
 |---|---|---|---|---|---|---|
 | 1 | Instalar y ver el panel | Sí | Sí | Sí | Sí | Sí |
-| 2 | Pasar mi CV a datos confirmados (`career-context.md`) | Falta | Falta | Falta (solo Claude web con skills) | Sí | Sí |
-| 3 | Saber dónde buscar para mi perfil y país | A mano (fuentes de inicio) | A mano | Falta | Sí | Sí |
+| 2 | Pasar mi CV a datos confirmados (`career-context.md`) | Con un chat gratis | Con un chat gratis | Sí (Empieza con cualquier chat) | Sí | Sí |
+| 3 | Saber dónde buscar para mi perfil y país | Con un chat gratis | Con un chat gratis | Sí (el mismo chat) | Sí | Sí |
 | 4 | Recibir ofertas nuevas cada mañana sin buscar | Sí | Sí | Sí | Sí | Sí |
 | 5 | Descartar ofertas cuyo título encaja pero la descripción no (remoto, país, idioma) | Sí | Sí | Sí | Sí, y verifica en la web de la empresa | Sí, y verifica |
 | 6 | Saber cuánto encaja cada oferta con mi CV | Aproximado (palabras clave) | Sí | A mano | Sí | Sí |
 | 7 | No leer ni aplicar dos veces a lo mismo: historial | Sí | Sí | Sí | Sí | Sí |
-| 8 | Buscar en sitios con sesión: LinkedIn, Indeed, InfoJobs | Falta | Falta | Falta | Probar | Sí |
+| 8 | Buscar en sitios con sesión: LinkedIn, Indeed, InfoJobs | Sí, con alertas por correo | Sí, con alertas por correo | Sí, con alertas por correo | Sí, con alertas por correo | Sí |
 | 9 | Comprobar que la oferta sigue abierta | A mano | A mano | A mano | Sí | Sí |
-| 10 | Un CV adaptado a cada oferta, sin inventar nada | No | Falta | Falta | Sí | Sí |
-| 11 | Ganchos reales en el CV (detalles que hacen preguntar) | No | Falta | Falta | Sí | Sí |
-| 12 | Respuestas para el formulario y carta | No | Falta | Falta | Sí | Sí |
+| 10 | Un CV adaptado a cada oferta, sin inventar nada | Con un chat gratis | Con un chat gratis | Sí (Copiar para el chat, con control de datos) | Sí | Sí |
+| 11 | Ganchos reales en el CV (detalles que hacen preguntar) | Con un chat gratis | Con un chat gratis | Sí | Sí | Sí |
+| 12 | Respuestas para el formulario y carta | Con un chat gratis | Con un chat gratis | Sí | Sí | Sí |
 | 13 | Formularios rellenos hasta antes de Enviar | A mano (abre la oferta) | A mano | A mano | Probar | Sí |
 | 14 | Enterarme de rechazos y respuestas por correo | Sí (exportando el buzón) | Sí | Sí | Sí | Sí, también con Gmail |
 | 15 | Recordatorios a 14 y 30 días | Sí | Sí | Sí | Sí | Sí |
@@ -43,23 +43,25 @@ Leyenda: **Sí** funciona hoy. **A mano** lo haces tú con ayuda de hireframe. *
 | 17 | Mejorar CV y portafolio (auditoría) | No | No | Falta | Sí | Sí |
 | 18 | Saber qué habilidad piden mucho y no tengo en mi CV | Sí | Sí | Sí | Sí | Sí |
 | 19 | Ver mi embudo: vistas, filtradas, aplicadas, respuestas | Sí | Sí | Sí | Sí | Sí |
-| 20 | Que me pregunte por nuevas fuentes | Falta | Falta | Falta | Sí | Sí |
+| 20 | Que me pregunte por nuevas fuentes | Sí (panel) | Sí | Sí | Sí | Sí |
 | 21 | Preparar una entrevista | Falta | Falta | Falta | Falta | Falta |
 | 22 | Un punto de vista para no perder la cabeza | Sí | Sí | Sí | Sí | Sí |
 
 ## Tus preguntas, contestadas
 
-**¿Funciona sin pagar ninguna IA?** Sí, y no es un modo de prueba. La búsqueda diaria la lanza el programador de tareas de tu propio ordenador, no un plan de IA. Lee las fuentes públicas (Greenhouse, Lever, Ashby, Remotive, Remote OK, RSS), aplica las reglas de remoto, país e idioma sobre la descripción completa, puntúa y deja las cinco mejores en el panel, con historial. Lo que no hace sin IA es lo que necesita criterio: escribir tus datos, adaptar el CV, redactar respuestas.
+**¿Funciona sin pagar ninguna IA?** Sí, y no es un modo de prueba. La búsqueda diaria la lanza el programador de tareas de tu propio ordenador, no un plan de IA. Lee las fuentes públicas (Greenhouse, Lever, Ashby, Remotive, Remote OK, RSS), aplica las reglas de remoto, país e idioma sobre la descripción completa, puntúa y deja las cinco mejores en el panel, con historial. Lo que necesita criterio (escribir tus datos, adaptar el CV, redactar respuestas) lo hace con cualquier chat en el que pegues, también los gratis.
 
 **¿La tarea programada diaria necesita un plan de pago?** No. La tarea la pone tu ordenador (launchd, systemd, cron o el Programador de tareas de Windows). Lo que cambia con el camino es lo que pasa dentro: en el 1 al 3, búsqueda, filtros y puntuación; en el 4 y 5, además verifica en la web de la empresa y prepara los CVs.
 
-**¿Para añadir fuentes hace falta un agente con navegador?** Para investigar dónde buscar, no: cualquier chat con búsqueda web vale, incluido uno gratis, y el resultado es una lista que copias en `sources.csv`. Hace falta navegador solo para buscar dentro de sitios con sesión iniciada (LinkedIn, Indeed, InfoJobs). Para esos hay un camino gratis que falta construir: las alertas de empleo por correo (ver P1-4).
+**¿Para añadir fuentes hace falta un agente con navegador?** Para investigar dónde buscar, no: cualquier chat con búsqueda web vale, incluido uno gratis, y el resultado es una lista que copias en `sources.csv`. Hace falta navegador solo para buscar dentro de sitios con sesión iniciada (LinkedIn, Indeed, InfoJobs). Para esos hay un camino gratis: sus alertas de empleo por correo ([job-alerts.es.md](job-alerts.es.md)).
 
-**¿Y rellenar formularios?** Con navegador lo hace un agente (camino 5, quizá el 4). Sin él, hireframe abre cada oferta y te da un paquete de respuestas para copiar. Hoy ese paquete es solo tu `career-context.md`; falta hacerlo útil (P1-3).
+**¿Y rellenar formularios?** Con navegador lo hace un agente (camino 5, quizá el 4). Sin él, hireframe abre cada oferta y te da un paquete de respuestas para copiar. Con 'Copiar para el chat' en cada oferta, cualquier chat redacta el resumen del CV y las respuestas, y el control de datos revisa lo que vuelve.
 
 ## Lo que falta, por prioridad
 
 ### P1: antes de probar con amigos
+
+Estado a 5 de diciembre de 2026: del 1 al 5 hechos y probados con datos de prueba. Falta: la página ilustrada de instalación todavía muestra el flujo antiguo.
 
 1. **Elegir camino al instalar, en palabras llanas.** Una sola pregunta, "¿Qué tienes?", con los cinco caminos, su coste y lo que harás tú. El instalador ya detecta lo que hay; falta explicarlo y recomendar uno. La página de instalación con los mismos cinco caminos.
 2. **Onboarding sin agente (casos 2 y 3).** `hireframe start --chat` y un botón en el panel: prepara un texto para pegar en cualquier chat gratis con tu CV y las instrucciones de onboarding. Pegas la respuesta en el panel, ves cada dato y lo confirmas, y hireframe guarda `career-context.md`, `profile.yml` y una propuesta de `sources.csv`.

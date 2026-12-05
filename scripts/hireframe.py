@@ -3,9 +3,11 @@
 
     hireframe install      discover your system and set everything up (one step)
     hireframe doctor       show what hireframe found on this computer
-    hireframe start        first-run interview: CV, portfolio, sources (needs an agent)
+    hireframe start        first-run interview: CV, portfolio, sources (with an agent)
     hireframe daily        today's run: scout, gates, score, top 5, reminders
     hireframe apply        open today's forms and fill them, stopping before Submit
+    hireframe chat start   no agent? set up with any chat, free ones included (copy and paste)
+    hireframe chat job N   a CV summary and answers for job N on today's list, with any chat
     hireframe remind       list what is due today (follow-ups, decisions, review)
     hireframe serve        open the dashboard on this computer
     hireframe schedule     install | status | remove the daily run
@@ -556,6 +558,38 @@ def cmd_doctor(a):
     return 0
 
 
+PATHS = [
+    ("1", "No AI", "free", "Finds and filters jobs every morning from public sources, keeps your history. You write CVs yourself."),
+    ("2", "AI on this computer (Ollama, LM Studio)", "free, 16 GB of memory", "Path 1 with a better fit score. Nothing leaves your computer."),
+    ("3", "Any chat, free plans included (ChatGPT, Gemini, Claude)", "free", "Path 1, plus copy and paste into the chat for your facts, CVs and answers. Buttons in the dashboard."),
+    ("4", "Free agent: Gemini CLI with your Google account", "free, daily limit", "Works on its own: checks postings, tailors CVs, researches sources. No browser."),
+    ("5", "Paid plan with an agent and a browser (Claude Code with Claude in Chrome)", "about 20 USD a month or more", "Autopilot, including sites with your login and forms filled up to Submit."),
+]
+
+
+def explain_paths(d):
+    """Plain-words choice of path, from what discover() found. See docs/use-cases.md."""
+    agents, local = d.get("agents") or [], d.get("local_models") or {}
+    if "claude" in agents:
+        rec = "5" if d.get("browsers") else "4"
+    elif agents:
+        rec = "4"
+    elif local:
+        rec = "2"
+    else:
+        rec = "3"
+    have = {"1", "3"} | ({"2"} if local else set()) | ({"4"} if agents else set()) | ({"5"} if "claude" in agents else set())
+    hfcore.say("\nFive ways to use hireframe. You can change later without losing anything.")
+    for n, name, cost, what in PATHS:
+        mark = "->" if n == rec else ("  " if n in have else " .")
+        hfcore.say(" %s %s. %s (%s)\n      %s" % (mark, n, name, cost, what))
+    hfcore.say("  -> is the one that fits what you have now. Paths marked . need something installed first.")
+    if rec == "3":
+        hfcore.say("  For a free agent, install Gemini CLI (github.com/google-gemini/gemini-cli), then run: hireframe install --reconfigure")
+    hfcore.say("  Details: %s" % (REPO / "docs" / "use-cases.md"))
+    return rec
+
+
 def cmd_install(a):
     hfcore.say("hireframe install. It takes about two minutes. Nothing is sent anywhere.")
     yes = a.yes
@@ -566,6 +600,7 @@ def cmd_install(a):
     step("1/7 Looking at this computer")
     d = discover()
     print_doctor(d)
+    path = explain_paths(d)
 
     step("2/7 Your private folder")
     if a.data:
@@ -644,8 +679,8 @@ def cmd_install(a):
     daily(argparse.Namespace(data=str(data), quick=True, lite=True))
     hfcore.say("\nDone. Next: `hireframe start` (about 15 minutes: your CV, portfolio and sources).")
     if cfg["AGENT"] == "none":
-        hfcore.say("No agent found. Use Claude on the web: add the zips in %s under Settings, Skills, then say Start in a Project.\n"
-                   "Or install an agent: https://joselblas.github.io/hireframe/setup/" % out)
+        hfcore.say("No agent set, so start with any chat (free ones work): in the dashboard, Today, press\n"
+                   "'Start with any chat', or run `hireframe chat start`. Claude users can also add the skill zips in %s." % out)
     if not a.no_open:
         import serve
         sys.argv = ["serve.py", "--data", str(data)]
@@ -660,9 +695,10 @@ def cmd_start(a):
          "Talk to me in %s. Ask one question at a time. Never invent facts." % (REPO, "Spanish" if cfg.get("LANG") == "es" else "English"))
     rc = run_agent(cfg, data, p, attended=True)
     if rc is None:
-        hfcore.say("No agent set. Two ways to start:\n"
-                   "1. Claude on the web: add the zips in %s (Settings, Skills), make a Project, attach your CV, type Start.\n"
-                   "2. Install an agent (Claude Code, Codex, Gemini CLI, or OpenCode with a local model), then: hireframe install --reconfigure"
+        hfcore.say("No agent set. Three ways to start:\n"
+                   "1. Any chat, free ones included: run `hireframe chat start`, or press 'Start with any chat' on Today in the dashboard.\n"
+                   "2. Claude on the web: add the zips in %s (Settings, Skills), make a Project, attach your CV, type Start.\n"
+                   "3. Install an agent (Gemini CLI is free with a Google account; also Claude Code, Codex, OpenCode), then: hireframe install --reconfigure"
                    % (REPO / "dist" / "skills"))
         return 1
     return rc
@@ -686,7 +722,84 @@ def cmd_apply(a):
         if r.get("url"):
             webbrowser.open(r["url"])
             hfcore.log(data, "hireframe", "posting opened", "%s, %s" % (r.get("company"), r.get("role")))
-    hfcore.say("Answer pack: your basics are in career-context.md. Tailored CVs, when made, are in %s" % (data / "cv"))
+    hfcore.say("For a tailored CV and answers without an agent: on Today in the dashboard, press 'Copy for chat' on a job,\n"
+               "paste it into any chat, then paste the answer back with 'Paste the chat's answer'. Or: hireframe chat job 1\n"
+               "Your basics are in career-context.md. Tailored CV texts are saved in %s" % (data / "cv"))
+    return 0
+
+
+def clipboard_put(text):
+    cmds = {"Darwin": [["pbcopy"]], "Windows": [["clip"]]}.get(SYSTEM, [["wl-copy"], ["xclip", "-selection", "clipboard"], ["xsel", "-b", "-i"]])
+    for c in cmds:
+        try:
+            subprocess.run(c, input=text.encode("utf-8"), check=True, capture_output=True)
+            return True
+        except (OSError, subprocess.CalledProcessError):
+            continue
+    return False
+
+
+def clipboard_get():
+    cmds = {"Darwin": [["pbpaste"]], "Windows": [["powershell", "-NoProfile", "-Command", "Get-Clipboard -Raw"]]}.get(
+        SYSTEM, [["wl-paste"], ["xclip", "-selection", "clipboard", "-o"], ["xsel", "-b", "-o"]])
+    for c in cmds:
+        try:
+            return subprocess.run(c, check=True, capture_output=True).stdout.decode("utf-8", "ignore")
+        except (OSError, subprocess.CalledProcessError):
+            continue
+    return ""
+
+
+def cmd_chat(a):
+    """Copy and paste with any chat. See scripts/chatpack.py."""
+    import chatpack
+    cfg = hfcore.read_config()
+    data = hfcore.data_dir(a.data, cfg)
+    lang = chatpack.lang_of(data)
+    (data / "chat").mkdir(exist_ok=True)
+    if a.what in ("start", "job") and not a.answer:
+        if a.what == "start":
+            text, name = chatpack.onboarding_prompt(data, lang), "onboarding"
+        else:
+            job = chatpack.find_job(data, index=max(0, (a.n or 1) - 1))
+            if not job:
+                hfcore.say("No job number %s on today's list. Run: hireframe daily" % (a.n or 1))
+                return 1
+            text, name = chatpack.job_prompt(data, job, lang), "job-%s" % chatpack.slug(job.get("company"))
+        f = data / "chat" / ("%s-prompt.txt" % name)
+        f.write_text(text, encoding="utf-8")
+        copied = clipboard_put(text)
+        hfcore.say(("Copied to your clipboard. " if copied else "") + "The text is also in %s\n"
+                   "1. Paste it into a new chat (ChatGPT, Gemini, Claude, free plans work).\n"
+                   "2. When the chat gives its final answer, copy all of it.\n"
+                   "3. Run: hireframe chat %s%s --answer   (reads the answer from your clipboard; or --answer FILE)"
+                   % (f, a.what, (" %d" % a.n) if a.what == "job" and a.n else ""))
+        return 0
+    src = a.answer if a.answer and a.answer != "-" else None
+    raw = Path(os.path.expanduser(src)).read_text(encoding="utf-8") if src else clipboard_get()
+    blocks = chatpack.parse_blocks(raw)
+    if not blocks:
+        hfcore.say("No files found in the answer. Copy the chat's whole answer, with the === lines, and try again.")
+        return 1
+    for k, v in blocks.items():
+        hfcore.say("\n--- %s ---\n%s" % (k, v))
+    if a.what == "start":
+        for pr in chatpack.check_onboarding(blocks):
+            hfcore.say("Check: " + pr)
+        if tty_input("\nSave these files? Earlier versions are kept as backups. yes/no", "no").lower()[:1] not in ("y", "s"):
+            hfcore.say("Nothing saved.")
+            return 1
+        r = chatpack.save_onboarding(data, blocks)
+        hfcore.say("Saved: %s. Sources added: %d." % (", ".join(r["written"]) or "nothing", r["sources_added"]))
+        return 0
+    job = chatpack.find_job(data, index=max(0, (a.n or 1) - 1))
+    if not job:
+        hfcore.say("No job number %s on today's list." % (a.n or 1))
+        return 1
+    r = chatpack.save_job(data, job, blocks)
+    hfcore.say("Saved %s and %s." % (r["cv"], r["answers"]))
+    hfcore.say("Fact check: " + ("nothing unsupported." if r["factcheck_ok"] and not r["factcheck"] else "\n  " + "\n  ".join(r["factcheck"])))
+    hfcore.say("Read it before you use it.")
     return 0
 
 
@@ -765,6 +878,11 @@ def main(argv=None):
     p.add_argument("--data")
     p.add_argument("--quick", action="store_true", help="reminders and perspective only, no scouting")
     p.add_argument("--lite", action="store_true", help="do not call the agent")
+    p = sub.add_parser("chat", help="use any chat by copy and paste: start, or job N")
+    p.add_argument("what", choices=["start", "job"])
+    p.add_argument("n", nargs="?", type=int, help="job number on today's list (for job)")
+    p.add_argument("--answer", nargs="?", const="-", help="read the chat's answer: from a file, or from the clipboard if no file")
+    p.add_argument("--data")
     p = sub.add_parser("remind")
     p.add_argument("--data")
     p.add_argument("--notify", action="store_true")
@@ -783,7 +901,7 @@ def main(argv=None):
     p.add_argument("--data")
     a = ap.parse_args(argv)
     fn = {"install": cmd_install, "doctor": cmd_doctor, "start": cmd_start, "daily": daily, "apply": cmd_apply,
-          "remind": cmd_remind, "serve": cmd_serve, "schedule": cmd_schedule, "model": cmd_model, "log": cmd_log}.get(a.cmd)
+          "remind": cmd_remind, "chat": cmd_chat, "serve": cmd_serve, "schedule": cmd_schedule, "model": cmd_model, "log": cmd_log}.get(a.cmd)
     if not fn:
         ap.print_help()
         return 0

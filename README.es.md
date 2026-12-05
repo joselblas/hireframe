@@ -61,6 +61,7 @@ Con `PRIVACY=local-only` (lo normal si no tienes un agente en la nube), el códi
 | `hireframe daily` | La ejecución de hoy (el programador la hace por ti) |
 | `hireframe apply` | Rellenar los formularios de hoy, parando antes de Enviar |
 | `hireframe serve` | Abrir el panel |
+| `hireframe chat start` / `chat job N` | ¿Sin agente? Usa cualquier chat, también los gratis, copiando y pegando |
 | `hireframe remind` | Lo pendiente hoy |
 | `hireframe doctor` | Lo que hireframe ha encontrado en tu ordenador, y tu configuración |
 | `hireframe model` | Elegir o probar el modelo, local o en la nube |
@@ -116,7 +117,8 @@ Todo es contexto, escrito como texto. Claude o cualquier agente trabaja con arch
 - Las fuentes automáticas cubren Greenhouse, Lever, Ashby, Remotive, Remote OK y RSS. Otros portales, como LinkedIn, Indeed y los portales nacionales de empleo, necesitan un agente con navegador (`enabled=manual` en `sources.csv`). Funcionan en tu propio navegador con tu sesión iniciada: el agente te pide que inicies sesión cuando hace falta y nunca escribe una contraseña por ti. Cada resumen diario te pregunta además por más fuentes.
 - Los filtros por reglas cubren los casos comunes. Los dudosos quedan como `unclear`, no como aprobados. Léelos.
 - Los modelos locales pequeños (menos de unos 14B parámetros) puntúan de forma irregular. El panel dice qué puntuación se usó.
-- Rellenar formularios necesita un agente con navegador. Sin él, `hireframe apply` te abre cada oferta.
+- Rellenar formularios necesita un agente con navegador. Sin él, `hireframe apply` te abre cada oferta, y **Copiar para el chat** en cada oferta te da el resumen del CV y las respuestas desde cualquier chat, con control de datos.
+- LinkedIn, Indeed, InfoJobs y Tecnoempleo entran también gratis con sus alertas de empleo por correo ([docs/job-alerts.es.md](docs/job-alerts.es.md)). Las de LinkedIn están probadas; las demás, hechas lo mejor posible.
 - `cv_factcheck.py` detecta números, fechas y nombres sin respaldo, no cambios de sentido al reescribir. Lee cada CV.
 - El instalador de Windows es nuevo y aún no se ha probado en Windows.
 - Ninguna herramienta arregla un portafolio flojo o un mal encaje. Esta evita que pierdas esfuerzo en las ofertas equivocadas.
