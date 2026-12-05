@@ -113,7 +113,7 @@ Todo es contexto, escrito como texto. Claude o cualquier agente trabaja con arch
 
 ## Límites
 
-- Las fuentes automáticas cubren Greenhouse, Lever, Ashby, Remotive, Remote OK y RSS. Otros portales necesitan un agente con navegador (`enabled=manual` en `sources.csv`).
+- Las fuentes automáticas cubren Greenhouse, Lever, Ashby, Remotive, Remote OK y RSS. Otros portales, como LinkedIn, Indeed y los portales nacionales de empleo, necesitan un agente con navegador (`enabled=manual` en `sources.csv`). Funcionan en tu propio navegador con tu sesión iniciada: el agente te pide que inicies sesión cuando hace falta y nunca escribe una contraseña por ti. Cada resumen diario te pregunta además por más fuentes.
 - Los filtros por reglas cubren los casos comunes. Los dudosos quedan como `unclear`, no como aprobados. Léelos.
 - Los modelos locales pequeños (menos de unos 14B parámetros) puntúan de forma irregular. El panel dice qué puntuación se usó.
 - Rellenar formularios necesita un agente con navegador. Sin él, `hireframe apply` te abre cada oferta.

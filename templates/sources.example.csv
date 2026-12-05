@@ -5,3 +5,5 @@ yes,rss,We Work Remotely (design),https://weworkremotely.com/categories/remote-d
 no,greenhouse,ExampleCo,exampleco,Company careers on Greenhouse: the slug after boards.greenhouse.io/
 no,lever,ExampleCo,exampleco,Company careers on Lever: the slug after jobs.lever.co/
 no,ashby,ExampleCo,exampleco,Company careers on Ashby: the slug after jobs.ashbyhq.com/
+manual,browser,LinkedIn Jobs,https://www.linkedin.com/jobs/search/?f_TPR=r172800&f_WT=2,Your own logged-in browser. Filter remote and last 2 days. Cards are pointers only. Login: you log in; the agent never types a password.
+manual,browser,Indeed,https://www.indeed.com/jobs?fromage=3&sort=date,Your own logged-in browser. Use your country site (for example es.indeed.com). Many unrelated titles: filter hard. Login: you log in.

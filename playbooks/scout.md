@@ -18,11 +18,29 @@ Search terms and sources come from the fact file, not from habit. When `career-c
 3. Curated weekly lists and newsletters for your field, when they tag roles by country. Good yield, and each entry links to the employer's page.
 4. Job boards with filters (remote, region, last 48 hours).
    Open job feeds by country (daily JSON lists from community-run company directories). Filter by title, drop engineering titles, mark companies already in the tracker.
-5. LinkedIn last, using the person's own session in their browser. Treat cards as pointers only.
+5. LinkedIn and Indeed, in the person's own logged-in browser session (for example Claude in Chrome). Logged in, they show far more roles than a logged-out search, which is rate-limited after a few queries. Filter by remote or region and the last 2 days. Treat cards as pointers only and verify each role on the employer's page.
+6. National job boards for the person's country and language (for Spain, for example: InfoJobs, Tecnoempleo, Manfred, Domestika Empleo, Get on Board). Same login rules as LinkedIn.
 
 Also check job cards for people you can reach (former colleagues, recruiters you know). Note them in the scout output. A warm message beats a cold form.
 
 If a posting has been open for months, treat it as a talent pool. Suggest asking the recruiter whether the role is active.
+
+## Logins
+
+Some sources only work, or work much better, when the person is logged in (LinkedIn, Indeed, national boards).
+
+- Use the person's own browser session. Never type a password or a one-time code, never use saved credentials, and never create an account.
+- If a source shows a login wall and the person is present, open the login page in a tab and ask them to log in there. Wait, then continue.
+- If the run is unattended, skip that source, note it in the scout output, and ask the person to log in before the next run.
+- If several browsers are connected, use the one the person chose for job search (its id is stored in the private notes). Do not guess.
+
+## Always ask for more sources
+
+The search map is never finished. At the end of every scout note and every daily summary, ask the person one short question: "Any other source I should check? A job board, newsletter, community, recruiter or list of companies."
+
+- Add what they name to `sources.csv` after they confirm it, with how to reach it and whether it needs a login.
+- Say which sources gave nothing useful in the last two weeks, so the person can drop them.
+- Suggest one new source you found yourself, when you have one.
 
 ## For each listing
 

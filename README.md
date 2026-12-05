@@ -113,7 +113,7 @@ Everything is context, written as text. Claude or any agent works from plain fil
 
 ## Limits
 
-- Feeds cover Greenhouse, Lever, Ashby, Remotive, Remote OK and RSS. Other boards need an agent with a browser (`enabled=manual` in `sources.csv`).
+- Feeds cover Greenhouse, Lever, Ashby, Remotive, Remote OK and RSS. Other boards, including LinkedIn, Indeed and national job boards, need an agent with a browser (`enabled=manual` in `sources.csv`). They run in your own logged-in browser: the agent asks you to log in when needed and never types a password for you. Every daily summary also asks you for more sources.
 - Rule gates catch the common cases. Unclear ones are marked `unclear`, not passed. Read them.
 - Small local models (under about 14B parameters) score unevenly. The dashboard says which scorer was used.
 - Form filling needs an agent with a browser. Without one, `hireframe apply` opens each posting for you.

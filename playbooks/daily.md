@@ -11,7 +11,7 @@ This run is **unattended**. Nobody is watching. Do not ask questions: when somet
 ## Steps
 
 1. **Read.** `AGENTS.md`, then `profile.yml` and the last 30 rows of `activity.csv` so you know what happened recently.
-2. **Manual sources.** For rows in `sources.csv` with `enabled` set to `manual`, visit each once, list new relevant roles, and add them to the candidates. Check the tracker first so nothing is logged twice.
+2. **Manual sources.** For rows in `sources.csv` with `enabled` set to `manual`, visit each once, list new relevant roles, and add them to the candidates. Check the tracker first so nothing is logged twice. This includes LinkedIn, Indeed and national job boards, searched in the person's own logged-in browser (see `scout.md`, Logins). If a source shows a login wall, skip it and write in the summary which source needs the person to log in. Never log in for them.
 3. **Verify.** For the best 10 candidates by score, open the employer's own posting (`liveness-and-legitimacy.md`). Run the gates in `score-rubric.md` with quoted evidence. Any listing you could not verify stays `unclear`, not `pass`.
 4. **Score.** Give the fit score with the anchors in `docs/score-anchors.md`, the strongest match and the biggest gap, from `career-context.md` only. Update the tracker row (`score`, `gate_result`, `evidence`, `url`).
 5. **Pick.** Choose up to `top_n` (default 5) that passed. Fewer is fine. Never add a weak role to reach the number.
@@ -21,11 +21,13 @@ This run is **unattended**. Nobody is watching. Do not ask questions: when somet
 9. **Skills to check.** If several listings ask for a skill that is not in `career-context.md`, list it in `skills_missing`. Never add it to the fact file. The dashboard asks the person whether they have it.
 10. **Log** each step as a row in `activity.csv` (`time,actor,action,detail,file`), or run `hireframe log "<action>" "<detail>" --actor <agent>`.
 
+11. **Ask for more sources.** End the summary with one question: which other source should be checked (a board, newsletter, community, recruiter or company list). List any source that needed a login and any that gave nothing in two weeks.
+
 hireframe then adds reminders (follow-ups, decisions, weekly review), a point of view for the day, and writes `today.json` for the dashboard.
 
 ## What the person sees
 
-In the dashboard, under Today: up to five jobs with score, gates, match, gap and the tailored CV; reminders; skills to check; one line of perspective. They run `hireframe apply` when they are ready. That session is attended: see `apply.md`.
+In the dashboard, under Today: up to five jobs with score, gates, match, gap and the tailored CV; reminders; skills to check; sources that need a login; the question about more sources; one line of perspective. They run `hireframe apply` when they are ready. That session is attended: see `apply.md`.
 
 ## Budget
 
