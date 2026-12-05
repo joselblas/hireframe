@@ -283,7 +283,7 @@
     if (cur !== "" || row.length) { row.push(cur); rows.push(row); }
     if (!rows.length) return [];
     var head = rows[0].map(function (h) { return h.trim().toLowerCase(); });
-    state.head = head.slice();
+    parseCSV.lastHead = head.slice();
     return rows.slice(1).map(function (r) { var o = {}; head.forEach(function (h, k) { o[h] = (r[k] || "").trim(); }); return o; });
   }
   function csvCell(v) { v = v == null ? "" : String(v); return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
@@ -335,6 +335,7 @@
     if (!keepHandle) state.handle = null;
     state.dirty = false;
     var raw = parseCSV(text);
+    state.head = (parseCSV.lastHead || []).slice();
     state.rows = raw.filter(function (r) { return r.company || r.role; }).map(normalise);
     state.label = label;
     state.isSample = /^Sample data/.test(label || "");
@@ -1305,6 +1306,7 @@
       return "keep";
     }).then(function (choice) {
       if (choice === "reload") { toast(t("toast.refreshed", { f: h.name })); return reloadTracker(h); }
+      if (state.head.indexOf("company") < 0 || state.head.indexOf("status") < 0) { toast(t("toast.fail", { e: "tracker columns look wrong, not saved" })); return; }
       return backupOnce(h).then(function () { return writeTo(h, serialise()); }).then(function () { return afterWrite(h); });
     }).catch(function (err) { if (err && err.name === "NotAllowedError" && state.dir) { state.dirState = "needs"; renderFolder(); toast(tl("toast.lost")); } else toast(t("toast.fail", { e: err && err.message })); });
   }
