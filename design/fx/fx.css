@@ -132,3 +132,6 @@ html.fx-on.js .shot.rv.in { transform: none; }
 /* count-up numbers: the real value stays for screen readers */
 .fx-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 [data-count] .fx-n { font-variant-numeric: normal; }
+
+/* Very narrow screens: let underlined phrases wrap instead of scrolling sideways (WCAG 1.4.10) */
+@media (max-width: 420px) { .fx-line { white-space: normal; } }

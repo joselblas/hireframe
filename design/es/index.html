@@ -190,6 +190,21 @@ main:focus { outline: none; }
 :root[data-theme="dark"] .wm .f { stroke: var(--wm-disc); } :root[data-theme="dark"] .wm .r { fill: none; } :root[data-theme="dark"] .wm .o { r: 11.5px; }
 .pill .wm { height: 24px; } .center .wm { height: 38px; }
 code { font-family: var(--mono); font-size: .86em; background: var(--sunken); padding: 2px 7px; border-radius: 8px; }
+.pv-how { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; margin-top: 56px; }
+.pv-how > div { background: var(--raised); border: 1px solid var(--line); border-radius: 28px; padding: 26px 28px; }
+.pv-how b { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--calm-soft); color: var(--calm); font-weight: 600; }
+.pv-how p { font-family: var(--serif); font-size: 1.4rem; margin: 14px 0 8px; }
+.pv-how small { color: var(--muted); font-size: 15.5px; line-height: 1.5; }
+.pv-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 20px; }
+.pvc { background: var(--raised); border: 1px solid var(--line); border-left: 4px solid var(--calm); border-radius: 22px; padding: 22px 24px; }
+.pvc p { margin: 0; }
+.pvc-sit { font-size: 13px; color: var(--muted); }
+.pvc-mode { font-size: 13px; font-weight: 600; color: var(--calm); margin-top: 2px !important; }
+.pvc-line { font-family: var(--serif); font-size: 1.2rem; line-height: 1.35; margin: 12px 0 10px !important; }
+.pvc-q, .pvc-a { font-size: 15px; color: var(--muted); margin-top: 4px !important; }
+.pvc-q span, .pvc-a span { display: inline-block; width: 1.1em; font-weight: 600; color: var(--calm); }
+.pv-safe { max-width: 46em; margin: 34px auto 0; color: var(--muted); font-size: 16px; }
+@media (max-width: 980px) { .pv-how, .pv-cards { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
@@ -200,7 +215,7 @@ code { font-family: var(--mono); font-size: .86em; background: var(--sunken); pa
     <b><svg class="wm" viewBox="0 0 461 110" role="img" aria-label="hireframe"><g transform="translate(-6 7.91) scale(0.9)"><path class="f" d="M14 34V22a8 8 0 0 1 8-8h12M66 14h12a8 8 0 0 1 8 8v12M86 66v12a8 8 0 0 1-8 8H66M34 86H22a8 8 0 0 1-8-8V66"/><circle class="r" cx="50" cy="50" r="15.5"/><circle class="o" cx="50" cy="50" r="9.0"/></g><path class="i" d="M257.84 45.02H250.5V78H242.22V45.02H237.54V38.33H242.22V35.52Q242.22 28.68 245.85 25.55Q249.49 22.42 257.26 22.42V29.26Q253.52 29.26 252.01 30.66Q250.5 32.06 250.5 35.52V38.33H257.84Z M285.2 37.68V46.18H283.11Q278.29 46.18 275.8 48.62Q273.32 51.07 273.32 57.12V78H265.11V38.33H273.32V44.09Q275.12 41.06 278.11 39.37Q281.1 37.68 285.2 37.68Z M308.74 37.68Q313.42 37.68 316.92 39.52Q320.41 41.35 322.5 44.09V38.33H330.78V78H322.5V72.1Q320.41 74.9 316.81 76.78Q313.21 78.65 308.6 78.65Q303.49 78.65 299.24 76.02Q294.99 73.39 292.51 68.68Q290.02 63.96 290.02 57.98Q290.02 52.01 292.51 47.4Q294.99 42.79 299.28 40.24Q303.56 37.68 308.74 37.68ZM310.47 44.81Q307.3 44.81 304.57 46.36Q301.83 47.9 300.14 50.89Q298.45 53.88 298.45 57.98Q298.45 62.09 300.14 65.18Q301.83 68.28 304.6 69.9Q307.38 71.52 310.47 71.52Q313.64 71.52 316.38 69.94Q319.11 68.35 320.8 65.29Q322.5 62.23 322.5 58.13Q322.5 54.02 320.8 51Q319.11 47.98 316.38 46.39Q313.64 44.81 310.47 44.81Z M405.94 54.6V78H397.81V55.82Q397.81 50.5 395.14 47.65Q392.48 44.81 387.87 44.81Q383.26 44.81 380.56 47.65Q377.86 50.5 377.86 55.82V78H369.73V55.82Q369.73 50.5 367.06 47.65Q364.4 44.81 359.79 44.81Q355.18 44.81 352.48 47.65Q349.78 50.5 349.78 55.82V78H341.58V38.33H349.78V42.86Q351.8 40.42 354.9 39.05Q357.99 37.68 361.52 37.68Q366.27 37.68 370.02 39.7Q373.76 41.71 375.78 45.53Q377.58 41.93 381.39 39.8Q385.21 37.68 389.6 37.68Q394.28 37.68 397.99 39.62Q401.7 41.57 403.82 45.38Q405.94 49.2 405.94 54.6Z M452.46 61.22H422.14Q422.5 65.98 425.67 68.86Q428.84 71.74 433.45 71.74Q440.07 71.74 442.81 66.19H451.66Q449.86 71.66 445.15 75.16Q440.43 78.65 433.45 78.65Q427.76 78.65 423.26 76.09Q418.76 73.54 416.2 68.89Q413.65 64.25 413.65 58.13Q413.65 52.01 416.13 47.36Q418.62 42.72 423.12 40.2Q427.62 37.68 433.45 37.68Q439.06 37.68 443.46 40.13Q447.85 42.58 450.3 47Q452.74 51.43 452.74 57.19Q452.74 59.42 452.46 61.22ZM444.18 54.6Q444.1 50.06 440.94 47.33Q437.77 44.59 433.09 44.59Q428.84 44.59 425.82 47.29Q422.79 49.99 422.22 54.6Z"/><path class="a" d="M139.69 54.6V78H131.55V55.82Q131.55 50.5 128.89 47.65Q126.22 44.81 121.62 44.81Q117.01 44.81 114.31 47.65Q111.61 50.5 111.61 55.82V78H103.4V24.72H111.61V42.94Q113.7 40.42 116.9 39.05Q120.1 37.68 123.92 37.68Q128.46 37.68 132.02 39.62Q135.58 41.57 137.64 45.38Q139.69 49.2 139.69 54.6Z M149.05 27.82Q149.05 25.58 150.56 24.07Q152.07 22.56 154.3 22.56Q156.46 22.56 157.98 24.07Q159.49 25.58 159.49 27.82Q159.49 30.05 157.98 31.56Q156.46 33.07 154.3 33.07Q152.07 33.07 150.56 31.56Q149.05 30.05 149.05 27.82ZM158.34 38.33V78H150.13V38.33Z M189.22 37.68V46.18H187.14Q182.31 46.18 179.83 48.62Q177.34 51.07 177.34 57.12V78H169.14V38.33H177.34V44.09Q179.14 41.06 182.13 39.37Q185.12 37.68 189.22 37.68Z M232.86 61.22H202.54Q202.9 65.98 206.07 68.86Q209.24 71.74 213.85 71.74Q220.47 71.74 223.21 66.19H232.06Q230.26 71.66 225.55 75.16Q220.83 78.65 213.85 78.65Q208.16 78.65 203.66 76.09Q199.16 73.54 196.6 68.89Q194.05 64.25 194.05 58.13Q194.05 52.01 196.53 47.36Q199.02 42.72 203.52 40.2Q208.02 37.68 213.85 37.68Q219.46 37.68 223.86 40.13Q228.25 42.58 230.7 47Q233.14 51.43 233.14 57.19Q233.14 59.42 232.86 61.22ZM224.58 54.6Q224.5 50.06 221.34 47.33Q218.17 44.59 213.49 44.59Q209.24 44.59 206.22 47.29Q203.19 49.99 202.62 54.6Z"/></svg></b>
     <a class="hide-s" href="#product">Producto</a>
     <a class="hide-s" href="#design">Diseño</a>
-    <a class="hide-s" href="#voice">Voz</a>
+    <a class="hide-s" href="#voice">Perspectiva</a>
     <a class="hide-s" href="../../story/es/">Historia</a>
     <a class="hide-s" href="#roadmap">Hoja de ruta</a>
     <a class="hide-s" href="../../setup/es/">Instalar</a>
@@ -379,26 +394,44 @@ code { font-family: var(--mono); font-size: .86em; background: var(--sunken); pa
 <section class="alt" id="voice">
   <div class="wrap">
     <div class="center">
-      <p class="eyebrow rv">Voz</p>
-      <h2 class="display h2 rv">Humor seco. Columna estoica.</h2>
-      <p class="lede rv">La fatiga de ánimo falso existe. Por eso hireframe nunca dice «no te preocupes». Dice <span class="fx-mark">el número, qué significa y una frase que vale la pena guardar</span>. En inglés y en español, como iguales.</p>
+      <p class="eyebrow rv">Voz y perspectiva</p>
+      <h2 class="display h2 rv">Filosofía, no frases de ánimo.</h2>
+      <p class="lede rv">Una búsqueda de empleo puede encerrarte en una sola forma de verla: no soy suficiente, el mercado está roto, tengo que enviar más. Los ánimos no arreglan eso. Otro punto de vista, a veces, sí. Por eso, una vez al día, hireframe te ofrece <span class="fx-mark">una frase, una pregunta y una acción pequeña</span>, según tu semana, en español y en inglés.</p>
     </div>
+
+    <div class="pv-how rv">
+      <div><b>1</b><p>Lee tu semana.</p><small>De tu seguimiento, en tu ordenador: rechazos, silencio, demasiadas candidaturas, una semana tranquila, una entrevista o el comienzo.</small></div>
+      <div><b>2</b><p>Elige una mirada que ayude ahí.</p><small>Pensamiento crítico tras los rechazos, aceptación estoica en un silencio largo, equilibrio vital cuando te pasas.</small></div>
+      <div><b>3</b><p>Termina en algo que puedes hacer.</p><small>Una acción pequeña, a menudo dentro de la herramienta: un seguimiento, una fuente que quitar, un límite para hoy.</small></div>
+    </div>
+
+    <div class="pv-cards">
+<div class="pvc rv"><p class="pvc-sit">Varios rechazos en una semana</p><p class="pvc-mode">Pensamiento crítico</p><p class="pvc-line">Tres rechazos parecen un patrón. Mira si comparten una causa antes de cambiarlo todo.</p><p class="pvc-q"><span aria-hidden="true">?</span> ¿Qué tienen en común estos rechazos: puesto, fuente, nivel, o nada?</p><p class="pvc-a"><span aria-hidden="true">→</span> Ponlos juntos en el seguimiento y escribe lo único que comparten, si lo hay.</p></div>
+<div class="pvc rv"><p class="pvc-sit">30 días sin respuestas</p><p class="pvc-mode">Estoico</p><p class="pvc-line">El silencio no es una respuesta con la que puedas actuar. Tu próxima candidatura sí.</p><p class="pvc-q"><span aria-hidden="true">?</span> ¿Qué estás esperando que no depende de ti?</p><p class="pvc-a"><span aria-hidden="true">→</span> Programa un seguimiento para la candidatura callada más antigua y suelta el resto por hoy.</p></div>
+<div class="pvc rv"><p class="pvc-sit">Veinte candidaturas en una semana</p><p class="pvc-mode">Equilibrio vital</p><p class="pvc-line">Veinte candidaturas a la semana es mucho esfuerzo para una persona. La calidad baja cuando estás agotado.</p><p class="pvc-q"><span aria-hidden="true">?</span> ¿Cinco candidaturas cuidadas ganarían a veinte rápidas?</p><p class="pvc-a"><span aria-hidden="true">→</span> Pon un límite diario en Calma y para cuando llegues.</p></div>
+<div class="pvc rv"><p class="pvc-sit">Una semana tranquila</p><p class="pvc-mode">Taoísta</p><p class="pvc-line">Una semana tranquila no es una semana perdida. El agua también reposa en el estanque.</p><p class="pvc-q"><span aria-hidden="true">?</span> ¿Ha sido tranquila por elección, o se ha cruzado algo?</p><p class="pvc-a"><span aria-hidden="true">→</span> Elige la oferta que mejor encaje y mírala, nada más.</p></div>
+<div class="pvc rv"><p class="pvc-sit">Una entrevista en marcha</p><p class="pvc-mode">Ikigai</p><p class="pvc-line">Una entrevista va en las dos direcciones. Tú también compruebas el encaje.</p><p class="pvc-q"><span aria-hidden="true">?</span> ¿Qué haría que este puesto te encantara, no solo que lo consiguieras?</p><p class="pvc-a"><span aria-hidden="true">→</span> Escribe dos preguntas para hacerles sobre eso.</p></div>
+<div class="pvc rv"><p class="pvc-sit">Empezando</p><p class="pvc-mode">Socrático</p><p class="pvc-line">Una buena búsqueda empieza con buenas preguntas sobre ti.</p><p class="pvc-q"><span aria-hidden="true">?</span> ¿Qué quieres de tu próximo puesto que el anterior no te dio?</p><p class="pvc-a"><span aria-hidden="true">→</span> Escribe la respuesta y cuéntasela a tu asistente al empezar.</p></div>
+    </div>
+
+    <div class="center" style="margin-top:56px">
+      <h3 class="display h3 rv">O elige la tuya.</h3>
+      <p class="lede rv">Elige un modo en Hoy o en Calma, y marca los que no quieras ver nunca. A algunas personas el estoicismo les parece frío en un mal día; es una reacción razonable, no un error que corregir. Tu elección se guarda en tu carpeta, y la siguen la ejecución diaria, la tarjeta de rechazo y tu asistente.</p>
+    </div>
+    <div class="rules rv"><span>Auto</span><span>Estoico</span><span>Ikigai</span><span>Pensamiento crítico</span><span>Equilibrio vital</span><span>Socrático</span><span>Pragmático</span><span>Epicúreo</span><span>Taoísta</span><span>Existencialista</span><span>Ubuntu</span><span>Desactivado</span></div>
+
     <div class="voice">
       <div class="vrow rv">
         <div class="v no"><div class="k">Esto no</div><p>No te preocupes, ¡tu puesto ideal está ahí fuera!</p></div>
         <div class="v yes"><div class="k">Esto sí</div><p>Correo, no un veredicto.</p><p>Mail, not a verdict.</p></div>
       </div>
       <div class="vrow rv">
-        <div class="v no"><div class="k">Esto no</div><p>¡Tú puedes, sigue sonriendo!</p></div>
-        <div class="v yes"><div class="k">Esto sí</div><p>La bandeja no es tuya. La próxima candidatura sí.</p><p>The inbox is not yours. The next application is.</p></div>
-      </div>
-      <div class="vrow rv">
         <div class="v no"><div class="k">Esto no</div><p>Rechazado otra vez.</p></div>
         <div class="v yes"><div class="k">Esto sí</div><p>Un dato más. No una opinión más sobre ti.</p><p>One more data point. Not one more opinion of you.</p></div>
       </div>
     </div>
-    <div class="rules rv"><span>Sin rachas</span><span>Sin confeti</span><span>Sin positividad forzada</span><span>El humor nunca se burla de ti</span><span>Las muestras pequeñas siguen siendo pequeñas</span></div>
-    <p class="lede center rv" style="margin-top:34px;font-size:18px">En Hoy puedes elegir el punto de vista para tu semana o dejar que hireframe lo ajuste: estoico, ikigai, pensamiento crítico, equilibrio vital, socrático, pragmático y otros. No es terapia, y puedes desactivarlo.</p>
+    <div class="rules rv"><span>Sin rachas</span><span>Sin confeti</span><span>Sin positividad forzada</span><span>El humor nunca se burla de ti</span><span>No es terapia</span><span>Puedes desactivarlo</span></div>
+    <p class="center rv pv-safe">Inspirado en el asesoramiento filosófico: diálogo, no diagnóstico. Las frases no son terapia. Si la búsqueda te tiene mal durante semanas, tu asistente deja las miradas a un lado y te lo dice claro: habla con alguien de confianza o con un profesional.</p>
   </div>
 </section>
 

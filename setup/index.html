@@ -224,6 +224,9 @@ main:focus { outline: none; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .display { overflow-wrap: break-word; hyphens: auto; }
 .fx { min-width: 0; } .fx code, .txt code { overflow-wrap: anywhere; }
+.pv2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 48px; }
+.pv2 .steady p { margin: 6px 0; }
+@media (max-width: 760px) { .pv2 { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
@@ -264,12 +267,20 @@ main:focus { outline: none; }
 </div>
 </div></section>
 <section id="rhythm" class="alt"><div class="wrap"><div class="center"><p class="eyebrow rv">After setup</p><h2 class="display h2 rv">A <span class="fx-line">calm</span> rhythm.</h2></div><div class="rhy">
-<div class="card rv"><h3>Every morning</h3><p>The daily run, on its own. A notification when it is ready.</p></div>
+<div class="card rv"><h3>Every morning</h3><p>The daily run, on its own. A notification when it is ready, and a point of view for your week.</p></div>
 <div class="card rv"><h3>When you have time</h3><p>Today. Pick what to send. Apply, then press Submit.</p></div>
 <div class="card rv"><h3>Once or twice a week</h3><p>Export your mailbox. Replies become Proposed updates; job alerts become listings.</p></div>
 <div class="card rv"><h3>After 14 and 30 quiet days</h3><p>A reminder with a short draft. You send it, or not.</p></div>
 <div class="card rv"><h3>Mondays</h3><p>Weekly review. <span class="fx-mark">Five minutes.</span></p></div>
 </div></div></section>
+<section id="perspective"><div class="wrap"><div class="center"><p class="eyebrow rv">Keep your head</p><h2 class="display h2 rv">Philosophy, <span class="fx-line">not pep talks</span>.</h2><p class="lede rv">At the top of Today, one line, one question and one small action, matched to your week. Auto reads your tracker and picks a lens that helps there. Or choose one: Stoic, ikigai, critical thinking, life balance, Socratic, pragmatist, Epicurean, Taoist, existentialist, ubuntu. Mark any you never want to see, or turn it off.</p></div>
+<div class="pv2">
+<div class="steady rv"><span class="k">Critical thinking · several rejections this week</span><p class="big">A rejection tells you this role went to someone else. It does not tell you why.</p><p>? Which explanation are you assuming, and what else could explain it?</p><p>→ Ask one of them for a line of feedback. Accept no answer as an answer.</p></div>
+<div class="steady rv"><span class="k">Life balance · a lot of applications in a short time</span><p class="big">Twenty applications a week is a lot of effort for one person. Quality drops when you are spent.</p><p>? Would five careful applications beat twenty quick ones?</p><p>→ Set a daily limit in Steady and stop when you reach it.</p></div>
+</div>
+<p class="center small rv" style="margin-top:28px">Change it on Today or in Steady. It is saved in your folder, so the daily run and your assistant follow it too. Not therapy. <a href="../design/#voice">How it works</a></p>
+</div></section>
+
 <section><div class="narrow"><div class="center"><p class="eyebrow rv">If something looks wrong</p><h2 class="display h3 rv">Quick fixes.</h2></div><div class="fix">
 <div class="fx rv"><b>hireframe: command not found</b><span>Use <code>python3 ~/hireframe/scripts/hireframe.py</code> with the same words, or add ~/.local/bin to your PATH.</span></div>
 <div class="fx rv"><b>hireframe doctor finds no agent</b><span>Install an agent or a local model, then run <code>hireframe install --reconfigure</code>. Lite mode works meanwhile.</span></div>

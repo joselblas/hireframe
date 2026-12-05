@@ -139,6 +139,9 @@ main:focus { outline: none; }
 .cmd pre code { background: none; padding: 0; font-size: 14px; }
 .cmd .copy { position: absolute; top: 12px; right: 12px; font: inherit; font-size: 14px; cursor: pointer; border-radius: 999px; border: 1px solid var(--ink); background: var(--raised); color: var(--ink); padding: 6px 12px; min-height: 32px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.pv2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 48px; }
+.pv2 .steady p { margin: 6px 0; }
+@media (max-width: 760px) { .pv2 { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
@@ -179,12 +182,20 @@ main:focus { outline: none; }
 </div>
 </div></section>
 <section id="rhythm" class="alt"><div class="wrap"><div class="center"><p class="eyebrow rv">Después de instalar</p><h2 class="display h2 rv">Un ritmo <span class="fx-line">tranquilo</span>.</h2></div><div class="rhy">
-<div class="card rv"><h3>Cada mañana</h3><p>La ejecución diaria, sola. Un aviso cuando está lista.</p></div>
+<div class="card rv"><h3>Cada mañana</h3><p>La ejecución diaria, sola. Un aviso cuando está lista, y un punto de vista para tu semana.</p></div>
 <div class="card rv"><h3>Cuando tengas un rato</h3><p>Hoy. Elige qué enviar. Rellena y pulsa Enviar.</p></div>
 <div class="card rv"><h3>Una o dos veces por semana</h3><p>Exporta tu buzón. Las respuestas pasan a Cambios propuestos; las alertas, a ofertas.</p></div>
 <div class="card rv"><h3>A los 14 y 30 días sin respuesta</h3><p>Un recordatorio con un borrador breve. Tú lo envías, o no.</p></div>
 <div class="card rv"><h3>Los lunes</h3><p>Revisión semanal. <span class="fx-mark">Cinco minutos.</span></p></div>
 </div></div></section>
+<section id="perspective"><div class="wrap"><div class="center"><p class="eyebrow rv">Mantén la cabeza clara</p><h2 class="display h2 rv"><span class="fx-line">Filosofía</span>, no frases de ánimo.</h2><p class="lede rv">Arriba del todo en Hoy, una frase, una pregunta y una acción pequeña, según tu semana. Auto lee tu seguimiento y elige una mirada que ayude ahí. O elige una: estoico, ikigai, pensamiento crítico, equilibrio vital, socrático, pragmático, epicúreo, taoísta, existencialista, ubuntu. Marca las que no quieras ver nunca, o desactívalo.</p></div>
+<div class="pv2">
+<div class="steady rv"><span class="k">Pensamiento crítico · varios rechazos esta semana</span><p class="big">Un rechazo te dice que el puesto fue para otra persona. No te dice por qué.</p><p>? ¿Qué explicación estás dando por hecha, y qué otra podría haber?</p><p>→ Pide a una de esas empresas una línea de feedback. Si no contestan, también es una respuesta.</p></div>
+<div class="steady rv"><span class="k">Equilibrio vital · muchas candidaturas en poco tiempo</span><p class="big">Veinte candidaturas a la semana es mucho esfuerzo para una persona. La calidad baja cuando estás agotado.</p><p>? ¿Cinco candidaturas cuidadas ganarían a veinte rápidas?</p><p>→ Pon un límite diario en Calma y para cuando llegues.</p></div>
+</div>
+<p class="center small rv" style="margin-top:28px">Cámbialo en Hoy o en Calma. Se guarda en tu carpeta, así que la ejecución diaria y tu asistente también lo siguen. No es terapia. <a href="../../design/es/#voice">Cómo funciona</a></p>
+</div></section>
+
 <section><div class="narrow"><div class="center"><p class="eyebrow rv">Si algo no va bien</p><h2 class="display h3 rv">Arreglos rápidos.</h2></div><div class="fix">
 <div class="fx rv"><b>hireframe: command not found</b><span>Usa <code>python3 ~/hireframe/scripts/hireframe.py</code> con las mismas palabras, o añade ~/.local/bin a tu PATH.</span></div>
 <div class="fx rv"><b>hireframe doctor no encuentra agente</b><span>Instala un agente o un modelo local y ejecuta <code>hireframe install --reconfigure</code>. Mientras tanto funciona el modo lite.</span></div>

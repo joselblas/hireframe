@@ -84,7 +84,7 @@ Everything the assistant and hireframe do is listed under **Activity**.
 | Agent or model | `hireframe install --reconfigure` or `hireframe model` |
 | Daily time | Edit `DAILY_TIME=` in `~/.config/hireframe/config`, then `hireframe schedule install` |
 | Number of jobs a day | `top_n` in `settings.json` in your folder |
-| Point of view | Today page, A point of view, Mode |
+| Point of view | Top of Today, or Steady: Mode, and Never show me for traditions you do not want |
 | Your gates | Say it to your agent, or edit `profile.yml` |
 | Where it looks | Say it to your agent, or edit `sources.csv` |
 | Stop the daily run | `hireframe schedule remove` |

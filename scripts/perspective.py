@@ -79,6 +79,11 @@ def situation(rows, today=None):
     return "steady"
 
 
+def _day(d):
+    """Days since 1970-01-01, the same index the dashboard uses, so both show the same line."""
+    return (d - date(1970, 1, 1)).days
+
+
 def pick(mode, sit, lang="en", avoid=(), today=None):
     if mode == "off":
         return None
@@ -86,10 +91,10 @@ def pick(mode, sit, lang="en", avoid=(), today=None):
     today = today or date.today()
     if mode == "auto" or mode not in MODES:
         order = [m for m in AUTO.get(sit, AUTO["steady"]) if m not in avoid] or [m for m in MODES if m not in avoid]
-        mode = order[today.toordinal() % min(2, len(order))] if order else "socratic"
+        mode = order[_day(today) % min(2, len(order))] if order else "socratic"
     li = "es" if lang == "es" else "en"
     pool = lines[mode].get(sit + "_" + li) or lines[mode][li]
-    line, question, action = pool[today.toordinal() % len(pool)]
+    line, question, action = pool[_day(today) % len(pool)]
     return {"mode": mode, "mode_name": NAMES[mode][1 if li == "es" else 0], "situation": sit,
             "situation_name": SIT_NAMES[sit][1 if li == "es" else 0], "line": line, "question": question, "action": action}
 

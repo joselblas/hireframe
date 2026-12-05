@@ -84,7 +84,7 @@ Todo lo que hacen el asistente y hireframe aparece en **Actividad**.
 | Agente o modelo | `hireframe install --reconfigure` o `hireframe model` |
 | Hora diaria | Edita `DAILY_TIME=` en `~/.config/hireframe/config` y luego `hireframe schedule install` |
 | Ofertas al día | `top_n` en `settings.json` de tu carpeta |
-| Punto de vista | Página Hoy, Un punto de vista, Modo |
+| Punto de vista | Arriba en Hoy, o en Calma: Modo, y No me muestres nunca para las tradiciones que no quieras |
 | Tus filtros | Díselo a tu agente, o edita `profile.yml` |
 | Dónde busca | Díselo a tu agente, o edita `sources.csv` |
 | Parar la ejecución diaria | `hireframe schedule remove` |

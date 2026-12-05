@@ -220,6 +220,26 @@
     "td.skills": ["Skills to check", "Habilidades a revisar"], "td.skills.s": ["Several listings ask for these and your facts do not mention them. If you have real experience, tell your assistant in your own words and it adds it after you confirm. If not, leave it. Nothing is added for you.", "Varias ofertas las piden y tus datos no las mencionan. Si tienes experiencia real, cuéntaselo a tu asistente con tus palabras y la añade cuando lo confirmes. Si no, déjalo. No se añade nada por ti."],
     "td.skills.n": ["{n} listings", "{n} ofertas"],
     "td.persp": ["A point of view", "Un punto de vista"], "td.mode": ["Mode", "Modo"],
+    "pv.k": ["Philosophy, not pep talks", "Filosofía, no frases de ánimo"], "pv.more": ["How this works", "Cómo funciona"], "pv.auto": ["chosen for your week", "elegido según tu semana"],
+    "pv.loading": ["Loading today's line.", "Cargando la frase de hoy."], "pv.offnote": ["Turned off. Choose a mode to see one line a day.", "Desactivado. Elige un modo para ver una frase al día."],
+    "pv.savedb": ["Saved in this browser. Connect your folder so the daily run uses it too.", "Guardado en este navegador. Conecta tu carpeta para que la ejecución diaria también lo use."],
+    "pv.intro": ["A job search can lock you into one way of seeing it. Once a day, hireframe offers a different angle: one line, one question, one small action. On Auto it reads your tracker, names your week (rejections, silence, too many applications, a quiet week, an interview, just starting) and picks a tradition that tends to help there. Or choose one yourself.", "Una búsqueda de empleo puede encerrarte en una sola forma de verla. Una vez al día, hireframe te ofrece otro ángulo: una frase, una pregunta y una acción pequeña. En Auto lee tu seguimiento, pone nombre a tu semana (rechazos, silencio, demasiadas candidaturas, una semana tranquila, una entrevista, el comienzo) y elige una tradición que suele ayudar ahí. O elige una tú."],
+    "pv.avoid": ["Never show me", "No me muestres nunca"], "pv.avoid.s": ["Auto skips these. Some people find Stoicism cold on a bad day. That is a fair reaction.", "Auto se las salta. A algunas personas el estoicismo les parece frío en un mal día. Es una reacción razonable."],
+    "pv.how": ["Saved in settings.json in your folder. The daily run, the Steady card after a rejection and your assistant all use it. Lines live in app/perspective-lines.json: add your own.", "Se guarda en settings.json en tu carpeta. Lo usan la ejecución diaria, la tarjeta de Calma tras un rechazo y tu asistente. Las frases están en app/perspective-lines.json: añade las tuyas."],
+    "ps.rejections": ["several rejections this week", "varios rechazos esta semana"], "ps.silence": ["no replies for a while", "sin respuestas desde hace un tiempo"], "ps.overload": ["a lot of applications in a short time", "muchas candidaturas en poco tiempo"],
+    "ps.quiet": ["a quiet week", "una semana tranquila"], "ps.interview": ["an interview in play", "una entrevista en marcha"], "ps.start": ["just starting", "empezando"], "ps.steady": ["a steady week", "una semana normal"],
+    "pd.auto": ["Matched to your week. It changes as your tracker changes.", "Según tu semana. Cambia cuando cambia tu seguimiento."],
+    "pd.stoic": ["Separate what is in your control from what is not, and put your effort only into the first.", "Separa lo que depende de ti de lo que no, y pon tu esfuerzo solo en lo primero."],
+    "pd.ikigai": ["Look for work where what you love, what you are good at, what is needed and what pays meet.", "Busca el trabajo donde se cruzan lo que te gusta, lo que haces bien, lo que se necesita y lo que se paga."],
+    "pd.critical": ["Critical thinking: other explanations, sample size, and the evidence that would change your mind.", "Pensamiento crítico: otras explicaciones, el tamaño de la muestra y la prueba que te haría cambiar de opinión."],
+    "pd.balance": ["Life balance: pace, rest, people and body. A search is long; keep the rest of your life in it.", "Equilibrio vital: ritmo, descanso, personas y cuerpo. La búsqueda es larga; que el resto de tu vida quepa en ella."],
+    "pd.socratic": ["Questions before answers: what do you know, and what are you assuming?", "Preguntas antes que respuestas: qué sabes y qué estás suponiendo."],
+    "pd.pragmatist": ["Treat the search as experiments: change one thing, look at the result.", "Trata la búsqueda como experimentos: cambia una cosa y mira el resultado."],
+    "pd.epicurean": ["Calm, simple pleasures and friends matter more than status or volume.", "La calma, los placeres sencillos y los amigos importan más que el estatus o el volumen."],
+    "pd.taoist": ["Do the easy, right thing first. Do not force a stuck door.", "Haz primero lo fácil y correcto. No fuerces una puerta atascada."],
+    "pd.existentialist": ["You are not your job title. You are what you choose to do next.", "No eres tu cargo. Eres lo que eliges hacer a continuación."],
+    "pd.ubuntu": ["A person is a person through other people. Go through people, not only forms.", "Una persona es persona a través de otras. Ve a través de personas, no solo de formularios."],
+    "pd.off": ["No lines. The rest of hireframe works the same.", "Sin frases. El resto de hireframe funciona igual."],
     "td.persp.note": ["Not therapy. If the search is making you feel low for weeks, talk to a person you trust or a professional.", "No es terapia. Si la búsqueda te tiene mal durante semanas, habla con alguien de confianza o con un profesional."],
     "td.saved": ["Saved. Next daily run uses it too.", "Guardado. La próxima ejecución diaria también lo usará."],
     "pm.auto": ["Auto (matched to your week)", "Auto (según tu semana)"], "pm.off": ["Off", "Desactivado"], "pm.stoic": ["Stoic", "Estoico"], "pm.ikigai": ["Ikigai", "Ikigai"],
@@ -875,7 +895,7 @@
     var wit = r.outcome === "rejected-auto" ? tl("wit.auto") : lines[h % lines.length];
     var loc = state.lang === "es" ? "es-ES" : "en-GB", fd = function (d) { return d.toLocaleDateString(loc, { day: "numeric", month: "short" }); }, trail = "", when = "";
     if (r.dApplied && r.dOutcome && r.dOutcome >= r.dApplied) { var nd = Math.round((r.dOutcome - r.dApplied) / 86400000); when = '<span class="when">' + esc(t("steady.days", { n: nd })) + "</span>"; trail = '<div class="trail"><div><b>' + esc(tl("steady.applied")) + "</b>" + esc(fd(r.dApplied)) + "</div><div><b>" + esc(tl("steady.closedOn")) + "</b>" + esc(fd(r.dOutcome)) + "</div></div>"; }
-    return '<section class="steady"><span class="label k">' + esc(tl("steady.reject")) + "</span>" + when + trail + '<p class="big">' + esc(t("steady.big", { p: p })) + "</p><p>" + esc(t("steady.body", { k: k, n: n, co: r.company, role: r.role })) + '</p><div class="row"><span class="label">' + esc(tl("steady.hands")) + "</span><p>" + esc(tl("steady.hands.t")) + '</p></div><div class="row"><span class="label">' + esc(tl("steady.not")) + "</span><p>" + esc(tl("steady.not.t")) + '</p></div><p class="wit">' + esc(wit) + "</p>" + fbActions(r) + (extra || "") + "</section>";
+    return '<section class="steady"><span class="label k">' + esc(tl("steady.reject")) + "</span>" + when + trail + '<p class="big">' + esc(t("steady.big", { p: p })) + "</p><p>" + esc(t("steady.body", { k: k, n: n, co: r.company, role: r.role })) + '</p><div class="row"><span class="label">' + esc(tl("steady.hands")) + "</span><p>" + esc(tl("steady.hands.t")) + '</p></div><div class="row"><span class="label">' + esc(tl("steady.not")) + "</span><p>" + esc(tl("steady.not.t")) + '</p></div><p class="wit">' + esc(wit) + "</p>" + persInline("rejections") + fbActions(r) + (extra || "") + "</section>";
   }
   function lastRejection() {
     return state.rows.filter(function (r) { return r.stateKey === "rejected" && r.outcome.indexOf("rejected") === 0; }).sort(function (a, b) { return (b.dOutcome ? b.dOutcome.getTime() : 0) - (a.dOutcome ? a.dOutcome.getTime() : 0); })[0];
@@ -885,7 +905,7 @@
     var s = stats(), last = lastRejection(), a = appliedOn(todayISO()), L = state.limit, dots = "";
     for (var i = 0; i < L; i++) dots += "<i" + (i < a ? ' class="on"' : "") + "></i>";
     var msg = a === 0 ? tl("pace.msg0") : a >= L ? t("pace.full", { a: a }) : t("pace.msg", { a: a, l: L });
-    var h = '<div class="grid12"><div class="c7">' + (last ? steadyCardFor(last) : '<section class="card"><p class="muted">' + esc(tl("last.none")) + "</p></section>") + "</div>";
+    var h = '<div class="grid12">' + persCard("full") + '<div class="c7">' + (last ? steadyCardFor(last) : '<section class="card"><p class="muted">' + esc(tl("last.none")) + "</p></section>") + "</div>";
     h += '<div class="c5">' + oddsCard(s) + "</div>";
     h += '<section class="card c6"><span class="label" style="color:var(--calm)">' + esc(tl("pace.s")) + '</span><div class="card-head" style="margin:6px 0 0"><h2>' + esc(tl("pace.k")) + '</h2></div><div class="dots" role="img" aria-label="' + a + " / " + L + '">' + dots + "</div><p>" + esc(msg) + '</p><p class="caveat">' + esc(tl("pace.note")) + "</p></section>";
     h += '<section class="card c6"><span class="label" style="color:var(--calm)">' + esc(tl("tag.soon")) + '</span><div class="card-head" style="margin:6px 0 0"><h2>' + esc(tl("conf.k")) + "</h2></div><p class=\"muted\">" + esc(tl("conf.t")) + "</p>" + winsHTML() + "</section></div>";
@@ -1052,37 +1072,57 @@
   function loadLines() {
     if (state.lines || loadLines.busy) return;
     loadLines.busy = true;
-    fetch("perspective-lines.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { state.lines = j; loadLines.busy = false; if (state.view === "today") render(); }, function () { loadLines.busy = false; });
+    fetch("perspective-lines.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { state.lines = j; loadLines.busy = false; if (state.view === "today" || state.view === "steady") render(); }, function () { loadLines.busy = false; });
   }
-  function persPick() {
-    var d = state.today && state.today.perspective, mode = persMode();
-    if (mode === "off") return null;
-    if (!state.lines) return d || null;
-    var sit = (d && d.situation) || "steady", avoid = (state.settings && state.settings.avoid) || [];
-    var day = Math.floor(Date.now() / 86400000);
-    if (mode === "auto") { var order = (PAUTO[sit] || PAUTO.steady).filter(function (m) { return avoid.indexOf(m) < 0; }); mode = order.length ? order[day % Math.min(2, order.length)] : "socratic"; }
-    var L = state.lines[mode]; if (!L) return d || null;
-    var pool = L[state.lang === "es" ? "es" : "en"], x = pool[day % pool.length];
-    return { mode: mode, line: x[0], question: x[1], action: x[2], situation_name: d && d.situation_name };
+  function persSituation() {
+    var rows = state.rows || [];
+    if (!rows.length) return (state.today && state.today.perspective && state.today.perspective.situation) || "start";
+    var now = new Date(), day = 86400000, wk = now - 7 * day;
+    var applied = rows.filter(function (r) { return r.dApplied || r.applied; });
+    if (!applied.length) return "start";
+    var rej = rows.filter(function (r) { return r.outcome.indexOf("rejected") === 0 && r.dOutcome && r.dOutcome >= wk; }).length;
+    var intv = rows.some(function (r) { return (r.outcome === "interview" || r.outcome === "offer") && r.dOutcome && r.dOutcome >= now - 21 * day; });
+    var weekApps = applied.filter(function (r) { return r.dApplied && r.dApplied >= wk; }).length;
+    var last = 0; rows.forEach(function (r) { if (r.dOutcome && +r.dOutcome > last) last = +r.dOutcome; });
+    if (intv) return "interview";
+    if (rej >= 3) return "rejections";
+    if (weekApps >= 20) return "overload";
+    if (last && (now - last) / day >= 30) return "silence";
+    if (!weekApps) return "quiet";
+    return "steady";
   }
-  function saveMode(m) {
-    store("hf.philosophy", m);
-    state.settings = state.settings || {}; state.settings.philosophy = m;
+  function persAvoid() { var a = state.settings && state.settings.avoid; if (a && a.length) return a; try { return JSON.parse(fetchStore("hf.avoid") || "[]"); } catch (e) { return []; } }
+  function persPick(sitOver) {
+    var mode = persMode();
+    if (mode === "off" || !state.lines) return null;
+    var sit = sitOver || persSituation(), avoid = persAvoid(), day = Math.floor(Date.now() / 86400000), chosen = mode;
+    if (mode === "auto") { var order = (PAUTO[sit] || PAUTO.steady).filter(function (m) { return avoid.indexOf(m) < 0; }); if (!order.length) order = PMODES.filter(function (m) { return m !== "auto" && m !== "off" && avoid.indexOf(m) < 0; }); chosen = order.length ? order[day % Math.min(2, order.length)] : "socratic"; }
+    var L = state.lines[chosen]; if (!L) return null;
+    var lg = state.lang === "es" ? "es" : "en", pool = L[sit + "_" + lg] || L[lg], x = pool[day % pool.length];
+    return { mode: chosen, auto: mode === "auto", situation: sit, line: x[0], question: x[1], action: x[2] };
+  }
+  function saveSettings(msg) {
+    store("hf.philosophy", state.settings.philosophy || "auto"); store("hf.avoid", JSON.stringify(state.settings.avoid || []));
     if (state.dirState === "ready" && state.dir) {
-      state.dir.getFileHandle("settings.json", { create: true }).then(function (h) { return writeTo(h, JSON.stringify(state.settings, null, 2) + "\n"); }).then(function () { toast(tl("td.saved")); }).catch(function (e) { toast(e.message); });
-    }
-    render();
+      state.dir.getFileHandle("settings.json", { create: true }).then(function (h) { return writeTo(h, JSON.stringify(state.settings, null, 2) + "\n"); }).then(function () { toast(msg || tl("td.saved")); }).catch(function (e) { toast(e.message); });
+    } else toast(tl("pv.savedb"));
+  }
+  function saveMode(m) { state.settings = state.settings || {}; state.settings.philosophy = m; saveSettings(); render(); }
+  function toggleAvoid(m) {
+    state.settings = state.settings || {}; var a = persAvoid().slice(), i = a.indexOf(m);
+    if (i >= 0) a.splice(i, 1); else a.push(m);
+    state.settings.avoid = a; saveSettings(); render();
   }
   function viewToday() {
     loadLines();
     if (!state.today && state.isSample && state.dirState !== "ready" && window.SAMPLE_TODAY) { try { state.today = JSON.parse(window.SAMPLE_TODAY); state.activity = actObjs(window.SAMPLE_ACTIVITY || ""); } catch (e) { /* ignore */ } }
     var T = state.today;
     if (!T) {
-      return '<div class="grid12">' + chatOnboardCard() + '<section class="card c12"><p>' + esc(tl("td.none")) + '</p><p class="muted small">' + esc(tl("td.cmd")) + ' <code>hireframe daily</code></p><div class="fd-actions"><button class="btn accent" type="button" data-act="today-sample">' + esc(tl("td.sample")) + "</button></div></section>" + persCard() + "</div>";
+      return '<div class="grid12">' + persCard("top") + chatOnboardCard() + '<section class="card c12"><p>' + esc(tl("td.none")) + '</p><p class="muted small">' + esc(tl("td.cmd")) + ' <code>hireframe daily</code></p><div class="fd-actions"><button class="btn accent" type="button" data-act="today-sample">' + esc(tl("td.sample")) + "</button></div></section></div>";
     }
     var local = T.privacy === "local-only";
     var h = '<p class="muted small" style="margin-bottom:12px">' + esc(t("td.meta", { d: T.generated || T.date, m: T.mode || "", s: T.scorer === "rough" ? tl("td.rough") : (T.scorer || "-"), p: local ? tl("td.local") : tl("td.cloud") })) + "</p>";
-    h += '<div class="grid12">';
+    h += '<div class="grid12">' + persCard("top");
     if (T.setup_needed) h += '<section class="card c12 callout info"><i>i</i><p>' + esc(tl(srv.token ? "td.setup2" : "td.setup")) + "</p></section>";
     if (T.setup_needed) h += chatOnboardCard();
     var top = T.top || [], body = "";
@@ -1106,7 +1146,7 @@
     }).join("") + "</ul>" : '<p class="muted">' + esc(tl("td.rem.none")) + "</p>");
     var sk = T.skills_to_check || [];
     if (sk.length) h += card("", tl("td.skills"), tl("td.skills.s"), '<ul class="chips" style="list-style:none;padding:0">' + sk.map(function (k) { return '<li class="chip">' + esc(k.skill) + ' <span class="muted small">' + esc(t("td.skills.n", { n: k.listings })) + "</span></li>"; }).join(" ") + "</ul>");
-    h += "</div>" + sourcesCard() + persCard();
+    h += "</div>" + sourcesCard();
     return h + "</div>";
   }
   /* ---------- Chat packs: any chat, by copy and paste (scripts/chatpack.py) ---------- */
@@ -1174,12 +1214,34 @@
       }, fail);
     }
   }
-  function persCard() {
+  function persSelect(id) {
+    var m = persMode();
+    return '<label class="pv-sel"><span>' + esc(tl("td.mode")) + '</span> <select id="' + id + '" data-pv="mode">' + PMODES.map(function (x) { return '<option value="' + x + '"' + (x === m ? " selected" : "") + ">" + esc(tl("pm." + x)) + "</option>"; }).join("") + "</select></label>";
+  }
+  function persBody(p) {
+    return '<p class="pv-meta">' + esc(tl("pm." + p.mode)) + (p.auto ? " · " + esc(tl("pv.auto")) : "") + " · " + esc(tl("ps." + p.situation)) + '</p><p class="pv-line">' + esc(p.line) + '</p><p class="pv-q"><span aria-hidden="true">?</span> ' + esc(p.question) + '</p><p class="pv-a"><span aria-hidden="true">→</span> ' + esc(p.action) + "</p>";
+  }
+  function persCard(where) {
+    loadLines();
     var m = persMode(), p = persPick();
-    var sel = '<label class="small" for="persMode">' + esc(tl("td.mode")) + '</label> <select id="persMode">' + PMODES.map(function (x) { return '<option value="' + x + '"' + (x === m ? " selected" : "") + ">" + esc(tl("pm." + x)) + "</option>"; }).join("") + "</select>";
-    var body = '<div class="craft-pick" style="margin-bottom:12px">' + sel + "</div>";
-    if (p) body += (p.situation_name ? '<p class="label">' + esc(tl("pm." + p.mode) || p.mode) + " · " + esc(p.situation_name) + "</p>" : "") + '<p style="font-size:1.15em">' + esc(p.line) + "</p><p><strong>?</strong> " + esc(p.question) + "</p><p><strong>→</strong> " + esc(p.action) + "</p>";
-    return card("c12 steady", tl("td.persp"), "", body + '<p class="caveat">' + esc(tl("td.persp.note")) + "</p>");
+    if (where === "top") {
+      var inner = m === "off" ? '<p class="muted">' + esc(tl("pv.offnote")) + "</p>" : p ? persBody(p) : '<p class="muted">' + esc(tl("pv.loading")) + "</p>";
+      return '<section class="card c12 pv pv-top" aria-labelledby="pvTop"><div class="pv-head"><h2 id="pvTop">' + esc(tl("td.persp")) + "</h2>" + persSelect("persMode") + '<a class="pv-more" href="#steady">' + esc(tl("pv.more")) + "</a></div>" + inner + "</section>";
+    }
+    var avoid = persAvoid();
+    var h = '<section class="card c12 pv" aria-labelledby="pvFull"><span class="label" style="color:var(--calm)">' + esc(tl("pv.k")) + '</span><div class="card-head" style="margin:6px 0 0"><h2 id="pvFull">' + esc(tl("td.persp")) + "</h2></div><p>" + esc(tl("pv.intro")) + "</p>" +
+      '<div class="pv-grid"><div>' + persSelect("persMode2") + '<p class="pv-desc">' + esc(tl("pd." + m)) + "</p>";
+    if (m !== "off") h += p ? '<div class="pv-now">' + persBody(p) + "</div>" : '<p class="muted">' + esc(tl("pv.loading")) + "</p>";
+    h += '</div><div><p class="label" id="pvAvoidL">' + esc(tl("pv.avoid")) + '</p><p class="small muted">' + esc(tl("pv.avoid.s")) + '</p><div class="chips" role="group" aria-labelledby="pvAvoidL">' + PMODES.filter(function (x) { return x !== "auto" && x !== "off"; }).map(function (x) {
+      return '<button type="button" class="chip" data-act="pv-avoid" data-m="' + x + '" aria-pressed="' + (avoid.indexOf(x) >= 0) + '">' + esc(tl("pm." + x)) + "</button>";
+    }).join("") + '</div><p class="small muted" style="margin-top:14px">' + esc(tl("pv.how")) + "</p></div></div>" +
+      '<p class="caveat">' + esc(tl("td.persp.note")) + "</p></section>";
+    return h;
+  }
+  function persInline(sit) {
+    loadLines();
+    var p = persPick(sit); if (!p) return "";
+    return '<div class="row pv-inline"><span class="label">' + esc(tl("td.persp")) + " · " + esc(tl("pm." + p.mode)) + "</span><p>" + esc(p.line) + '</p><p class="small"><span aria-hidden="true">?</span> ' + esc(p.question) + "</p></div>";
   }
 
   /* ---------- Activity ---------- */
@@ -1612,6 +1674,7 @@
     if (act === "select") { state.selected = state.rows[i]; $("#view").innerHTML = viewOverview(); var sb = $('.fit-item[data-i="' + i + '"]'); if (sb) sb.focus({ preventScroll: true }); }
     else if (/^(chat-|src-add$)/.test(act)) chatAct(act, el);
     else if (act === "today-sample") { try { state.today = JSON.parse(window.SAMPLE_TODAY || "null"); state.activity = actObjs(window.SAMPLE_ACTIVITY || ""); } catch (er) { state.today = null; } render(); }
+    else if (act === "pv-avoid") { toggleAvoid(el.dataset.m); var pb = document.querySelector('[data-act="pv-avoid"][data-m="' + el.dataset.m + '"]'); if (pb) pb.focus(); }
     else if (act === "act-who") { state.actWho = el.dataset.w; render(); }
     else if (act === "welcome-off") { state.welcomeOff = true; store("jo.welcome", "off"); render(); var tt = $("#title"); if (tt) tt.focus({ preventScroll: true }); }
     else if (act === "edit") openEditor(i);
@@ -1682,7 +1745,7 @@
   $("#editForm").addEventListener("submit", function (e) { if (e.submitter && e.submitter.value === "cancel") return; e.preventDefault(); saveEditor(); $("#editor").close(); });
   $("#hfile").addEventListener("change", function (e) { var f = e.target.files[0]; if (f) { var fr = new FileReader(); fr.onload = function () { loadHooks(String(fr.result), f.name); }; fr.readAsText(f); } e.target.value = ""; });
   $("#vfile").addEventListener("change", function (e) { var f = e.target.files[0]; if (f) { var fr = new FileReader(); fr.onload = function () { loadVault(String(fr.result), f.name); }; fr.readAsText(f); } e.target.value = ""; });
-  document.addEventListener("change", function (e) { if (e.target.id === "persMode") { saveMode(e.target.value); var pmEl = $("#persMode"); if (pmEl) pmEl.focus(); return; } if (e.target.id === "proofFmt") { var pm = prManual(); pm.fmt = e.target.value; prSave(pm); render(); } });
+  document.addEventListener("change", function (e) { if (e.target.getAttribute && e.target.getAttribute("data-pv") === "mode") { var pid = e.target.id; saveMode(e.target.value); var pmEl = $("#" + pid); if (pmEl) pmEl.focus(); return; } if (e.target.id === "proofFmt") { var pm = prManual(); pm.fmt = e.target.value; prSave(pm); render(); } });
   $("#pfile").addEventListener("change", function (e) { var f = e.target.files[0]; if (f) { var fr = new FileReader(); fr.onload = function () { loadProps(String(fr.result)); }; fr.readAsText(f); } e.target.value = ""; });
   $("#file").addEventListener("change", function (e) { readFile(e.target.files[0]); e.target.value = ""; });
   ["dragenter", "dragover"].forEach(function (ev) { document.addEventListener(ev, function (e) { e.preventDefault(); document.body.classList.add("dragging"); }); });

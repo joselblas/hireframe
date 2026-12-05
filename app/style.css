@@ -469,3 +469,21 @@ li.b-row { position: relative; }
 .rem-list li { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
 .rem-list li:last-child { border-bottom: 0; padding-bottom: 0; }
 .rem-list a { color: var(--ink); text-decoration-color: var(--accent); text-underline-offset: 3px; }
+
+/* Point of view (philosophy) */
+.pv-top { border-left: 4px solid var(--calm); }
+.pv-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin-bottom: 10px; }
+.pv-head h2 { margin: 0; font-size: 18px; font-weight: 500; }
+.pv-head .pv-more { margin-left: auto; color: var(--ink); text-decoration-color: var(--accent); text-underline-offset: 3px; font-size: 14px; }
+.pv-sel { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; }
+.pv-sel select { max-width: 280px; }
+.pv-meta { margin: 0 0 6px; font-size: 13px; color: var(--muted); }
+.pv-line { margin: 0 0 10px; font-size: 1.2em; line-height: 1.35; }
+.pv-q, .pv-a { margin: 4px 0; }
+.pv-q span, .pv-a span { display: inline-block; width: 1.2em; font-weight: 600; color: var(--calm); }
+.pv-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 28px; margin-top: 14px; }
+.pv-desc { color: var(--muted); margin: 10px 0 16px; }
+.pv-now { padding: 16px 18px; border-radius: 14px; background: var(--sunken); }
+.pv .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.pv-inline { margin-top: 14px; }
+@media (max-width: 900px) { .pv-grid { grid-template-columns: 1fr; } .pv-head .pv-more { margin-left: 0; } }

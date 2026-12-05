@@ -78,6 +78,16 @@ Settings live in `~/.config/hireframe/config`. Change one line, and hireframe fo
 
 Read [docs/privacy.md](docs/privacy.md) (two minutes).
 
+## Philosophy, not pep talks
+
+A job search can lock you into one way of seeing it: "I am not good enough", "the market is broken", "I must apply to more". Encouragement does not fix that. A different point of view sometimes does.
+
+At the top of **Today**, hireframe offers one line, one question and one small action a day. On **Auto** it reads your tracker on your computer, names your week (several rejections, a long silence, too many applications, a quiet week, an interview, just starting) and picks a lens that tends to help there: critical thinking after rejections, Stoic acceptance in a long silence, life balance when you are overdoing it. Or choose one yourself: Stoic, ikigai, critical thinking, life balance, Socratic, pragmatist, Epicurean, Taoist, existentialist, ubuntu. Mark the ones you never want (some people find Stoicism cold on a bad day), or turn it off.
+
+![A point of view, in Steady](docs/screenshots/perspective-light.png)
+
+Your choice is saved in `settings.json` in your folder, so the daily run, the card after a rejection and your assistant all follow it. The lines are in plain words, in English and Spanish, in `app/perspective-lines.json`: add your own. Not therapy: if the search is making you feel low for weeks, your assistant drops the lenses and says so. More in [playbooks/perspective.md](playbooks/perspective.md) and on the [design page](https://joselblas.github.io/hireframe/design/#voice).
+
 ## The dashboard
 
 Light by default with a dark option, English and Spanish, keyboard and screen reader friendly (axe-core checks pass on every page, WCAG 2.1 AA).
@@ -86,7 +96,7 @@ Light by default with a dark option, English and Spanish, keyboard and screen re
 |---|---|---|
 | ![Today](docs/screenshots/today-light.png) | ![Activity](docs/screenshots/activity-light.png) | ![Dark](docs/screenshots/today-dark.png) |
 
-- **Today**: up to five jobs with score, gates, match, gap and the tailored CV; reminders; skills to check; one point of view.
+- **Today**: a point of view for your week at the top, then up to five jobs with score, gates, match, gap and the tailored CV; reminders; skills to check.
 - **Overview**: funnel, odds of an interview with an honest range, fit, score against outcome, sources.
 - **Tracker**: every listing ever seen, editable, saved straight to your file.
 - **Log an update**, **Follow-ups**, **Proposed updates**, **CV and portfolio**, **Proof**, **Weekly review**, **Activity**, **Steady**.

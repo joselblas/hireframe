@@ -78,6 +78,16 @@ La configuración está en `~/.config/hireframe/config`. Cambia una línea y hir
 
 Lee [docs/privacy.es.md](docs/privacy.es.md) (dos minutos).
 
+## Filosofía, no frases de ánimo
+
+Una búsqueda de empleo puede encerrarte en una sola forma de verla: "no soy suficiente", "el mercado está roto", "tengo que enviar más". Los ánimos no arreglan eso. Otro punto de vista, a veces, sí.
+
+Arriba del todo en **Hoy**, hireframe te ofrece una frase, una pregunta y una acción pequeña al día. En **Auto** lee tu seguimiento en tu ordenador, pone nombre a tu semana (varios rechazos, un silencio largo, demasiadas candidaturas, una semana tranquila, una entrevista, el comienzo) y elige una mirada que suele ayudar ahí: pensamiento crítico tras los rechazos, aceptación estoica en un silencio largo, equilibrio vital cuando te pasas. O elige tú: estoico, ikigai, pensamiento crítico, equilibrio vital, socrático, pragmático, epicúreo, taoísta, existencialista, ubuntu. Marca las que no quieras nunca (a algunas personas el estoicismo les parece frío en un mal día), o desactívalo.
+
+![Un punto de vista, en Calma](docs/screenshots/perspective-es.png)
+
+Tu elección se guarda en `settings.json` en tu carpeta, así que la ejecución diaria, la tarjeta tras un rechazo y tu asistente la siguen. Las frases están en palabras sencillas, en español e inglés, en `app/perspective-lines.json`: añade las tuyas. No es terapia: si la búsqueda te tiene mal durante semanas, tu asistente deja las miradas a un lado y te lo dice. Más en [playbooks/perspective.md](playbooks/perspective.md) y en la [página de diseño](https://joselblas.github.io/hireframe/design/es/#voice).
+
 ## El panel
 
 Claro por defecto con opción oscura, en inglés y español, usable con teclado y lector de pantalla (las comprobaciones de axe-core pasan en todas las páginas, WCAG 2.1 AA).
@@ -86,7 +96,7 @@ Claro por defecto con opción oscura, en inglés y español, usable con teclado 
 |---|---|---|
 | ![Hoy](docs/screenshots/today-es.png) | ![Actividad](docs/screenshots/activity-light.png) | ![Oscuro](docs/screenshots/today-dark.png) |
 
-- **Hoy**: hasta cinco ofertas con puntuación, filtros, encaje, hueco y el CV adaptado; recordatorios; habilidades a revisar; un punto de vista.
+- **Hoy**: arriba, un punto de vista para tu semana; después, hasta cinco ofertas con puntuación, filtros, encaje, hueco y el CV adaptado; recordatorios; habilidades a revisar.
 - **Resumen**: embudo, probabilidad de entrevista con un rango honesto, encaje, puntuación frente a resultado, fuentes.
 - **Seguimiento**: cada oferta vista, editable, guardada directamente en tu archivo.
 - **Registrar novedad**, **Retomar contacto**, **Cambios propuestos**, **CV y portafolio**, **Pruebas**, **Revisión semanal**, **Actividad**, **Calma**.

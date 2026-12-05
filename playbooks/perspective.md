@@ -16,7 +16,7 @@ If the person says something that suggests they are not safe, are in crisis, or 
 
 ## Choose a mode
 
-Every day the dashboard shows one short point of view under Today: a line, a question and a small action, matched to the week (rejections, silence, too many applications, a quiet week, an interview, just starting). The person picks the mode in the dashboard, in `settings.json` (`"philosophy"`) or with `PHILOSOPHY=` in `~/.config/hireframe/config`:
+Every day the dashboard shows one short point of view at the top of Today: a line, a question and a small action, matched to the week (rejections, silence, too many applications, a quiet week, an interview, just starting). The week is read from `tracker.csv` on the person's computer. The person picks the mode at the top of Today or in Steady, where they can also mark traditions they never want to see. Both are saved in `settings.json` in the private folder (`"philosophy"` and `"avoid"`); `PHILOSOPHY=` in `~/.config/hireframe/config` is the default before that file exists. Read `settings.json` before offering a lens in conversation, and respect both keys.
 
 | Mode | In one line |
 |---|---|

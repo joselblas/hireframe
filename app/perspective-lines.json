@@ -2,122 +2,890 @@
   "_note": "Paraphrases in plain words, written for hireframe. One line, one question, one small action. No quotes from books. Add your own by copying an entry.",
   "stoic": {
     "en": [
-      ["Your CV, your channel and your effort are yours. The hiring manager's mood is not.", "Which part of today is actually in your hands?", "Pick one thing you control, the CV, a source or a message, and do only that for 25 minutes."],
-      ["A rejection is an event. The story you add to it is a second, optional event.", "What is the plain fact here, without the story?", "Write the fact in one line in your notes, then close the email."],
-      ["You do the work well and let the outcome be what it is. That is enough for today.", "What would good work look like on the next application, whatever the answer?", "Apply to one listing as carefully as if it were the only one."]
+      [
+        "Your CV, your channel and your effort are yours. The hiring manager's mood is not.",
+        "Which part of today is actually in your hands?",
+        "Pick one thing you control, the CV, a source or a message, and do only that for 25 minutes."
+      ],
+      [
+        "A rejection is an event. The story you add to it is a second, optional event.",
+        "What is the plain fact here, without the story?",
+        "Write the fact in one line in your notes, then close the email."
+      ],
+      [
+        "You do the work well and let the outcome be what it is. That is enough for today.",
+        "What would good work look like on the next application, whatever the answer?",
+        "Apply to one listing as carefully as if it were the only one."
+      ]
     ],
     "es": [
-      ["Tu CV, tu canal y tu esfuerzo dependen de ti. El humor de quien contrata, no.", "¿Qué parte de hoy está de verdad en tus manos?", "Elige una sola cosa que controlas, el CV, una fuente o un mensaje, y dedícale 25 minutos."],
-      ["Un rechazo es un hecho. La historia que le añades es un segundo hecho, opcional.", "¿Cuál es el hecho, sin la historia?", "Escribe el hecho en una línea en tus notas y cierra el correo."],
-      ["Haces bien el trabajo y dejas que el resultado sea el que sea. Hoy basta con eso.", "¿Cómo sería hacer bien la próxima candidatura, responda quien responda?", "Envía una candidatura con el cuidado de si fuera la única."]
+      [
+        "Tu CV, tu canal y tu esfuerzo dependen de ti. El humor de quien contrata, no.",
+        "¿Qué parte de hoy está de verdad en tus manos?",
+        "Elige una sola cosa que controlas, el CV, una fuente o un mensaje, y dedícale 25 minutos."
+      ],
+      [
+        "Un rechazo es un hecho. La historia que le añades es un segundo hecho, opcional.",
+        "¿Cuál es el hecho, sin la historia?",
+        "Escribe el hecho en una línea en tus notas y cierra el correo."
+      ],
+      [
+        "Haces bien el trabajo y dejas que el resultado sea el que sea. Hoy basta con eso.",
+        "¿Cómo sería hacer bien la próxima candidatura, responda quien responda?",
+        "Envía una candidatura con el cuidado de si fuera la única."
+      ]
+    ],
+    "silence_en": [
+      [
+        "Silence is not an answer you can act on. Your next application is.",
+        "What are you waiting for that is not in your hands?",
+        "Set one follow-up for the oldest silent application, then let the rest go for today."
+      ],
+      [
+        "You sent good work. Their timing is theirs.",
+        "Which part of this wait is actually yours to do something about?",
+        "Do that one part. Close the inbox until tomorrow."
+      ]
+    ],
+    "silence_es": [
+      [
+        "El silencio no es una respuesta con la que puedas actuar. Tu próxima candidatura sí.",
+        "¿Qué estás esperando que no depende de ti?",
+        "Programa un seguimiento para la candidatura callada más antigua y suelta el resto por hoy."
+      ],
+      [
+        "Enviaste buen trabajo. Sus plazos son suyos.",
+        "¿Qué parte de esta espera te toca a ti?",
+        "Haz esa parte. Cierra el correo hasta mañana."
+      ]
+    ],
+    "overload_en": [
+      [
+        "More applications are in your control. Better ones are too.",
+        "Are you sending more because it helps, or because it calms you?",
+        "Before each application today, write one line on why this role fits."
+      ],
+      [
+        "Effort is yours. Burning out is not a requirement.",
+        "What is a pace you could keep for three more months?",
+        "Set it, and keep to it this week."
+      ]
+    ],
+    "overload_es": [
+      [
+        "Enviar más depende de ti. Enviar mejor, también.",
+        "¿Envías más porque ayuda, o porque te tranquiliza?",
+        "Antes de cada candidatura de hoy, escribe una línea sobre por qué encaja."
+      ],
+      [
+        "El esfuerzo es tuyo. Quemarte no es obligatorio.",
+        "¿Qué ritmo podrías mantener tres meses más?",
+        "Fíjalo y cúmplelo esta semana."
+      ]
+    ],
+    "interview_en": [
+      [
+        "Prepare well, then let the conversation be what it is.",
+        "What can you prepare that is fully in your hands?",
+        "Write three stories with a clear result, one for each thing the role needs most."
+      ],
+      [
+        "Nerves mean it matters. They do not mean it will go badly.",
+        "What would you do differently if the outcome did not matter?",
+        "Do one practice answer out loud, as if it did not."
+      ]
+    ],
+    "interview_es": [
+      [
+        "Prepárate bien y deja que la conversación sea lo que sea.",
+        "¿Qué puedes preparar que dependa por completo de ti?",
+        "Escribe tres historias con un resultado claro, una por cada cosa que más necesita el puesto."
+      ],
+      [
+        "Los nervios significan que te importa. No que vaya a salir mal.",
+        "¿Qué harías distinto si el resultado no importara?",
+        "Ensaya una respuesta en voz alta, como si no importara."
+      ]
     ]
   },
   "ikigai": {
     "en": [
-      ["The right role sits where what you love, what you are good at, what people need and what pays meet.", "Of today's five listings, which one touches all four?", "Mark that one first and say in one line why it fits."],
-      ["Purpose is not found in one go. It shows up in small days that feel worth it.", "What part of your last project would you happily do again tomorrow?", "Add that part to your search terms or your headline."],
-      ["A job search is also a chance to choose the next shape of your work, not only to get any job.", "What do you want more of in your next role, and what less?", "Write two lines, more of and less of, and keep them next to today's list."]
+      [
+        "The right role sits where what you love, what you are good at, what people need and what pays meet.",
+        "Of today's five listings, which one touches all four?",
+        "Mark that one first and say in one line why it fits."
+      ],
+      [
+        "Purpose is not found in one go. It shows up in small days that feel worth it.",
+        "What part of your last project would you happily do again tomorrow?",
+        "Add that part to your search terms or your headline."
+      ],
+      [
+        "A job search is also a chance to choose the next shape of your work, not only to get any job.",
+        "What do you want more of in your next role, and what less?",
+        "Write two lines, more of and less of, and keep them next to today's list."
+      ]
     ],
     "es": [
-      ["El puesto adecuado está donde se cruzan lo que te gusta, lo que haces bien, lo que la gente necesita y lo que se paga.", "De las cinco ofertas de hoy, ¿cuál toca las cuatro?", "Márcala la primera y escribe en una línea por qué encaja."],
-      ["El propósito no se encuentra de golpe. Aparece en días pequeños que merecen la pena.", "¿Qué parte de tu último proyecto volverías a hacer mañana con gusto?", "Añade esa parte a tus términos de búsqueda o a tu titular."],
-      ["Buscar trabajo también es elegir la forma de tu próximo trabajo, no solo conseguir uno cualquiera.", "¿Qué quieres más en tu próximo puesto, y qué menos?", "Escribe dos líneas, más de y menos de, y tenlas junto a la lista de hoy."]
+      [
+        "El puesto adecuado está donde se cruzan lo que te gusta, lo que haces bien, lo que la gente necesita y lo que se paga.",
+        "De las cinco ofertas de hoy, ¿cuál toca las cuatro?",
+        "Márcala la primera y escribe en una línea por qué encaja."
+      ],
+      [
+        "El propósito no se encuentra de golpe. Aparece en días pequeños que merecen la pena.",
+        "¿Qué parte de tu último proyecto volverías a hacer mañana con gusto?",
+        "Añade esa parte a tus términos de búsqueda o a tu titular."
+      ],
+      [
+        "Buscar trabajo también es elegir la forma de tu próximo trabajo, no solo conseguir uno cualquiera.",
+        "¿Qué quieres más en tu próximo puesto, y qué menos?",
+        "Escribe dos líneas, más de y menos de, y tenlas junto a la lista de hoy."
+      ]
+    ],
+    "quiet_en": [
+      [
+        "A pause is a good moment to check you are looking for the right thing.",
+        "Which of your target roles still excites you?",
+        "Drop one target title that no longer does."
+      ],
+      [
+        "Energy comes back when the work matters to you.",
+        "What problem would you love to work on next?",
+        "Search for one company that works on it."
+      ]
+    ],
+    "quiet_es": [
+      [
+        "Una pausa es buen momento para comprobar que buscas lo que quieres.",
+        "¿Cuál de tus puestos objetivo todavía te ilusiona?",
+        "Quita un puesto objetivo que ya no lo haga."
+      ],
+      [
+        "La energía vuelve cuando el trabajo te importa.",
+        "¿En qué problema te encantaría trabajar después?",
+        "Busca una empresa que trabaje en él."
+      ]
+    ],
+    "interview_en": [
+      [
+        "An interview goes both ways. You are checking fit too.",
+        "What would make this role one you love, not just one you get?",
+        "Write two questions to ask them about that."
+      ],
+      [
+        "Talk about the work you enjoy most. It shows.",
+        "Which project do you light up talking about?",
+        "Make it one of your three stories."
+      ]
+    ],
+    "interview_es": [
+      [
+        "Una entrevista va en las dos direcciones. Tú también compruebas el encaje.",
+        "¿Qué haría que este puesto te encantara, no solo que lo consiguieras?",
+        "Escribe dos preguntas para hacerles sobre eso."
+      ],
+      [
+        "Habla del trabajo que más disfrutas. Se nota.",
+        "¿De qué proyecto hablas con más ganas?",
+        "Haz que sea una de tus tres historias."
+      ]
+    ],
+    "start_en": [
+      [
+        "Before searching, decide what you are searching for.",
+        "Where do what you love, what you are good at, what is needed and what pays overlap for you?",
+        "Write one line for each of the four, then your target role in one line."
+      ],
+      [
+        "The first week sets the direction more than the speed.",
+        "Which kind of company would you be proud to work for?",
+        "Name three, and add their career pages as sources."
+      ]
+    ],
+    "start_es": [
+      [
+        "Antes de buscar, decide qué buscas.",
+        "¿Dónde se cruzan para ti lo que te gusta, lo que haces bien, lo que se necesita y lo que se paga?",
+        "Escribe una línea para cada una de las cuatro y luego tu puesto objetivo en una línea."
+      ],
+      [
+        "La primera semana marca la dirección más que la velocidad.",
+        "¿En qué tipo de empresa te sentirías orgulloso de trabajar?",
+        "Nombra tres y añade sus páginas de empleo como fuentes."
+      ]
     ]
   },
   "critical": {
     "en": [
-      ["One explanation feels true. That does not make it the only one.", "What are two other reasons this could have happened?", "Write three possible causes and one cheap test for the most likely one."],
-      ["Small samples lie. Ten applications tell you little; forty start to tell you something.", "How many data points is this feeling based on?", "Open the funnel in the dashboard and read the range, not the single number."],
-      ["Check the claim before you act on it, including the claims you make about yourself.", "What evidence would change your mind about this?", "Look for one piece of that evidence in your tracker today."]
+      [
+        "One explanation feels true. That does not make it the only one.",
+        "What are two other reasons this could have happened?",
+        "Write three possible causes and one cheap test for the most likely one."
+      ],
+      [
+        "Small samples lie. Ten applications tell you little; forty start to tell you something.",
+        "How many data points is this feeling based on?",
+        "Open the funnel in the dashboard and read the range, not the single number."
+      ],
+      [
+        "Check the claim before you act on it, including the claims you make about yourself.",
+        "What evidence would change your mind about this?",
+        "Look for one piece of that evidence in your tracker today."
+      ]
     ],
     "es": [
-      ["Una explicación parece cierta. Eso no la convierte en la única.", "¿Qué otras dos razones podrían explicar esto?", "Escribe tres causas posibles y una prueba barata para la más probable."],
-      ["Las muestras pequeñas engañan. Diez candidaturas dicen poco; cuarenta empiezan a decir algo.", "¿En cuántos datos se basa esta sensación?", "Abre el embudo en el panel y lee el rango, no el número suelto."],
-      ["Comprueba la afirmación antes de actuar, también las que haces sobre ti.", "¿Qué prueba te haría cambiar de opinión?", "Busca una de esas pruebas en tu seguimiento hoy."]
+      [
+        "Una explicación parece cierta. Eso no la convierte en la única.",
+        "¿Qué otras dos razones podrían explicar esto?",
+        "Escribe tres causas posibles y una prueba barata para la más probable."
+      ],
+      [
+        "Las muestras pequeñas engañan. Diez candidaturas dicen poco; cuarenta empiezan a decir algo.",
+        "¿En cuántos datos se basa esta sensación?",
+        "Abre el embudo en el panel y lee el rango, no el número suelto."
+      ],
+      [
+        "Comprueba la afirmación antes de actuar, también las que haces sobre ti.",
+        "¿Qué prueba te haría cambiar de opinión?",
+        "Busca una de esas pruebas en tu seguimiento hoy."
+      ]
+    ],
+    "rejections_en": [
+      [
+        "Three rejections feel like a pattern. Check whether they share a cause before you change everything.",
+        "What do these rejections have in common: role, source, seniority, or nothing?",
+        "Put them side by side in the tracker and write the one thing they share, if any."
+      ],
+      [
+        "A rejection tells you this role went to someone else. It does not tell you why.",
+        "Which explanation are you assuming, and what else could explain it?",
+        "Ask one of them for a line of feedback. Accept no answer as an answer."
+      ]
+    ],
+    "rejections_es": [
+      [
+        "Tres rechazos parecen un patrón. Mira si comparten una causa antes de cambiarlo todo.",
+        "¿Qué tienen en común estos rechazos: puesto, fuente, nivel, o nada?",
+        "Ponlos juntos en el seguimiento y escribe lo único que comparten, si lo hay."
+      ],
+      [
+        "Un rechazo te dice que el puesto fue para otra persona. No te dice por qué.",
+        "¿Qué explicación estás dando por hecha, y qué otra podría haber?",
+        "Pide a una de esas empresas una línea de feedback. Si no contestan, también es una respuesta."
+      ]
     ]
   },
   "balance": {
     "en": [
-      ["A search runs for months. Pace it like a long walk, not a sprint.", "What would a sustainable day of searching look like for you?", "Set today's limit: five listings reviewed, then stop."],
-      ["Rest is not time off the search. It is what keeps your judgment good.", "When did you last spend an evening with no job board open?", "Block one evening this week with no search at all."],
-      ["Work, people, body, rest. If one takes everything, the others ask for it back later.", "Which of the four got least this week?", "Give it 30 minutes today, before any application."]
+      [
+        "A search runs for months. Pace it like a long walk, not a sprint.",
+        "What would a sustainable day of searching look like for you?",
+        "Set today's limit: five listings reviewed, then stop."
+      ],
+      [
+        "Rest is not time off the search. It is what keeps your judgment good.",
+        "When did you last spend an evening with no job board open?",
+        "Block one evening this week with no search at all."
+      ],
+      [
+        "Work, people, body, rest. If one takes everything, the others ask for it back later.",
+        "Which of the four got least this week?",
+        "Give it 30 minutes today, before any application."
+      ]
     ],
     "es": [
-      ["Una búsqueda dura meses. Llévala como un paseo largo, no como un sprint.", "¿Cómo sería para ti un día de búsqueda sostenible?", "Pon el límite de hoy: cinco ofertas revisadas y paras."],
-      ["Descansar no es dejar la búsqueda. Es lo que mantiene tu buen criterio.", "¿Cuándo fue la última tarde sin ningún portal de empleo abierto?", "Reserva una tarde esta semana sin búsqueda."],
-      ["Trabajo, personas, cuerpo, descanso. Si uno se lo lleva todo, los demás lo reclaman luego.", "¿Cuál de los cuatro ha recibido menos esta semana?", "Dale 30 minutos hoy, antes de cualquier candidatura."]
+      [
+        "Una búsqueda dura meses. Llévala como un paseo largo, no como un sprint.",
+        "¿Cómo sería para ti un día de búsqueda sostenible?",
+        "Pon el límite de hoy: cinco ofertas revisadas y paras."
+      ],
+      [
+        "Descansar no es dejar la búsqueda. Es lo que mantiene tu buen criterio.",
+        "¿Cuándo fue la última tarde sin ningún portal de empleo abierto?",
+        "Reserva una tarde esta semana sin búsqueda."
+      ],
+      [
+        "Trabajo, personas, cuerpo, descanso. Si uno se lo lleva todo, los demás lo reclaman luego.",
+        "¿Cuál de los cuatro ha recibido menos esta semana?",
+        "Dale 30 minutos hoy, antes de cualquier candidatura."
+      ]
+    ],
+    "rejections_en": [
+      [
+        "A hard week in the search is still only one part of your week.",
+        "What else happened this week that was good, however small?",
+        "Do one thing today that has nothing to do with work."
+      ],
+      [
+        "Rejections land harder when you are tired. Sleep is part of the strategy.",
+        "How have you been sleeping and eating this week?",
+        "Stop the search an hour earlier tonight."
+      ]
+    ],
+    "rejections_es": [
+      [
+        "Una semana dura de búsqueda sigue siendo solo una parte de tu semana.",
+        "¿Qué más ha pasado esta semana que haya estado bien, aunque sea pequeño?",
+        "Haz hoy una cosa que no tenga nada que ver con el trabajo."
+      ],
+      [
+        "Los rechazos pesan más cuando estás cansado. Dormir también es estrategia.",
+        "¿Cómo has dormido y comido esta semana?",
+        "Deja la búsqueda una hora antes esta noche."
+      ]
+    ],
+    "overload_en": [
+      [
+        "Twenty applications a week is a lot of effort for one person. Quality drops when you are spent.",
+        "Would five careful applications beat twenty quick ones?",
+        "Set a daily limit in Steady and stop when you reach it."
+      ],
+      [
+        "Volume feels like control. Rest is also control.",
+        "When did you last take a full day off the search?",
+        "Take tomorrow afternoon off. The listings will still be there."
+      ]
+    ],
+    "overload_es": [
+      [
+        "Veinte candidaturas a la semana es mucho esfuerzo para una persona. La calidad baja cuando estás agotado.",
+        "¿Cinco candidaturas cuidadas ganarían a veinte rápidas?",
+        "Pon un límite diario en Calma y para cuando llegues."
+      ],
+      [
+        "El volumen da sensación de control. Descansar también es control.",
+        "¿Cuándo fue tu último día completo sin búsqueda?",
+        "Tómate libre mañana por la tarde. Las ofertas seguirán ahí."
+      ]
     ]
   },
   "socratic": {
     "en": [
-      ["Start from what you actually know, and set aside what you are assuming.", "What do you know for sure about why this happened?", "Split one worry into known and assumed, in two short lists."],
-      ["A good question moves you further than a fast answer.", "What would you ask a friend who told you the same thing?", "Ask yourself that question and write the answer down."],
-      ["The word 'always' hides inside most bad days. Check it.", "Is it really always, or just lately?", "Find one counter-example in your own history."]
+      [
+        "Start from what you actually know, and set aside what you are assuming.",
+        "What do you know for sure about why this happened?",
+        "Split one worry into known and assumed, in two short lists."
+      ],
+      [
+        "A good question moves you further than a fast answer.",
+        "What would you ask a friend who told you the same thing?",
+        "Ask yourself that question and write the answer down."
+      ],
+      [
+        "The word 'always' hides inside most bad days. Check it.",
+        "Is it really always, or just lately?",
+        "Find one counter-example in your own history."
+      ]
     ],
     "es": [
-      ["Empieza por lo que sabes de verdad y aparta lo que supones.", "¿Qué sabes con seguridad sobre por qué ha pasado esto?", "Divide una preocupación en sabido y supuesto, en dos listas cortas."],
-      ["Una buena pregunta te lleva más lejos que una respuesta rápida.", "¿Qué le preguntarías a un amigo que te dijera lo mismo?", "Hazte esa pregunta y escribe la respuesta."],
-      ["La palabra 'siempre' se esconde en casi todos los días malos. Revísala.", "¿De verdad es siempre, o solo últimamente?", "Encuentra un contraejemplo en tu propia historia."]
+      [
+        "Empieza por lo que sabes de verdad y aparta lo que supones.",
+        "¿Qué sabes con seguridad sobre por qué ha pasado esto?",
+        "Divide una preocupación en sabido y supuesto, en dos listas cortas."
+      ],
+      [
+        "Una buena pregunta te lleva más lejos que una respuesta rápida.",
+        "¿Qué le preguntarías a un amigo que te dijera lo mismo?",
+        "Hazte esa pregunta y escribe la respuesta."
+      ],
+      [
+        "La palabra 'siempre' se esconde en casi todos los días malos. Revísala.",
+        "¿De verdad es siempre, o solo últimamente?",
+        "Encuentra un contraejemplo en tu propia historia."
+      ]
+    ],
+    "rejections_en": [
+      [
+        "Before deciding what the rejections mean, ask what you actually know.",
+        "Do you know why they said no, or are you filling the gap?",
+        "Write 'I know' and 'I assume' at the top of a page and sort your thoughts under them."
+      ],
+      [
+        "Is 'they did not want me' the same as 'I am not good enough'?",
+        "What would you say to a friend who drew that conclusion from the same facts?",
+        "Write that answer down and read it once tonight."
+      ]
+    ],
+    "rejections_es": [
+      [
+        "Antes de decidir qué significan los rechazos, pregúntate qué sabes de verdad.",
+        "¿Sabes por qué dijeron que no, o estás rellenando el hueco?",
+        "Escribe 'sé' y 'supongo' en una hoja y reparte tus pensamientos debajo."
+      ],
+      [
+        "¿Es lo mismo 'no me han elegido' que 'no soy suficiente'?",
+        "¿Qué le dirías a un amigo que sacara esa conclusión de los mismos hechos?",
+        "Escribe esa respuesta y léela una vez esta noche."
+      ]
+    ],
+    "interview_en": [
+      [
+        "Good interviews are good conversations. Questions help both sides.",
+        "What do you most need to know about this team?",
+        "Write the three questions you would ask if you could only ask three."
+      ],
+      [
+        "Clear thinking beats clever answers.",
+        "What is the problem this role is hired to solve?",
+        "Say it in one sentence before the call."
+      ]
+    ],
+    "interview_es": [
+      [
+        "Las buenas entrevistas son buenas conversaciones. Las preguntas ayudan a los dos lados.",
+        "¿Qué necesitas saber sobre este equipo?",
+        "Escribe las tres preguntas que harías si solo pudieras hacer tres."
+      ],
+      [
+        "Pensar con claridad gana a responder con ingenio.",
+        "¿Qué problema viene a resolver este puesto?",
+        "Dilo en una frase antes de la llamada."
+      ]
+    ],
+    "start_en": [
+      [
+        "A good search starts with good questions about yourself.",
+        "What do you want from your next role that your last one did not give you?",
+        "Write the answer, and tell your assistant during start."
+      ],
+      [
+        "Assumptions about the market are worth checking early.",
+        "What do you believe about the market right now, and how do you know?",
+        "Check one belief against ten real listings."
+      ]
+    ],
+    "start_es": [
+      [
+        "Una buena búsqueda empieza con buenas preguntas sobre ti.",
+        "¿Qué quieres de tu próximo puesto que el anterior no te dio?",
+        "Escribe la respuesta y cuéntasela a tu asistente al empezar."
+      ],
+      [
+        "Conviene comprobar pronto lo que crees del mercado.",
+        "¿Qué crees ahora mismo sobre el mercado, y cómo lo sabes?",
+        "Contrasta una creencia con diez ofertas reales."
+      ]
     ]
   },
   "pragmatist": {
     "en": [
-      ["An idea is worth what it changes. Treat this week as an experiment.", "Which one variable could you change this week: source, CV lead or channel?", "Change only that one, and note it in the tracker's notes."],
-      ["Results beat opinions, including your own.", "What did the last 20 applications actually produce?", "Read the source breakdown in the dashboard and drop the worst source for a week."],
-      ["Small bets, fast feedback.", "What is the cheapest thing you could try by Friday?", "Send two messages to people instead of two forms."]
+      [
+        "An idea is worth what it changes. Treat this week as an experiment.",
+        "Which one variable could you change this week: source, CV lead or channel?",
+        "Change only that one, and note it in the tracker's notes."
+      ],
+      [
+        "Results beat opinions, including your own.",
+        "What did the last 20 applications actually produce?",
+        "Read the source breakdown in the dashboard and drop the worst source for a week."
+      ],
+      [
+        "Small bets, fast feedback.",
+        "What is the cheapest thing you could try by Friday?",
+        "Send two messages to people instead of two forms."
+      ]
     ],
     "es": [
-      ["Una idea vale lo que cambia. Trata esta semana como un experimento.", "¿Qué única variable podrías cambiar esta semana: fuente, enfoque del CV o canal?", "Cambia solo esa y anótalo en las notas del seguimiento."],
-      ["Los resultados ganan a las opiniones, también a las tuyas.", "¿Qué han producido de verdad las últimas 20 candidaturas?", "Mira el desglose por fuente en el panel y quita la peor durante una semana."],
-      ["Apuestas pequeñas, respuesta rápida.", "¿Qué es lo más barato que podrías probar antes del viernes?", "Envía dos mensajes a personas en lugar de dos formularios."]
+      [
+        "Una idea vale lo que cambia. Trata esta semana como un experimento.",
+        "¿Qué única variable podrías cambiar esta semana: fuente, enfoque del CV o canal?",
+        "Cambia solo esa y anótalo en las notas del seguimiento."
+      ],
+      [
+        "Los resultados ganan a las opiniones, también a las tuyas.",
+        "¿Qué han producido de verdad las últimas 20 candidaturas?",
+        "Mira el desglose por fuente en el panel y quita la peor durante una semana."
+      ],
+      [
+        "Apuestas pequeñas, respuesta rápida.",
+        "¿Qué es lo más barato que podrías probar antes del viernes?",
+        "Envía dos mensajes a personas en lugar de dos formularios."
+      ]
+    ],
+    "rejections_en": [
+      [
+        "Treat this week's rejections as results from an experiment, not as a judgment.",
+        "If you could change one thing about how you applied, which would it be?",
+        "Change only that for the next five applications and note it in the tracker."
+      ],
+      [
+        "What gets replies is worth more than what feels right.",
+        "Which source or CV version has the best reply rate so far?",
+        "Open the source breakdown and send today's applications through the best one."
+      ]
+    ],
+    "rejections_es": [
+      [
+        "Trata los rechazos de esta semana como resultados de un experimento, no como un juicio.",
+        "Si pudieras cambiar una sola cosa de cómo te presentaste, ¿cuál sería?",
+        "Cambia solo eso en las próximas cinco candidaturas y anótalo en el seguimiento."
+      ],
+      [
+        "Lo que consigue respuestas vale más que lo que parece correcto.",
+        "¿Qué fuente o versión del CV tiene mejor tasa de respuesta hasta ahora?",
+        "Mira el desglose por fuente y envía las candidaturas de hoy por la mejor."
+      ]
+    ],
+    "silence_en": [
+      [
+        "Thirty days of silence is data about the channel, not about you.",
+        "Which channel has been silent longest?",
+        "Pause it for a week and try one you have not used."
+      ],
+      [
+        "If the same thing keeps not working, change the thing.",
+        "What is the smallest change to your approach you could test this week?",
+        "Write it as an experiment: what, for how long, how you will know."
+      ]
+    ],
+    "silence_es": [
+      [
+        "Treinta días de silencio son un dato sobre el canal, no sobre ti.",
+        "¿Qué canal lleva más tiempo callado?",
+        "Páusalo una semana y prueba uno que no hayas usado."
+      ],
+      [
+        "Si lo mismo sigue sin funcionar, cambia lo mismo.",
+        "¿Cuál es el cambio más pequeño que podrías probar esta semana?",
+        "Escríbelo como experimento: qué, durante cuánto tiempo, cómo sabrás si funciona."
+      ]
+    ],
+    "quiet_en": [
+      [
+        "A slow week is a good week to fix the machine, not to feed it.",
+        "Which part of your search setup annoys you most?",
+        "Fix that one thing: a source, a CV line, a filter."
+      ],
+      [
+        "Small wins restart momentum.",
+        "What could you finish in 20 minutes?",
+        "Finish it now and log it."
+      ]
+    ],
+    "quiet_es": [
+      [
+        "Una semana lenta es buena para arreglar la máquina, no para alimentarla.",
+        "¿Qué parte de tu búsqueda te molesta más?",
+        "Arregla esa cosa: una fuente, una línea del CV, un filtro."
+      ],
+      [
+        "Las victorias pequeñas reactivan el impulso.",
+        "¿Qué podrías terminar en 20 minutos?",
+        "Termínalo ahora y regístralo."
+      ]
     ]
   },
   "epicurean": {
     "en": [
-      ["A calm mind, simple pleasures and friends matter more than status.", "What small pleasure did you skip this week because of the search?", "Have it today. Then do one application."],
-      ["Much of the worry is about what others will think. Most of them are not thinking about it.", "Whose opinion are you working for right now?", "Close LinkedIn's feed for the day. Keep only the job pages."],
-      ["Friendship is part of a good life, and of most good jobs.", "Who would you simply like to talk to this week?", "Write to them, not about work."]
+      [
+        "A calm mind, simple pleasures and friends matter more than status.",
+        "What small pleasure did you skip this week because of the search?",
+        "Have it today. Then do one application."
+      ],
+      [
+        "Much of the worry is about what others will think. Most of them are not thinking about it.",
+        "Whose opinion are you working for right now?",
+        "Close LinkedIn's feed for the day. Keep only the job pages."
+      ],
+      [
+        "Friendship is part of a good life, and of most good jobs.",
+        "Who would you simply like to talk to this week?",
+        "Write to them, not about work."
+      ]
     ],
     "es": [
-      ["Una mente tranquila, placeres sencillos y amigos importan más que el estatus.", "¿Qué pequeño placer te has saltado esta semana por la búsqueda?", "Date ese gusto hoy. Después, una candidatura."],
-      ["Gran parte de la preocupación es por lo que pensarán otros. Casi nadie está pensando en ello.", "¿Para la opinión de quién estás trabajando ahora mismo?", "Cierra el feed de LinkedIn por hoy. Quédate solo con las ofertas."],
-      ["La amistad es parte de una buena vida, y de casi todos los buenos trabajos.", "¿Con quién te apetecería simplemente hablar esta semana?", "Escríbele, y no de trabajo."]
+      [
+        "Una mente tranquila, placeres sencillos y amigos importan más que el estatus.",
+        "¿Qué pequeño placer te has saltado esta semana por la búsqueda?",
+        "Date ese gusto hoy. Después, una candidatura."
+      ],
+      [
+        "Gran parte de la preocupación es por lo que pensarán otros. Casi nadie está pensando en ello.",
+        "¿Para la opinión de quién estás trabajando ahora mismo?",
+        "Cierra el feed de LinkedIn por hoy. Quédate solo con las ofertas."
+      ],
+      [
+        "La amistad es parte de una buena vida, y de casi todos los buenos trabajos.",
+        "¿Con quién te apetecería simplemente hablar esta semana?",
+        "Escríbele, y no de trabajo."
+      ]
+    ],
+    "overload_en": [
+      [
+        "A good life needs calm more than it needs another application.",
+        "What simple pleasure has the search crowded out?",
+        "Put it back in today, before you open a job board."
+      ],
+      [
+        "Worry about the future steals from the present without changing the future.",
+        "What would a calm afternoon look like today?",
+        "Have it. Then apply to one listing."
+      ]
+    ],
+    "overload_es": [
+      [
+        "Una buena vida necesita más calma que otra candidatura.",
+        "¿Qué placer sencillo ha desplazado la búsqueda?",
+        "Recupéralo hoy, antes de abrir un portal de empleo."
+      ],
+      [
+        "Preocuparse por el futuro le roba al presente sin cambiar el futuro.",
+        "¿Cómo sería hoy una tarde tranquila?",
+        "Tenla. Después, una candidatura."
+      ]
     ]
   },
   "taoist": {
     "en": [
-      ["Water does not force the rock. It finds the gap.", "Where is the easiest open door right now?", "Do the one easy, right thing first: the listing that fits best."],
-      ["Pushing harder on a stuck door wears you out. Try another door.", "Which part of the search feels forced?", "Drop it for today and do the part that flows."],
-      ["Stillness is also a move. Not every day needs ten actions.", "What would happen if you did less, but with care?", "Review your five, apply to the best one, and stop."]
+      [
+        "Water does not force the rock. It finds the gap.",
+        "Where is the easiest open door right now?",
+        "Do the one easy, right thing first: the listing that fits best."
+      ],
+      [
+        "Pushing harder on a stuck door wears you out. Try another door.",
+        "Which part of the search feels forced?",
+        "Drop it for today and do the part that flows."
+      ],
+      [
+        "Stillness is also a move. Not every day needs ten actions.",
+        "What would happen if you did less, but with care?",
+        "Review your five, apply to the best one, and stop."
+      ]
     ],
     "es": [
-      ["El agua no fuerza la roca. Encuentra el hueco.", "¿Cuál es ahora la puerta abierta más fácil?", "Haz primero lo fácil y correcto: la oferta que mejor encaja."],
-      ["Empujar más fuerte una puerta atascada cansa. Prueba otra puerta.", "¿Qué parte de la búsqueda se siente forzada?", "Déjala por hoy y haz la parte que fluye."],
-      ["Quedarse quieto también es un movimiento. No todos los días piden diez acciones.", "¿Qué pasaría si hicieras menos, pero con cuidado?", "Revisa tus cinco, envía la mejor y para."]
+      [
+        "El agua no fuerza la roca. Encuentra el hueco.",
+        "¿Cuál es ahora la puerta abierta más fácil?",
+        "Haz primero lo fácil y correcto: la oferta que mejor encaja."
+      ],
+      [
+        "Empujar más fuerte una puerta atascada cansa. Prueba otra puerta.",
+        "¿Qué parte de la búsqueda se siente forzada?",
+        "Déjala por hoy y haz la parte que fluye."
+      ],
+      [
+        "Quedarse quieto también es un movimiento. No todos los días piden diez acciones.",
+        "¿Qué pasaría si hicieras menos, pero con cuidado?",
+        "Revisa tus cinco, envía la mejor y para."
+      ]
+    ],
+    "silence_en": [
+      [
+        "A river does not wait for the sea to answer. It keeps moving.",
+        "What is one easy, natural next step today?",
+        "Do that one step and nothing more."
+      ],
+      [
+        "Some doors open late. Forcing them does not help.",
+        "Where are you pushing that you could let go for a while?",
+        "Let one stale application go: mark it closed."
+      ]
+    ],
+    "silence_es": [
+      [
+        "Un río no espera a que el mar le conteste. Sigue avanzando.",
+        "¿Cuál es hoy un paso siguiente fácil y natural?",
+        "Da ese paso y nada más."
+      ],
+      [
+        "Algunas puertas se abren tarde. Forzarlas no ayuda.",
+        "¿Dónde estás empujando que podrías soltar un tiempo?",
+        "Suelta una candidatura antigua: márcala como cerrada."
+      ]
+    ],
+    "overload_en": [
+      [
+        "Doing less, well, often gets further than doing more, fast.",
+        "Which of today's applications would you drop if you could only send one?",
+        "Send only the best one today."
+      ],
+      [
+        "A full cup cannot take more water.",
+        "What could you stop doing this week without losing anything real?",
+        "Stop it for seven days and see."
+      ]
+    ],
+    "overload_es": [
+      [
+        "Hacer menos y bien suele llegar más lejos que hacer más y deprisa.",
+        "¿Cuáles de las candidaturas de hoy quitarías si solo pudieras enviar una?",
+        "Envía hoy solo la mejor."
+      ],
+      [
+        "Una taza llena no admite más agua.",
+        "¿Qué podrías dejar de hacer esta semana sin perder nada de verdad?",
+        "Déjalo siete días y observa."
+      ]
+    ],
+    "quiet_en": [
+      [
+        "A quiet week is not a lost week. Water also rests in the pond.",
+        "Was this week quiet by choice, or did something get in the way?",
+        "Pick the one listing that fits best and look at it, nothing more."
+      ],
+      [
+        "Starting again is easier with something small.",
+        "What is the smallest step back into the search?",
+        "Open Today and read one job. That is enough."
+      ]
+    ],
+    "quiet_es": [
+      [
+        "Una semana tranquila no es una semana perdida. El agua también reposa en el estanque.",
+        "¿Ha sido tranquila por elección, o se ha cruzado algo?",
+        "Elige la oferta que mejor encaje y mírala, nada más."
+      ],
+      [
+        "Volver a empezar es más fácil con algo pequeño.",
+        "¿Cuál es el paso más pequeño para volver a la búsqueda?",
+        "Abre Hoy y lee una oferta. Es suficiente."
+      ]
     ]
   },
   "existentialist": {
     "en": [
-      ["You are not your job title. You are what you choose to do next.", "What is one choice today that you would be glad you made?", "Make it before noon."],
-      ["Freedom feels like anxiety at first. It means you have options.", "Which option are you avoiding because it is yours to choose?", "Write it down and give it a date."],
-      ["Meaning is made, not found. A side project counts.", "What could you make this week that shows how you work?", "Spend one hour on it and add it to your vault."]
+      [
+        "You are not your job title. You are what you choose to do next.",
+        "What is one choice today that you would be glad you made?",
+        "Make it before noon."
+      ],
+      [
+        "Freedom feels like anxiety at first. It means you have options.",
+        "Which option are you avoiding because it is yours to choose?",
+        "Write it down and give it a date."
+      ],
+      [
+        "Meaning is made, not found. A side project counts.",
+        "What could you make this week that shows how you work?",
+        "Spend one hour on it and add it to your vault."
+      ]
     ],
     "es": [
-      ["No eres tu cargo. Eres lo que eliges hacer a continuación.", "¿Qué elección de hoy te alegraría haber hecho?", "Hazla antes de mediodía."],
-      ["La libertad al principio se siente como ansiedad. Significa que tienes opciones.", "¿Qué opción estás evitando porque te toca elegirla a ti?", "Escríbela y ponle fecha."],
-      ["El sentido se construye, no se encuentra. Un proyecto personal cuenta.", "¿Qué podrías hacer esta semana que muestre cómo trabajas?", "Dedícale una hora y añádelo a tu baúl de experiencias."]
+      [
+        "No eres tu cargo. Eres lo que eliges hacer a continuación.",
+        "¿Qué elección de hoy te alegraría haber hecho?",
+        "Hazla antes de mediodía."
+      ],
+      [
+        "La libertad al principio se siente como ansiedad. Significa que tienes opciones.",
+        "¿Qué opción estás evitando porque te toca elegirla a ti?",
+        "Escríbela y ponle fecha."
+      ],
+      [
+        "El sentido se construye, no se encuentra. Un proyecto personal cuenta.",
+        "¿Qué podrías hacer esta semana que muestre cómo trabajas?",
+        "Dedícale una hora y añádelo a tu baúl de experiencias."
+      ]
+    ],
+    "quiet_en": [
+      [
+        "Not choosing is also a choice. Choose it on purpose, or choose something else.",
+        "Do you want this pause, or did it just happen?",
+        "Decide now: rest until Monday, or one application today."
+      ],
+      [
+        "What you do next defines this week more than what you did not do.",
+        "What would make you glad of this week by Sunday?",
+        "Do the first piece of it today."
+      ]
+    ],
+    "quiet_es": [
+      [
+        "No elegir también es elegir. Elígelo a propósito, o elige otra cosa.",
+        "¿Quieres esta pausa, o simplemente ha pasado?",
+        "Decide ahora: descansar hasta el lunes, o una candidatura hoy."
+      ],
+      [
+        "Lo que hagas ahora define esta semana más que lo que no hiciste.",
+        "¿Qué haría que el domingo te alegraras de esta semana?",
+        "Haz hoy la primera parte."
+      ]
+    ],
+    "start_en": [
+      [
+        "This is a chance to choose, not only to be chosen.",
+        "What kind of work do you want to be doing in a year?",
+        "Let that answer shape your target roles."
+      ],
+      [
+        "Starting is the hardest choice, and you are making it.",
+        "What is one thing you will do this week, whatever happens?",
+        "Write it down and do it first."
+      ]
+    ],
+    "start_es": [
+      [
+        "Es una oportunidad para elegir, no solo para ser elegido.",
+        "¿Qué tipo de trabajo quieres estar haciendo dentro de un año?",
+        "Deja que esa respuesta dé forma a tus puestos objetivo."
+      ],
+      [
+        "Empezar es la decisión más difícil, y la estás tomando.",
+        "¿Qué harás esta semana pase lo que pase?",
+        "Escríbelo y hazlo lo primero."
+      ]
     ]
   },
   "ubuntu": {
     "en": [
-      ["A person is a person through other people. Most jobs come through someone.", "Who in your network has seen your work up close?", "Send one of them a short, specific message today."],
-      ["Asking for help is a skill, not a weakness.", "What exactly would you ask for, in one sentence?", "Ask one person that sentence this week."],
-      ["Give before you ask. A small favour keeps a network alive.", "Whose work could you share or praise today?", "Do it, with one specific sentence."]
+      [
+        "A person is a person through other people. Most jobs come through someone.",
+        "Who in your network has seen your work up close?",
+        "Send one of them a short, specific message today."
+      ],
+      [
+        "Asking for help is a skill, not a weakness.",
+        "What exactly would you ask for, in one sentence?",
+        "Ask one person that sentence this week."
+      ],
+      [
+        "Give before you ask. A small favour keeps a network alive.",
+        "Whose work could you share or praise today?",
+        "Do it, with one specific sentence."
+      ]
     ],
     "es": [
-      ["Una persona es persona a través de otras personas. Casi todos los trabajos llegan a través de alguien.", "¿Quién de tu red ha visto tu trabajo de cerca?", "Envía hoy a una de esas personas un mensaje corto y concreto."],
-      ["Pedir ayuda es una habilidad, no una debilidad.", "¿Qué pedirías exactamente, en una frase?", "Pídeselo a una persona esta semana."],
-      ["Da antes de pedir. Un pequeño favor mantiene viva una red.", "¿El trabajo de quién podrías compartir o elogiar hoy?", "Hazlo, con una frase concreta."]
+      [
+        "Una persona es persona a través de otras personas. Casi todos los trabajos llegan a través de alguien.",
+        "¿Quién de tu red ha visto tu trabajo de cerca?",
+        "Envía hoy a una de esas personas un mensaje corto y concreto."
+      ],
+      [
+        "Pedir ayuda es una habilidad, no una debilidad.",
+        "¿Qué pedirías exactamente, en una frase?",
+        "Pídeselo a una persona esta semana."
+      ],
+      [
+        "Da antes de pedir. Un pequeño favor mantiene viva una red.",
+        "¿El trabajo de quién podrías compartir o elogiar hoy?",
+        "Hazlo, con una frase concreta."
+      ]
+    ],
+    "silence_en": [
+      [
+        "When forms go quiet, people still answer.",
+        "Who do you know at one of the companies you applied to, or near it?",
+        "Send one short message to a person, not a form."
+      ],
+      [
+        "Other designers are waiting too. Waiting together is lighter.",
+        "Who else is looking for work that you could talk to this week?",
+        "Message them and share one thing that helped you."
+      ]
+    ],
+    "silence_es": [
+      [
+        "Cuando los formularios callan, las personas siguen contestando.",
+        "¿A quién conoces en alguna de las empresas a las que te presentaste, o cerca?",
+        "Envía un mensaje corto a una persona, no a un formulario."
+      ],
+      [
+        "Otros diseñadores también están esperando. Esperar acompañado pesa menos.",
+        "¿Con quién que también busca trabajo podrías hablar esta semana?",
+        "Escríbele y comparte una cosa que te haya ayudado."
+      ]
     ]
   }
 }

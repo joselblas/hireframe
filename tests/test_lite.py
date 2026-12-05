@@ -138,6 +138,29 @@ class Perspective(unittest.TestCase):
             p = perspective.pick("auto", "silence", "en", avoid=["stoic"], today=date(2026, 1, 1) + timedelta(days=d))
             self.assertNotEqual(p["mode"], "stoic")
 
+    def test_situation_lines_used(self):
+        lines = perspective.load_lines()
+        for sit, modes in perspective.AUTO.items():
+            for m in modes:
+                if sit == "steady":
+                    continue
+                for lang in ("en", "es"):
+                    self.assertIn(sit + "_" + lang, lines[m], (m, sit, lang))
+        p = perspective.pick("critical", "rejections", "en", today=date(2026, 12, 5))
+        self.assertIn(p["line"], [x[0] for x in lines["critical"]["rejections_en"]])
+
+    def test_auto_skips_all_avoided(self):
+        p = perspective.pick("auto", "silence", "es", avoid=["stoic", "ubuntu", "pragmatist", "taoist"])
+        self.assertNotIn(p["mode"], ["stoic", "ubuntu", "pragmatist", "taoist"])
+
+    def test_settings_avoid_read(self):
+        d = Path(tempfile.mkdtemp())
+        (d / "settings.json").write_text('{"philosophy": "ikigai", "avoid": ["stoic"]}', encoding="utf-8")
+        cfg = hfcore.settings(d, dict(hfcore.DEFAULTS))
+        self.assertEqual(cfg["PHILOSOPHY"], "ikigai")
+        self.assertEqual(cfg["AVOID"], "stoic")
+        shutil.rmtree(d)
+
     def test_off(self):
         self.assertIsNone(perspective.pick("off", "steady"))
 
