@@ -61,7 +61,7 @@ Key: **Yes** works today. **By hand** you do it with hireframe's help. **To buil
 
 ### P1: before testing with friends
 
-Status on 5 December 2026: 1 to 5 built and tested with sample data. Left: the illustrated setup page still shows the old flow.
+Status on 5 December 2026: 1 to 5 built and tested with sample data, and the illustrated setup page shows the five paths.
 
 1. **Choose a path at install, in plain words.** One question, "What do you have?", with the five paths, their cost and what you will do yourself. The installer already detects what is there; it needs to explain it and recommend one. The setup page shows the same five paths.
 2. **Onboarding without an agent (cases 2 and 3).** `hireframe start --chat` and a dashboard button: it prepares a text to paste into any free chat, with your CV and the onboarding instructions. You paste the answer back into the dashboard, see and confirm each fact, and hireframe saves `career-context.md`, `profile.yml` and a proposed `sources.csv`.

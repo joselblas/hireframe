@@ -61,7 +61,7 @@ Leyenda: **Sí** funciona hoy. **A mano** lo haces tú con ayuda de hireframe. *
 
 ### P1: antes de probar con amigos
 
-Estado a 5 de diciembre de 2026: del 1 al 5 hechos y probados con datos de prueba. Falta: la página ilustrada de instalación todavía muestra el flujo antiguo.
+Estado a 5 de diciembre de 2026: del 1 al 5 hechos y probados con datos de prueba, y la página ilustrada de instalación ya muestra los cinco caminos.
 
 1. **Elegir camino al instalar, en palabras llanas.** Una sola pregunta, "¿Qué tienes?", con los cinco caminos, su coste y lo que harás tú. El instalador ya detecta lo que hay; falta explicarlo y recomendar uno. La página de instalación con los mismos cinco caminos.
 2. **Onboarding sin agente (casos 2 y 3).** `hireframe start --chat` y un botón en el panel: prepara un texto para pegar en cualquier chat gratis con tu CV y las instrucciones de onboarding. Pegas la respuesta en el panel, ves cada dato y lo confirmas, y hireframe guarda `career-context.md`, `profile.yml` y una propuesta de `sources.csv`.
