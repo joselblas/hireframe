@@ -135,4 +135,4 @@ Inspired by [career-ops](https://github.com/career-ops-hq/career-ops), which tak
 
 MIT license. See `LICENSE`. Formerly `jobops-kit`: if you installed `jobops-` or `faind-` skills, remove them; your private folder keeps working.
 
-[Contributing](CONTRIBUTING.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Security](SECURITY.md) · [Accessibility](ACCESSIBILITY.md) · [Audit, December 2026](docs/audit-2026-12.md)
+[Contributing](CONTRIBUTING.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Security](SECURITY.md) · [Accessibility](ACCESSIBILITY.md) · [Audit, December 2026](docs/audit-2026-12.md) · [Use cases](docs/use-cases.md)

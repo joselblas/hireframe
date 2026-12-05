@@ -135,4 +135,4 @@ Inspirado en [career-ops](https://github.com/career-ops-hq/career-ops), que sigu
 
 Licencia MIT. Ver `LICENSE`. Antes se llamaba `jobops-kit`: si instalaste skills `jobops-` o `faind-`, quítalas; tu carpeta privada sigue funcionando.
 
-[Contribuir](CONTRIBUTING.md) · [Código de conducta](CODE_OF_CONDUCT.md) · [Seguridad](SECURITY.md) · [Accesibilidad](ACCESSIBILITY.md) · [Auditoría, diciembre 2026](docs/audit-2026-12.md)
+[Contribuir](CONTRIBUTING.md) · [Código de conducta](CODE_OF_CONDUCT.md) · [Seguridad](SECURITY.md) · [Accesibilidad](ACCESSIBILITY.md) · [Auditoría, diciembre 2026](docs/audit-2026-12.md) · [Casos de uso](docs/use-cases.es.md)
