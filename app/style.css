@@ -13,6 +13,7 @@
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --gutter: clamp(16px, 3vw, 40px);
   --caution: #8a4b00; --caution-soft: #fff1dc;
+  --gold: #8A5D0A; --gold-fill: #C8962E; --gold-soft: #FBF4E4; --gold-line: #DFC27D;
   --shadow-pop: 0 12px 32px rgba(15, 32, 41, .16);
   --space-unit: 4px;
   --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 20px; --s-6: 24px; --s-7: 32px; --s-8: 48px; --s-9: 64px;
@@ -31,6 +32,7 @@
   --calm: #A9CDD4; --calm-soft: #14323A; --aqua: #A9CDD4;
   --shadow: 0 10px 30px -14px rgba(0, 0, 0, .7);
   --caution: #ffc875; --caution-soft: #3a2a10;
+  --gold: #E2BA6B; --gold-fill: #D6AA58; --gold-soft: #2A2416; --gold-line: #6B5528;
   --shadow-pop: 0 12px 32px rgba(0, 0, 0, .55);
   color-scheme: dark;
 }
@@ -492,3 +494,34 @@ li.b-row { position: relative; }
 .pv .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .pv-inline { margin-top: 16px; }
 @media (max-width: 900px) { .pv-grid { grid-template-columns: 1fr; } .pv-head .pv-more { margin-left: 0; } }
+
+/* Dreams */
+.heart-btn {
+  display: inline-grid;
+  place-items: center;
+  min-width: var(--target);
+  min-height: var(--target);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+.heart-btn:hover { background: var(--gold-soft); color: var(--gold); }
+.heart-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; transition: fill var(--dur-1) var(--ease), color var(--dur-1) var(--ease); }
+.heart-btn[aria-pressed="true"] { color: var(--gold); }
+.heart-btn[aria-pressed="true"] svg { fill: var(--gold-fill); stroke: var(--gold); }
+
+.dreams-strip { border: 1px solid var(--gold-line); background: var(--surface-raised); }
+.dreams-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+.dreams-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.dream-card { border: 1px solid var(--line); border-radius: var(--r-sm); padding: 16px; background: var(--surface); display: grid; gap: 8px; align-content: start; }
+.dream-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.dream-card h3 { font-size: 18px; line-height: 1.2; }
+.dream-why { font-size: 14px; color: var(--ink); background: var(--gold-soft); border-left: 3px solid var(--gold-fill); padding: 8px 12px; border-radius: 0 var(--r-sm) var(--r-sm) 0; }
+.dream-meta { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; font-size: 13px; color: var(--ink-muted); }
+.dream-form { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); display: grid; gap: 12px; }
+.dream-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.dream-form label { display: grid; gap: 4px; font-size: 13px; color: var(--ink-muted); }
+.dream-form input, .dream-form textarea { font: inherit; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface-raised); color: var(--ink); }

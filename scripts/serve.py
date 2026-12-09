@@ -51,8 +51,8 @@ DEFAULT_DATA = Path.home() / "Documents" / "hireframe-private"
 DEFAULT_PORT = 8765
 
 READABLE = ("tracker.csv", "proposals.csv", "fit-proposals.csv", "career-vault.md", "hooks.csv",
-            "today.json", "activity.csv", "shortlist.csv", "candidates.csv", "settings.json")
-WRITABLE = ("tracker.csv", "settings.json")
+            "today.json", "activity.csv", "shortlist.csv", "candidates.csv", "settings.json", "dreams.csv")
+WRITABLE = ("tracker.csv", "settings.json", "dreams.csv")
 BACKUP = re.compile(r"^tracker\.before-dashboard-\d{4}-\d{2}-\d{2}\.csv$")
 STATIC = {"/app/": REPO / "app", "/design/brand/assets/": REPO / "design" / "brand" / "assets"}
 MAX_BODY = 5 * 1024 * 1024

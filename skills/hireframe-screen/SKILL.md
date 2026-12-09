@@ -101,3 +101,10 @@ Using the score: 4.0 and above, recommend and tailor a CV. 3.0 to 3.9, present w
 ## Tracker row
 
 Columns: `date_found,company,role,source,score,gate_result,status,date_applied,date_outcome,outcome,notes,domain,skill,level,evidence,terms,cv_version,portfolio_lead,url`. One row per listing, always, failures included. Put the URL checked and the date in notes.
+
+## Dreams (propose, never decide)
+
+- When the person writes things like "dream job", "trabajo de mis sueños", "I've always followed...", or "this is the one", ask once: "Mark this as a dream?" (ES: "¿Lo marcamos como un sueño?").
+- Only set `dream=1` in `tracker.csv` (or add the company to `dreams.csv`) after an explicit yes.
+- Ask for the `why` in their own words and store it unedited in `dream_why` (or `why` in `dreams.csv`).
+- Allow marking a company as a dream in `dreams.csv` even when it has no open role.

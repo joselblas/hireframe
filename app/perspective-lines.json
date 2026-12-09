@@ -106,6 +106,78 @@
         "¿Qué harías distinto si el resultado no importara?",
         "Ensaya una respuesta en voz alta, como si no importara."
       ]
+    ],
+    "dream_marked_en": [
+      [
+        "You chose this place for a reason. That reason is yours; whether they have an opening today is not.",
+        "What part of your why can you practice in your next role anywhere?",
+        "Write one line on why this company matters, then check two other leads today."
+      ],
+      [
+        "Wanting a specific outcome is natural. Putting all your calm on one door is optional.",
+        "What stays in your hands if this role takes months or never opens?",
+        "Keep your daily pace steady while this company stays on your watch list."
+      ]
+    ],
+    "dream_marked_es": [
+      [
+        "Elegiste este sitio por una razón. Esa razón es tuya; que tengan vacante hoy, no.",
+        "¿Qué parte de tu porqué puedes practicar en cualquier buen puesto?",
+        "Escribe una línea sobre por qué te importa esta empresa y revisa otras dos ofertas hoy."
+      ],
+      [
+        "Querer un resultado concreto es natural. Poner toda tu calma en una sola puerta es opcional.",
+        "¿Qué sigue en tus manos si este puesto tarda meses o no se abre?",
+        "Mantén tu ritmo diario mientras esta empresa sigue en vigilancia."
+      ]
+    ],
+    "dream_waiting_en": [
+      [
+        "You sent your best work. Their timeline, their inbox and their decision are not yours.",
+        "What is the next concrete step on another role that is still in your hands?",
+        "Close the status page and work on one other application today."
+      ],
+      [
+        "Waiting feels active because you care, but nothing changes by refreshing.",
+        "Where can you put today's energy where it actually moves something?",
+        "Pick one non-dream lead and move it one step forward."
+      ]
+    ],
+    "dream_waiting_es": [
+      [
+        "Enviaste tu mejor trabajo. Sus plazos, su bandeja y su decisión no son tuyos.",
+        "¿Cuál es el siguiente paso concreto en otra oferta que sí está en tus manos?",
+        "Cierra la página de estado y avanza hoy con otra candidatura."
+      ],
+      [
+        "Esperar parece activo porque te importa, pero actualizar la página no cambia nada.",
+        "¿Dónde puedes poner la energía de hoy para que sí mueva algo?",
+        "Elige una oferta que no sea sueño y adelántala un paso."
+      ]
+    ],
+    "dream_rejected_en": [
+      [
+        "A no from a place you wanted is data about one moment, not a verdict on your craft. The company stays on your watch list.",
+        "What part of this application was yours, and what part belonged to their timing?",
+        "Keep the company on your dreams list and send one steady application elsewhere today."
+      ],
+      [
+        "You cannot control their hiring committee. You can control whether this closes your week.",
+        "What would a calm next move look like today?",
+        "Log what you learned in one line, then move to the next open role."
+      ]
+    ],
+    "dream_rejected_es": [
+      [
+        "Un no de un sitio que querías es un dato de un momento, no un veredicto sobre tu oficio. La empresa sigue en tu lista de vigilancia.",
+        "¿Qué parte de esta candidatura fue tuya y qué parte fue su momento?",
+        "Mantén la empresa en tu lista de sueños y envía hoy una candidatura firme en otro sitio."
+      ],
+      [
+        "No controlas su comité de selección. Sí controlas si esto te cierra la semana.",
+        "¿Cuál sería un siguiente paso sereno hoy?",
+        "Anota lo aprendido en una línea y pasa a la siguiente oferta abierta."
+      ]
     ]
   },
   "ikigai": {
@@ -214,6 +286,78 @@
         "¿En qué tipo de empresa te sentirías orgulloso de trabajar?",
         "Nombra tres y añade sus páginas de empleo como fuentes."
       ]
+    ],
+    "dream_marked_en": [
+      [
+        "A dream company names what you value. The work itself can live in more than one team.",
+        "Which exact part of their work drew you in?",
+        "Name two other teams doing similar work and add them to your sources."
+      ],
+      [
+        "Your why is a compass, not a single address.",
+        "What problem do you want to spend your week solving?",
+        "Use your why line to filter today's shortlist."
+      ]
+    ],
+    "dream_marked_es": [
+      [
+        "Una empresa sueño pone nombre a lo que valoras. El trabajo en sí puede existir en más de un equipo.",
+        "¿Qué parte exacta de su trabajo te atrajo?",
+        "Nombra otros dos equipos que hagan un trabajo parecido y añádelos a tus fuentes."
+      ],
+      [
+        "Tu porqué es una brújula, no una única dirección.",
+        "¿Qué problema quieres pasar la semana resolviendo?",
+        "Usa tu línea de porqué para filtrar la lista de hoy."
+      ]
+    ],
+    "dream_waiting_en": [
+      [
+        "The qualities you want in this role are real whether this reply comes tomorrow or next month.",
+        "Which other open role on your list shares at least two of those qualities?",
+        "Give that other role 25 minutes of real attention today."
+      ],
+      [
+        "A dream application is one seed. Keep watering the rest of the garden.",
+        "What kind of work would still feel worthwhile if this one stays silent?",
+        "Review your active leads and pick one to tailor today."
+      ]
+    ],
+    "dream_waiting_es": [
+      [
+        "Las cualidades que buscas en este puesto son reales, llegue la respuesta mañana o el mes que viene.",
+        "¿Qué otra oferta abierta de tu lista comparte al menos dos de esas cualidades?",
+        "Dedícale hoy 25 minutos reales a esa otra oferta."
+      ],
+      [
+        "Una candidatura sueño es una semilla. Sigue regando el resto del huerto.",
+        "¿Qué tipo de trabajo seguiría valiendo la pena si esta se queda en silencio?",
+        "Revisa tus ofertas activas y elige una para adaptar hoy."
+      ]
+    ],
+    "dream_rejected_en": [
+      [
+        "The door closed for now; the work you care about did not disappear. The company stays on your watch list.",
+        "What did this role represent that you can look for elsewhere this week?",
+        "Find one other company solving the same problem and log it."
+      ],
+      [
+        "Missing one team does not mean missing your craft.",
+        "Which part of your why still feels true today?",
+        "Carry that exact criterion into your next search."
+      ]
+    ],
+    "dream_rejected_es": [
+      [
+        "Esa puerta se cerró por ahora; el trabajo que te importa no desapareció. La empresa sigue en tu lista de vigilancia.",
+        "¿Qué representaba este puesto que puedas buscar en otro sitio esta semana?",
+        "Encuentra otra empresa que resuelva el mismo problema y regístrala."
+      ],
+      [
+        "No entrar en un equipo no borra tu oficio.",
+        "¿Qué parte de tu porqué sigue siendo cierta hoy?",
+        "Lleva ese mismo criterio a tu próxima búsqueda."
+      ]
     ]
   },
   "critical": {
@@ -273,6 +417,78 @@
         "Un rechazo te dice que el puesto fue para otra persona. No te dice por qué.",
         "¿Qué explicación estás dando por hecha, y qué otra podría haber?",
         "Pide a una de esas empresas una línea de feedback. Si no contestan, también es una respuesta."
+      ]
+    ],
+    "dream_marked_en": [
+      [
+        "A strong preference can make one role look like the only fit. Check the evidence.",
+        "What are three concrete things you like here, and where else do they exist?",
+        "List two comparable companies before you finish today."
+      ],
+      [
+        "Notice the difference between admiring a brand and fitting the daily job.",
+        "What would make this role a poor fit if you looked closer?",
+        "Check the gates on this company's posting just like any other."
+      ]
+    ],
+    "dream_marked_es": [
+      [
+        "Una preferencia fuerte puede hacer que un puesto parezca el único encaje. Comprueba los datos.",
+        "¿Qué tres cosas concretas te gustan aquí y dónde más existen?",
+        "Anota dos empresas comparables antes de terminar hoy."
+      ],
+      [
+        "Distingue entre admirar una marca y encajar en el trabajo diario.",
+        "¿Qué haría que este puesto fuera un mal encaje si miraras más cerca?",
+        "Pasa los filtros a esta empresa igual que a cualquier otra."
+      ]
+    ],
+    "dream_waiting_en": [
+      [
+        "A sample of one tells you nothing about your odds. Keep the sample moving.",
+        "Are you treating this wait as a verdict when it is just a queue?",
+        "Check how many other active roles you have and move one today."
+      ],
+      [
+        "Tunnel vision shrinks your options while you wait.",
+        "What else is open this week that scores 4 or higher?",
+        "Pick the top non-dream lead and decide on it today."
+      ]
+    ],
+    "dream_waiting_es": [
+      [
+        "Una muestra de uno no dice nada sobre tus probabilidades. Mantén la muestra en movimiento.",
+        "¿Estás tratando esta espera como un veredicto cuando solo es una cola?",
+        "Mira cuántas otras ofertas activas tienes y mueve una hoy."
+      ],
+      [
+        "La visión de túnel encoge tus opciones mientras esperas.",
+        "¿Qué más hay abierto esta semana con puntuación de 4 o más?",
+        "Elige la mejor oferta que no sea sueño y decide sobre ella hoy."
+      ]
+    ],
+    "dream_rejected_en": [
+      [
+        "One rejection at a dream company has dozens of possible causes, most of them invisible from outside. Keep them on your watch list.",
+        "What is one concrete gap you can test, and what is pure guesswork?",
+        "Write down one factual note, then return to your regular pipeline."
+      ],
+      [
+        "Do not turn one closed role into a rule about your market value.",
+        "What does the rest of your tracker data actually show?",
+        "Look at your interview rate across all applications, not just this one."
+      ]
+    ],
+    "dream_rejected_es": [
+      [
+        "Un rechazo en una empresa sueño tiene decenas de causas posibles, casi todas invisibles desde fuera. Déjala en tu lista de vigilancia.",
+        "¿Qué brecha concreta puedes comprobar y qué es pura suposición?",
+        "Anota un dato objetivo y vuelve a tu flujo habitual."
+      ],
+      [
+        "No conviertas un puesto cerrado en una regla sobre tu valor en el mercado.",
+        "¿Qué muestran de verdad los datos del resto de tu registro?",
+        "Mira tu tasa de entrevistas en todas las candidaturas, no solo en esta."
       ]
     ]
   },
@@ -357,6 +573,78 @@
         "El volumen da sensación de control. Descansar también es control.",
         "¿Cuándo fue tu último día completo sin búsqueda?",
         "Tómate libre mañana por la tarde. Las ofertas seguirán ahí."
+      ]
+    ],
+    "dream_marked_en": [
+      [
+        "Caring about a company is good. Letting it take over your whole week is not.",
+        "How do you keep your normal rhythm while watching this company?",
+        "Save it to Dreams, then take a clean break when your daily block ends."
+      ],
+      [
+        "A dream on your list should add direction, not pressure.",
+        "What else in your week deserves your attention besides this search?",
+        "Set a clear stop time for job search today."
+      ]
+    ],
+    "dream_marked_es": [
+      [
+        "Que te importe una empresa está bien. Dejar que ocupe toda tu semana, no.",
+        "¿Cómo mantienes tu ritmo normal mientras vigilas esta empresa?",
+        "Guárdala en Sueños y haz una pausa limpia cuando acabe tu bloque diario."
+      ],
+      [
+        "Un sueño en tu lista debería dar dirección, no presión.",
+        "¿Qué más en tu semana merece tu atención aparte de esta búsqueda?",
+        "Fija una hora clara para cerrar la búsqueda hoy."
+      ]
+    ],
+    "dream_waiting_en": [
+      [
+        "Waiting on a high-stakes role drains energy if you stare at it.",
+        "What would make today feel balanced even with no reply?",
+        "Do one small step on another lead, then close the laptop."
+      ],
+      [
+        "Your life is not on hold until one company replies.",
+        "Who or what outside the search can you spend an hour with today?",
+        "Keep your pace steady and step away on time."
+      ]
+    ],
+    "dream_waiting_es": [
+      [
+        "Esperar una candidatura muy deseada agota si te quedas mirándola.",
+        "¿Qué haría que hoy se sintiera equilibrado incluso sin respuesta?",
+        "Haz un paso pequeño en otra oferta y cierra el portátil."
+      ],
+      [
+        "Tu vida no está en pausa hasta que una empresa responda.",
+        "¿Con quién o en qué fuera de la búsqueda puedes pasar una hora hoy?",
+        "Mantén tu ritmo y sal a tu hora."
+      ]
+    ],
+    "dream_rejected_en": [
+      [
+        "A dream rejection takes a real toll. Give yourself room before pushing hard again. The company stays on your watch list.",
+        "What pace can you honestly keep for the next few days?",
+        "Do one light task today, then rest."
+      ],
+      [
+        "You do not have to bounce back at full speed on day two.",
+        "What is the smallest useful step that still respects your energy?",
+        "Keep the company on your dreams list and take a walk without your phone."
+      ]
+    ],
+    "dream_rejected_es": [
+      [
+        "Un rechazo en un sueño pesa de verdad. Date margen antes de volver a apretar. La empresa sigue en tu lista de vigilancia.",
+        "¿Qué ritmo puedes sostener de verdad los próximos días?",
+        "Haz una tarea ligera hoy y descansa."
+      ],
+      [
+        "No tienes que remontar a toda velocidad el segundo día.",
+        "¿Cuál es el paso útil más pequeño que respeta tu energía?",
+        "Deja la empresa en tu lista de sueños y sal a caminar sin el móvil."
       ]
     ]
   },
@@ -466,6 +754,78 @@
         "¿Qué crees ahora mismo sobre el mercado, y cómo lo sabes?",
         "Contrasta una creencia con diez ofertas reales."
       ]
+    ],
+    "dream_marked_en": [
+      [
+        "We know why you like this company. We do not know yet if this is the only place that fits.",
+        "What assumption are you making when you call this 'the one'?",
+        "Write your why in plain words, then test it against two other roles."
+      ],
+      [
+        "Calling a role a dream is a hypothesis about what you will enjoy.",
+        "What would you want to verify in a first call with them?",
+        "Note one question to ask if they reach out, then move on."
+      ]
+    ],
+    "dream_marked_es": [
+      [
+        "Sabemos por qué te gusta esta empresa. Aún no sabemos si es el único sitio que encaja.",
+        "¿Qué estás dando por hecho cuando dices que es 'la definitiva'?",
+        "Escribe tu porqué en palabras llanas y compáralo con otros dos puestos."
+      ],
+      [
+        "Llamar sueño a un puesto es una hipótesis sobre lo que disfrutarás.",
+        "¿Qué querrías comprobar en una primera llamada con ellos?",
+        "Anota una pregunta para hacerles si responden y sigue adelante."
+      ]
+    ],
+    "dream_waiting_en": [
+      [
+        "Waiting feels like information, but silence only tells us they have not answered yet.",
+        "What do you actually know right now, and what are you guessing?",
+        "Move one other active opportunity forward while they decide."
+      ],
+      [
+        "What would you tell a friend who paused their whole search for one pending reply?",
+        "Why does that advice apply here too?",
+        "Pick one other role from Today and review it."
+      ]
+    ],
+    "dream_waiting_es": [
+      [
+        "Esperar parece información, pero el silencio solo dice que aún no han respondido.",
+        "¿Qué sabes de verdad ahora mismo y qué estás imaginando?",
+        "Adelanta otra oportunidad activa mientras deciden."
+      ],
+      [
+        "¿Qué le dirías a una amistad que detuviera toda su búsqueda por una respuesta pendiente?",
+        "¿Por qué ese consejo sirve aquí también?",
+        "Elige otra oferta de Hoy y revísala."
+      ]
+    ],
+    "dream_rejected_en": [
+      [
+        "A no tells us this round ended. It does not tell us why, or what happens next year. Keep them on your dreams list.",
+        "What do we know for sure, and what story are we adding?",
+        "Write one factual line in notes, then look at one other open role."
+      ],
+      [
+        "If this company were off the table for six months, what would you do next?",
+        "What stops you from doing that today?",
+        "Pick one concrete next action from your tracker."
+      ]
+    ],
+    "dream_rejected_es": [
+      [
+        "Un no dice que esta ronda terminó. No dice por qué, ni qué pasará el año que viene. Déjala en tu lista de sueños.",
+        "¿Qué sabemos seguro y qué historia estamos añadiendo?",
+        "Escribe una línea objetiva en notas y mira otra oferta abierta."
+      ],
+      [
+        "Si esta empresa no estuviera disponible en seis meses, ¿qué harías después?",
+        "¿Qué te impide hacerlo hoy?",
+        "Elige una acción concreta de tu registro."
+      ]
     ]
   },
   "pragmatist": {
@@ -574,6 +934,78 @@
         "¿Qué podrías terminar en 20 minutos?",
         "Termínalo ahora y regístralo."
       ]
+    ],
+    "dream_marked_en": [
+      [
+        "A dream company is a useful signal. Turn it into a repeatable search rule.",
+        "What traits make this company a dream, and how can you search for those traits elsewhere?",
+        "Add one new source or search term based on your why."
+      ],
+      [
+        "Do not wait passively for one page to update.",
+        "What small experiment can you run this week to find similar teams?",
+        "Test one new query and log what comes back."
+      ]
+    ],
+    "dream_marked_es": [
+      [
+        "Una empresa sueño es una señal útil. Conviértela en una regla de búsqueda repetible.",
+        "¿Qué rasgos hacen que esta empresa sea un sueño y cómo puedes buscarlos en otros sitios?",
+        "Añade una fuente o término de búsqueda nuevo basado en tu porqué."
+      ],
+      [
+        "No esperes de brazos cruzados a que se actualice una sola página.",
+        "¿Qué pequeño experimento puedes probar esta semana para encontrar equipos parecidos?",
+        "Prueba una búsqueda nueva y registra qué sale."
+      ]
+    ],
+    "dream_waiting_en": [
+      [
+        "While one variable is locked in their queue, keep testing the others.",
+        "Which active lead can you advance in the next 20 minutes?",
+        "Send one follow-up or tailor one CV for another role today."
+      ],
+      [
+        "A single pending application is not a pipeline.",
+        "What is the next highest-fit role you have not acted on yet?",
+        "Open it and take the next step now."
+      ]
+    ],
+    "dream_waiting_es": [
+      [
+        "Mientras una variable está bloqueada en su cola, sigue probando las demás.",
+        "¿Qué oferta activa puedes adelantar en los próximos 20 minutos?",
+        "Envía un seguimiento o adapta un CV para otro puesto hoy."
+      ],
+      [
+        "Una sola candidatura pendiente no es un flujo.",
+        "¿Cuál es el siguiente puesto con mejor encaje en el que aún no has actuado?",
+        "Ábrelo y da el siguiente paso ahora."
+      ]
+    ],
+    "dream_rejected_en": [
+      [
+        "Treat this rejection as one data point, not the end of the company on your watch list.",
+        "If you want to be ready if they open again, what one thing would you strengthen?",
+        "Note one skill or case study to sharpen, then apply to one other role today."
+      ],
+      [
+        "Change one variable in your next round rather than dwelling on this one.",
+        "What is the next small test you can run this week?",
+        "Pick one fitting role and submit a clean application."
+      ]
+    ],
+    "dream_rejected_es": [
+      [
+        "Trata este rechazo como un dato más, no como el fin de la empresa en tu lista de vigilancia.",
+        "Si quieres estar listo cuando vuelvan a abrir, ¿qué única cosa reforzarías?",
+        "Anota una habilidad o caso de estudio para pulir y preséntate a otro puesto hoy."
+      ],
+      [
+        "Cambia una variable en tu siguiente ronda en lugar de darle vueltas a esta.",
+        "¿Cuál es la siguiente prueba pequeña que puedes hacer esta semana?",
+        "Elige un puesto que encaje y envía una candidatura limpia."
+      ]
     ]
   },
   "epicurean": {
@@ -633,6 +1065,78 @@
         "Preocuparse por el futuro le roba al presente sin cambiar el futuro.",
         "¿Cómo sería hoy una tarde tranquila?",
         "Tenla. Después, una candidatura."
+      ]
+    ],
+    "dream_marked_en": [
+      [
+        "Notice what you actually want from this company: good work, calm days, real people.",
+        "Are you chasing a name, or the daily life it represents?",
+        "Keep the company on your list and protect a quiet hour tonight."
+      ],
+      [
+        "Ambition is fine when it does not steal your peace.",
+        "What simple part of today can you enjoy regardless of this role?",
+        "Mark the dream, then step away from job boards for a bit."
+      ]
+    ],
+    "dream_marked_es": [
+      [
+        "Fíjate en lo que de verdad quieres de esta empresa: buen trabajo, días tranquilos, gente real.",
+        "¿Persigues un nombre o el día a día que representa?",
+        "Guarda la empresa en tu lista y protege una hora tranquila esta tarde."
+      ],
+      [
+        "La ambición está bien cuando no te roba la calma.",
+        "¿Qué parte sencilla de hoy puedes disfrutar al margen de este puesto?",
+        "Marca el sueño y aléjate un rato de los portales."
+      ]
+    ],
+    "dream_waiting_en": [
+      [
+        "Waiting on a big hope makes every notification feel heavy.",
+        "What simple, non-work pleasure can you plan for today?",
+        "Move one other lead forward, then close your inbox until tomorrow."
+      ],
+      [
+        "Status and brand names fade; how your week feels matters more.",
+        "Who can you talk to today about something other than job hunting?",
+        "Send a message to a friend and take a real break."
+      ]
+    ],
+    "dream_waiting_es": [
+      [
+        "Esperar una gran ilusión hace que cada notificación pese.",
+        "¿Qué placer sencillo, fuera del trabajo, puedes planear para hoy?",
+        "Adelanta otra oferta y cierra el correo hasta mañana."
+      ],
+      [
+        "El estatus y las marcas pasan; cómo se siente tu semana importa más.",
+        "¿Con quién puedes hablar hoy de algo que no sea buscar trabajo?",
+        "Escribe a una amistad y haz una pausa real."
+      ]
+    ],
+    "dream_rejected_en": [
+      [
+        "A closed door at a place you admired stings. Let your evening be simple and kind. The company stays on your watch list.",
+        "What helps you feel grounded when a big hope misses?",
+        "Step away from screens tonight and eat something good with someone you like."
+      ],
+      [
+        "You are more than one company's decision.",
+        "What small comfort is right in front of you today?",
+        "Leave the watch list as it is and give yourself a quiet evening."
+      ]
+    ],
+    "dream_rejected_es": [
+      [
+        "Una puerta cerrada en un sitio que admirabas escuece. Haz que tu tarde sea sencilla y amable. La empresa sigue en tu lista de vigilancia.",
+        "¿Qué te ayuda a tocar tierra cuando falla una gran ilusión?",
+        "Aléjate de las pantallas esta noche y cena algo bueno con alguien que aprecies."
+      ],
+      [
+        "Eres mucho más que la decisión de una sola empresa.",
+        "¿Qué pequeño alivio tienes justo delante hoy?",
+        "Deja la lista de vigilancia tal cual y date una tarde tranquila."
       ]
     ]
   },
@@ -742,6 +1246,78 @@
         "¿Cuál es el paso más pequeño para volver a la búsqueda?",
         "Abre Hoy y lee una oferta. Es suficiente."
       ]
+    ],
+    "dream_marked_en": [
+      [
+        "Mark the dream company, then let it sit like a seed in the ground.",
+        "What is the easiest right step you can take on your search today?",
+        "Do one small, clear task on another role without forcing it."
+      ],
+      [
+        "Do not push on a door that has no handle yet.",
+        "Where is the path actually open right now?",
+        "Check today's shortlist for roles that are already hiring."
+      ]
+    ],
+    "dream_marked_es": [
+      [
+        "Marca la empresa sueño y déjala reposar como una semilla en la tierra.",
+        "¿Cuál es el paso correcto más fácil que puedes dar hoy en tu búsqueda?",
+        "Haz una tarea pequeña y clara en otro puesto sin forzarlo."
+      ],
+      [
+        "No empujes una puerta que aún no tiene picaporte.",
+        "¿Dónde está abierto el camino ahora mismo?",
+        "Mira la lista de hoy para ver qué puestos ya están contratando."
+      ]
+    ],
+    "dream_waiting_en": [
+      [
+        "You cannot hurry a river by pulling on it. Let their process take its time.",
+        "What moves easily today without waiting on anyone?",
+        "Pick one open role and take the next simple step."
+      ],
+      [
+        "When one path slows down, flow around it.",
+        "Which other lead in your tracker is ready for a light touch?",
+        "Do that one easy thing, then stop."
+      ]
+    ],
+    "dream_waiting_es": [
+      [
+        "No puedes apurar un río tirando de él. Deja que su proceso siga su curso.",
+        "¿Qué se mueve hoy con facilidad sin esperar a nadie?",
+        "Elige una oferta abierta y da el siguiente paso sencillo."
+      ],
+      [
+        "Cuando un camino se frena, rodéalo.",
+        "¿Qué otra oferta de tu registro está lista para un toque ligero?",
+        "Haz esa cosa fácil y para."
+      ]
+    ],
+    "dream_rejected_en": [
+      [
+        "The season for this role passed; the company stays on your watch list for the next one.",
+        "What is the gentlest useful thing you can do next?",
+        "Close the rejection mail and do one small task on another lead."
+      ],
+      [
+        "Do not fight a closed outcome. Save your strength for open ground.",
+        "Where is there already momentum in your search?",
+        "Follow up on one active conversation today."
+      ]
+    ],
+    "dream_rejected_es": [
+      [
+        "La temporada de este puesto pasó; la empresa sigue en tu lista de vigilancia para la siguiente.",
+        "¿Qué es lo más suave y útil que puedes hacer ahora?",
+        "Cierra el correo de rechazo y haz una tarea pequeña en otra oferta."
+      ],
+      [
+        "No luches contra un resultado cerrado. Guarda fuerzas para terreno abierto.",
+        "¿Dónde hay ya movimiento en tu búsqueda?",
+        "Haz seguimiento de una conversación activa hoy."
+      ]
     ]
   },
   "existentialist": {
@@ -826,6 +1402,78 @@
         "¿Qué harás esta semana pase lo que pase?",
         "Escríbelo y hazlo lo primero."
       ]
+    ],
+    "dream_marked_en": [
+      [
+        "A dream company does not define you; what you choose to build next does.",
+        "If you could not work there, what would you choose to do anyway?",
+        "Write that down, then pick one role today that lets you do it."
+      ],
+      [
+        "You are choosing your direction, not waiting to be picked.",
+        "What makes this work yours?",
+        "Keep the dream marked and take one deliberate action today."
+      ]
+    ],
+    "dream_marked_es": [
+      [
+        "Una empresa sueño no te define; lo que eliges construir después, sí.",
+        "Si no pudieras trabajar ahí, ¿qué elegirías hacer de todas formas?",
+        "Escríbelo y elige hoy un puesto que te permita hacerlo."
+      ],
+      [
+        "Tú eliges tu dirección, no esperas a que te escojan.",
+        "¿Qué hace que este trabajo sea tuyo?",
+        "Deja marcado el sueño y da un paso deliberado hoy."
+      ]
+    ],
+    "dream_waiting_en": [
+      [
+        "Waiting hands your agency to someone else's inbox. Take it back.",
+        "What do you choose to do with today while they decide?",
+        "Pick one other application or project and move it forward."
+      ],
+      [
+        "Your search is what you do today, not what one company decides next month.",
+        "What is your next deliberate move?",
+        "Act on one non-dream lead before you finish."
+      ]
+    ],
+    "dream_waiting_es": [
+      [
+        "Esperar entrega tu iniciativa a la bandeja de otra persona. Recupérala.",
+        "¿Qué eliges hacer con el día de hoy mientras deciden?",
+        "Elige otra candidatura o proyecto y adelántalo."
+      ],
+      [
+        "Tu búsqueda es lo que haces hoy, no lo que una empresa decida el mes que viene.",
+        "¿Cuál es tu siguiente movimiento deliberado?",
+        "Actúa sobre una oferta que no sea sueño antes de terminar."
+      ]
+    ],
+    "dream_rejected_en": [
+      [
+        "They said no to one application. You still choose what comes next. The company stays on your watch list.",
+        "What kind of work do you choose to keep pursuing this week?",
+        "Pick one open role that matches your standards and apply."
+      ],
+      [
+        "A rejection is an external fact; your next choice is yours.",
+        "Who do you want to be in the next step of this search?",
+        "Make one clean, unhurried move today."
+      ]
+    ],
+    "dream_rejected_es": [
+      [
+        "Dijeron no a una candidatura. Tú sigues eligiendo qué viene después. La empresa sigue en tu lista de vigilancia.",
+        "¿Qué tipo de trabajo eliges seguir buscando esta semana?",
+        "Elige un puesto abierto a la altura de tus criterios y preséntate."
+      ],
+      [
+        "Un rechazo es un hecho externo; tu próxima elección es tuya.",
+        "¿Quién quieres ser en el siguiente paso de esta búsqueda?",
+        "Haz hoy un movimiento limpio y sin prisas."
+      ]
     ]
   },
   "ubuntu": {
@@ -886,6 +1534,98 @@
         "¿Con quién que también busca trabajo podrías hablar esta semana?",
         "Escríbele y comparte una cosa que te haya ayudado."
       ]
+    ],
+    "dream_marked_en": [
+      [
+        "People inside a dream company are often easier to reach than a careers form.",
+        "Who in your network knows someone there, or works in a similar team?",
+        "Note one person you could ask for a 15-minute chat, without pitching."
+      ],
+      [
+        "A search works better through people than through portals alone.",
+        "Who else cares about the same craft you wrote in your why?",
+        "Reach out to one peer this week."
+      ]
+    ],
+    "dream_marked_es": [
+      [
+        "La gente dentro de una empresa sueño suele ser más accesible que un formulario.",
+        "¿Quién de tu red conoce a alguien allí o trabaja en un equipo parecido?",
+        "Anota una persona a la que pedir una charla de 15 minutos, sin venderte."
+      ],
+      [
+        "Una búsqueda funciona mejor a través de personas que solo por portales.",
+        "¿Quién más valora el mismo oficio que escribiste en tu porqué?",
+        "Escribe a un colega esta semana."
+      ]
+    ],
+    "dream_waiting_en": [
+      [
+        "Do not sit alone with a pending dream application.",
+        "Who can you talk to today, either about another lead or just to clear your head?",
+        "Send one message to a person, not a form, today."
+      ],
+      [
+        "Other people remind you that there is more than one good team.",
+        "Who in your circle knows what you do well?",
+        "Ask one trusted person if they know of an open role."
+      ]
+    ],
+    "dream_waiting_es": [
+      [
+        "No te quedes a solas con una candidatura sueño pendiente.",
+        "¿Con quién puedes hablar hoy, sobre otra oferta o simplemente para despejarte?",
+        "Envía hoy un mensaje a una persona, no a un formulario."
+      ],
+      [
+        "Otras personas te recuerdan que hay más de un buen equipo.",
+        "¿Quién de tu círculo sabe lo que haces bien?",
+        "Pregunta a alguien de confianza si conoce alguna vacante."
+      ]
+    ],
+    "dream_rejected_en": [
+      [
+        "You do not have to carry a tough no by yourself. The company stays on your watch list.",
+        "Who is one person you can tell honestly that this one stung?",
+        "Send a short message to a friend or peer today, then take a break."
+      ],
+      [
+        "A closed form is not the end of your connections.",
+        "Who else is doing good work in this field that you could learn from?",
+        "Reach out to one person in the field this week."
+      ]
+    ],
+    "dream_rejected_es": [
+      [
+        "No tienes que cargar a solas con un no difícil. La empresa sigue en tu lista de vigilancia.",
+        "¿A qué persona puedes contarle con sinceridad que este dolió?",
+        "Escribe un mensaje breve a una amistad o colega hoy y descansa."
+      ],
+      [
+        "Un formulario cerrado no es el fin de tus vínculos.",
+        "¿Quién más hace buen trabajo en este campo de quien puedas aprender?",
+        "Contacta con una persona del sector esta semana."
+      ]
     ]
+  },
+  "_dream_rejected_day1": {
+    "en": [
+      [
+        "That one mattered, and a no hurts. Today is for letting it land, not for fixing it.",
+        "What do you need for the rest of today that has nothing to do with applications?",
+        "Leave the company on your dreams list, close the tab, and step away for today."
+      ]
+    ],
+    "es": [
+      [
+        "Este puesto importaba, y un no duele. Hoy toca dejarlo caer, no arreglarlo.",
+        "¿Qué necesitas para el resto del día que no tenga nada que ver con candidaturas?",
+        "Deja la empresa en tu lista de sueños, cierra la pestaña y desconecta por hoy."
+      ]
+    ]
+  },
+  "_dream_waiting_guard": {
+    "en": "You also have {n} other active opportunities in play. Keep moving them forward; a dream never pauses the search.",
+    "es": "También tienes otras {n} oportunidades activas en marcha. Sigue moviéndolas; un sueño nunca detiene la búsqueda."
   }
 }

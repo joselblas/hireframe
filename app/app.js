@@ -3,7 +3,7 @@
   "use strict";
 
   var DIMS = ["domain", "skill", "level", "evidence", "terms"];
-  var EXTRA = ["cv_version", "portfolio_lead"];
+  var EXTRA = ["cv_version", "portfolio_lead", "dream", "dream_why"];
   var DIM_KEY = { domain: "dim.domain", skill: "dim.skill", level: "dim.level", evidence: "dim.evidence", terms: "dim.terms" };
   var OUTCOMES = ["", "rejected", "rejected-auto", "interview", "offer", "withdrawn", "no-response"];
   var STATUSES = ["found", "gated", "skipped", "tailored", "applied", "closed"];
@@ -279,7 +279,30 @@
   var I3 = {
     "a11y.skip": ["Skip to content", "Saltar al contenido"],
     "a11y.list": ["Scrollable list", "Lista con desplazamiento"],
-    "a11y.fit": ["Listings by score. Choose one to see its fit.", "Ofertas por puntuación. Elige una para ver su encaje."]
+    "a11y.fit": ["Listings by score. Choose one to see its fit.", "Ofertas por puntuación. Elige una para ver su encaje."],
+    "ch.dreams": ["Dreams only", "Solo sueños"],
+    "dr.title": ["Dreams", "Sueños"],
+    "dr.sub": ["High-stakes roles and companies you are watching. A dream never pauses the rest of your search.", "Puestos y empresas clave que sigues de cerca. Un sueño nunca detiene el resto de tu búsqueda."],
+    "dr.empty": ["No dream roles or companies marked yet. Mark a row with the heart in the tracker, or watch a company even before it posts a role.", "Aún no hay puestos ni empresas sueño. Marca una fila con el corazón en el registro, o vigila una empresa aunque aún no tenga vacante."],
+    "dr.add": ["Add dream company", "Añadir empresa sueño"],
+    "dr.co": ["Company", "Empresa"],
+    "dr.careers": ["Careers URL", "URL de empleo"],
+    "dr.news": ["News / blog URL", "URL de noticias / blog"],
+    "dr.why": ["Why it matters (your words)", "Por qué te importa (tus palabras)"],
+    "dr.watching": ["Watching · no open role yet", "En vigilancia · sin vacante abierta aún"],
+    "dr.next.watch": ["Next: check careers and news pages", "Siguiente: revisar páginas de empleo y noticias"],
+    "dr.next.apply": ["Next: review fit and prepare application", "Siguiente: revisar encaje y preparar candidatura"],
+    "dr.next.wait": ["Next: keep other leads moving while you wait", "Siguiente: seguir moviendo otras ofertas mientras esperas"],
+    "dr.next.rej": ["Kept on your dreams watch list", "Se mantiene en tu lista de sueños"],
+    "dr.wait": ["{n} days waiting", "{n} días esperando"],
+    "dr.heart.on": ["Remove {c} from dreams", "Quitar {c} de sueños"],
+    "dr.heart.off": ["Mark {c} as a dream", "Marcar {c} como sueño"],
+    "dr.careers.link": ["Careers", "Empleo"],
+    "dr.news.link": ["News", "Noticias"],
+    "ps.dream_marked": ["A dream role or company", "Un puesto o empresa sueño"],
+    "ps.dream_waiting": ["Waiting on a dream application", "Esperando respuesta de un sueño"],
+    "ps.dream_rejected": ["A no from a dream role", "Un no de un puesto sueño"],
+    "pm.day1": ["Acknowledgement", "Reconocimiento"]
   };
   for (var i2k in I2) I[i2k] = I2[i2k];
   for (var i3k in I3) I[i3k] = I3[i3k];
@@ -288,7 +311,7 @@
     rows: [], head: [], handle: null, dirty: false, editing: null, selected: null,
     filter: "all", q: "", sortKey: "date_found", sortDir: -1, ref: new Date(), label: "",
     view: "overview", lang: "en", theme: "light", limit: 3, wiz: null, props: [], rev: null, craft: { by: "cv_version", pick: -1 }, fu: { open: -1, lang: "", tone: "", text: "", edited: false }, fb: null, proof: { hooks: null, vault: null, hl: "", vl: "" },
-    today: null, activity: [], settings: null, lines: null, actWho: "all"
+    today: null, activity: [], settings: null, lines: null, actWho: "all", dreams: [], dreamForm: false, dreamsCleared: false
   };
 
   state.dir = null; state.dirName = ""; state.dirState = "none"; state.fstat = {}; state.stale = false; state.trackerMtime = 0; state.backed = ""; state.lastScan = 0; state.scanning = false;
@@ -358,6 +381,8 @@
     o.gated = o.gate.indexOf("fail") === 0;
     o.applied = (r.status || "") === "applied";
     o.outcome = r.outcome || "";
+    o.dream = /^(1|true|yes)$/i.test(String(r.dream || "").trim());
+    o.dreamWhy = r.dream_why || "";
     o.dims = null;
     var vals = DIMS.map(function (d) { return parseFloat(r[d]); });
     if (vals.every(function (v) { return !isNaN(v); })) o.dims = vals;
@@ -388,6 +413,7 @@
     var best = state.rows.filter(function (r) { return r.score != null; }).sort(function (a, b) { return b.score - a.score; })[0];
     state.selected = best || null;
     state.filter = "all"; state.q = ""; state.wiz = null;
+    if (state.isSample && !state.dreamsCleared && window.SAMPLE_DREAMS) loadDreams(window.SAMPLE_DREAMS);
     render();
   }
 
@@ -821,20 +847,21 @@
   }
 
   /* ---------- Tracker ---------- */
-  var CHIPS = [["all", "ch.all"], ["applied", "ch.applied"], ["waiting", "ch.waiting"], ["interview", "ch.interview"], ["rejected", "ch.rejected"], ["silent", "ch.silent"], ["gated", "ch.gated"]];
+  var CHIPS = [["all", "ch.all"], ["dreams", "ch.dreams"], ["applied", "ch.applied"], ["waiting", "ch.waiting"], ["interview", "ch.interview"], ["rejected", "ch.rejected"], ["silent", "ch.silent"], ["gated", "ch.gated"]];
   function viewTracker() {
     var th = [["date_found", "th.found"], ["company", "th.company"], ["role", "th.role"], ["source", "th.source"], ["score", "th.score", "num"], ["state", "th.state"]];
     return '<section class="card"><div class="controls"><div class="chips" role="group" aria-label="Filter">' + CHIPS.map(function (c) {
       return '<button class="chip" type="button" data-act="filter" data-f="' + c[0] + '" aria-pressed="' + (state.filter === c[0]) + '">' + esc(tl(c[1])) + "</button>";
     }).join("") + '</div><input type="search" id="q" placeholder="' + esc(tl("search")) + '" aria-label="' + esc(tl("search")) + '" value="' + esc(state.q) + '"></div><p class="muted" id="count" style="margin-bottom:12px"></p><div class="table-wrap"><table id="table"><thead><tr>' +
-      th.map(function (h) { return '<th class="' + (h[2] || "") + '"' + (state.sortKey === h[0] ? ' aria-sort="' + (state.sortDir > 0 ? "ascending" : "descending") + '"' : "") + '><button type="button" class="th-btn" data-act="sort" data-sort="' + h[0] + '">' + esc(tl(h[1])) + "</button></th>"; }).join("") + '<th><span class="sr">' + esc(tl("btn.edit")) + '</span></th></tr></thead><tbody id="tbody"></tbody></table></div></section>';
+      th.map(function (h) { return '<th class="' + (h[2] || "") + '"' + (state.sortKey === h[0] ? ' aria-sort="' + (state.sortDir > 0 ? "ascending" : "descending") + '"' : "") + '><button type="button" class="th-btn" data-act="sort" data-sort="' + h[0] + '">' + esc(tl(h[1])) + "</button></th>"; }).join("") + '<th><span class="sr">' + esc(tl("dr.title")) + '</span></th><th><span class="sr">' + esc(tl("btn.edit")) + '</span></th></tr></thead><tbody id="tbody"></tbody></table></div></section>';
   }
   function visibleRows() {
     var q = state.q.toLowerCase();
     var rows = state.rows.filter(function (r) {
+      if (state.filter === "dreams" && !r.dream) return false;
       if (state.filter === "applied" && !r.applied) return false;
-      if (state.filter !== "all" && state.filter !== "applied" && r.stateKey !== state.filter) return false;
-      if (q && (r.company + " " + r.role + " " + (r.notes || "") + " " + (r.source || "")).toLowerCase().indexOf(q) < 0) return false;
+      if (state.filter !== "all" && state.filter !== "applied" && state.filter !== "dreams" && r.stateKey !== state.filter) return false;
+      if (q && (r.company + " " + r.role + " " + (r.notes || "") + " " + (r.source || "") + " " + (r.dreamWhy || "")).toLowerCase().indexOf(q) < 0) return false;
       return true;
     });
     var k = state.sortKey, dir = state.sortDir;
@@ -848,12 +875,15 @@
     });
     return rows;
   }
+  function heartSvg() { return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7-4.6-9.2-9C1.1 8.1 3.1 4.5 6.8 4.5c2 0 3.7 1.1 5.2 2.9 1.5-1.8 3.2-2.9 5.2-2.9 3.7 0 5.7 3.6 4 7-2.2 4.4-9.2 9-9.2 9z"/></svg>'; }
   function renderTableBody() {
     var rows = visibleRows();
     $("#count").textContent = t("count", { a: rows.length, b: state.rows.length });
     $("#tbody").innerHTML = rows.map(function (r) {
-      return '<tr class="row"><td class="date">' + esc(r.date_found) + "</td><td>" + esc(r.company) + '</td><td class="muted">' + esc(r.role) + '</td><td class="muted">' + esc(r.source) + '</td><td class="num score num">' + (r.score != null ? r.score.toFixed(1) : "") + "</td><td>" + tagFor(r) + '</td><td><button type="button" class="edit" data-act="edit" data-i="' + state.rows.indexOf(r) + '" aria-label="' + esc(tl("btn.edit") + " " + r.company) + '">' + esc(tl("btn.edit")) + "</button></td></tr>";
-    }).join("") || '<tr><td colspan="7" class="empty">' + esc(tl("nomatch")) + "</td></tr>";
+      var idx = state.rows.indexOf(r);
+      var hLbl = t(r.dream ? "dr.heart.on" : "dr.heart.off", { c: r.company });
+      return '<tr class="row"><td class="date">' + esc(r.date_found) + "</td><td>" + esc(r.company) + '</td><td class="muted">' + esc(r.role) + '</td><td class="muted">' + esc(r.source) + '</td><td class="num score num">' + (r.score != null ? r.score.toFixed(1) : "") + "</td><td>" + tagFor(r) + '</td><td><button type="button" class="heart-btn" data-act="dream-toggle" data-i="' + idx + '" aria-pressed="' + (!!r.dream) + '" aria-label="' + esc(hLbl) + '">' + heartSvg() + '</button></td><td><button type="button" class="edit" data-act="edit" data-i="' + idx + '" aria-label="' + esc(tl("btn.edit") + " " + r.company) + '">' + esc(tl("btn.edit")) + "</button></td></tr>";
+    }).join("") || '<tr><td colspan="8" class="empty">' + esc(tl("nomatch")) + "</td></tr>";
   }
 
   /* ---------- Steady ---------- */
@@ -1067,24 +1097,53 @@
 
   /* ---------- Today ---------- */
   var PMODES = ["auto", "stoic", "ikigai", "critical", "balance", "socratic", "pragmatist", "epicurean", "taoist", "existentialist", "ubuntu", "off"];
-  var PAUTO = { rejections: ["critical", "pragmatist", "socratic", "balance"], silence: ["stoic", "ubuntu", "pragmatist", "taoist"], overload: ["balance", "taoist", "epicurean", "stoic"], quiet: ["taoist", "existentialist", "ikigai", "pragmatist"], interview: ["stoic", "ikigai", "socratic"], start: ["ikigai", "socratic", "existentialist"], steady: ["ikigai", "critical", "balance", "stoic"] };
+  var PAUTO = { dream_marked: ["ikigai", "socratic", "existentialist", "critical"], dream_waiting: ["stoic", "balance", "pragmatist", "taoist"], dream_rejected: ["balance", "epicurean", "socratic", "stoic"], rejections: ["critical", "pragmatist", "socratic", "balance"], silence: ["stoic", "ubuntu", "pragmatist", "taoist"], overload: ["balance", "taoist", "epicurean", "stoic"], quiet: ["taoist", "existentialist", "ikigai", "pragmatist"], interview: ["stoic", "ikigai", "socratic"], start: ["ikigai", "socratic", "existentialist"], steady: ["ikigai", "critical", "balance", "stoic"] };
   function persMode() { var s = state.settings && state.settings.philosophy; return s || fetchStore("hf.philosophy") || "auto"; }
   function loadLines() {
     if (state.lines || loadLines.busy) return;
     loadLines.busy = true;
     fetch("perspective-lines.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { state.lines = j; loadLines.busy = false; if (state.view === "today" || state.view === "steady") render(); }, function () { loadLines.busy = false; });
   }
+  function dreamContext() {
+    var rows = state.rows || [], now = new Date(), day = 86400000;
+    var todayUtc = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+    var day1 = false, otherActive = 0;
+    rows.forEach(function (r) {
+      var out = (r.outcome || "").toLowerCase(), gate = (r.gate || "").toLowerCase(), st = (r.raw && r.raw.status || "").toLowerCase();
+      if (r.dream) {
+        if (out.indexOf("rejected") === 0 && r.dOutcome) {
+          var dUtc = Date.UTC(r.dOutcome.getUTCFullYear(), r.dOutcome.getUTCMonth(), r.dOutcome.getUTCDate());
+          if (dUtc === todayUtc) day1 = true;
+        }
+      } else {
+        if (gate.indexOf("fail") !== 0 && out.indexOf("rejected") !== 0 && out !== "no-response" && out !== "withdrawn") {
+          if (st === "applied" || st === "shortlisted" || st === "tailored" || st === "new" || st === "found" || out === "interview") otherActive++;
+        }
+      }
+    });
+    return { day1: day1, other_active: otherActive };
+  }
   function persSituation() {
     var rows = state.rows || [];
     if (!rows.length) return (state.today && state.today.perspective && state.today.perspective.situation) || "start";
     var now = new Date(), day = 86400000, wk = now - 7 * day;
+    var dreams = rows.filter(function (r) { return r.dream; });
+    for (var i = 0; i < dreams.length; i++) {
+      if ((dreams[i].outcome || "").indexOf("rejected") === 0 && dreams[i].dOutcome && dreams[i].dOutcome >= wk && dreams[i].dOutcome <= now) return "dream_rejected";
+    }
+    var intv = rows.some(function (r) { return (r.outcome === "interview" || r.outcome === "offer") && r.dOutcome && r.dOutcome >= now - 21 * day; });
+    if (intv) return "interview";
+    for (var j = 0; j < dreams.length; j++) {
+      if ((dreams[j].dApplied || dreams[j].applied) && !dreams[j].outcome) return "dream_waiting";
+    }
+    for (var k = 0; k < dreams.length; k++) {
+      if (!(dreams[k].dApplied || dreams[k].applied) && (dreams[k].outcome || "").indexOf("rejected") !== 0 && !dreams[k].gated) return "dream_marked";
+    }
     var applied = rows.filter(function (r) { return r.dApplied || r.applied; });
     if (!applied.length) return "start";
     var rej = rows.filter(function (r) { return r.outcome.indexOf("rejected") === 0 && r.dOutcome && r.dOutcome >= wk; }).length;
-    var intv = rows.some(function (r) { return (r.outcome === "interview" || r.outcome === "offer") && r.dOutcome && r.dOutcome >= now - 21 * day; });
     var weekApps = applied.filter(function (r) { return r.dApplied && r.dApplied >= wk; }).length;
     var last = 0; rows.forEach(function (r) { if (r.dOutcome && +r.dOutcome > last) last = +r.dOutcome; });
-    if (intv) return "interview";
     if (rej >= 3) return "rejections";
     if (weekApps >= 20) return "overload";
     if (last && (now - last) / day >= 30) return "silence";
@@ -1095,11 +1154,23 @@
   function persPick(sitOver) {
     var mode = persMode();
     if (mode === "off" || !state.lines) return null;
-    var sit = sitOver || persSituation(), avoid = persAvoid(), day = Math.floor(Date.now() / 86400000), chosen = mode;
+    var sit = sitOver || persSituation(), avoid = persAvoid(), now = new Date();
+    var day = Math.floor(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) / 86400000);
+    var lg = state.lang === "es" ? "es" : "en", ctx = dreamContext();
+    if (sit === "dream_rejected" && ctx.day1 && state.lines._dream_rejected_day1) {
+      var dPool = state.lines._dream_rejected_day1[lg] || state.lines._dream_rejected_day1.en;
+      var dx = dPool[day % dPool.length];
+      return { mode: "day1", auto: false, situation: sit, line: dx[0], question: dx[1], action: dx[2] };
+    }
+    var chosen = mode;
     if (mode === "auto") { var order = (PAUTO[sit] || PAUTO.steady).filter(function (m) { return avoid.indexOf(m) < 0; }); if (!order.length) order = PMODES.filter(function (m) { return m !== "auto" && m !== "off" && avoid.indexOf(m) < 0; }); chosen = order.length ? order[day % Math.min(2, order.length)] : "socratic"; }
     var L = state.lines[chosen]; if (!L) return null;
-    var lg = state.lang === "es" ? "es" : "en", pool = L[sit + "_" + lg] || L[lg], x = pool[day % pool.length];
-    return { mode: chosen, auto: mode === "auto", situation: sit, line: x[0], question: x[1], action: x[2] };
+    var pool = L[sit + "_" + lg] || L[lg], x = pool[day % pool.length], act = x[2];
+    if (sit === "dream_waiting" && ctx.other_active > 0 && state.lines._dream_waiting_guard) {
+      var g = state.lines._dream_waiting_guard[lg] || "";
+      if (g) act = act + " " + g.split("{n}").join(String(ctx.other_active));
+    }
+    return { mode: chosen, auto: mode === "auto", situation: sit, line: x[0], question: x[1], action: act };
   }
   function saveSettings(msg) {
     store("hf.philosophy", state.settings.philosophy || "auto"); store("hf.avoid", JSON.stringify(state.settings.avoid || []));
@@ -1113,16 +1184,58 @@
     if (i >= 0) a.splice(i, 1); else a.push(m);
     state.settings.avoid = a; saveSettings(); render();
   }
+  function loadDreams(text) {
+    state.dreams = parseCSV(text).filter(function (d) { return (d.company || "").trim(); }).map(function (d) {
+      return { company: d.company || "", careers_url: d.careers_url || "", news_url: d.news_url || "", why: d.why || "", added: d.added || "" };
+    });
+  }
+  function saveDreams() {
+    if (state.dirState !== "ready" || !state.dir) return;
+    var head = ["company", "careers_url", "news_url", "why", "added"];
+    var txt = [head.join(",")].concat(state.dreams.map(function (d) { return head.map(function (k) { return csvCell(d[k]); }).join(","); })).join("\n") + "\n";
+    state.dir.getFileHandle("dreams.csv", { create: true }).then(function (h) { return writeTo(h, txt); }).catch(function (e) { toast(e && e.message ? e.message : String(e)); });
+  }
+  function dreamsStrip() {
+    var dreamRows = state.rows.filter(function (r) { return r.dream; });
+    var rowCos = {};
+    dreamRows.forEach(function (r) { rowCos[(r.company || "").toLowerCase().trim()] = true; });
+    var watchCos = (state.dreams || []).filter(function (d) { return !rowCos[(d.company || "").toLowerCase().trim()]; });
+    var cards = [];
+    dreamRows.forEach(function (r) {
+      var idx = state.rows.indexOf(r);
+      var waitDays = r.dApplied && !r.outcome ? days(r.dApplied, state.ref) : null;
+      var next = r.stateKey === "rejected" ? tl("dr.next.rej") : (r.applied && !r.outcome ? tl("dr.next.wait") : tl("dr.next.apply"));
+      var hLbl = t("dr.heart.on", { c: r.company });
+      cards.push('<article class="dream-card"><div class="dream-card-top"><div><h3>' + esc(r.role || r.company) + '</h3><p class="muted small">' + esc(r.company) + '</p></div><button type="button" class="heart-btn" data-act="dream-toggle" data-i="' + idx + '" aria-pressed="true" aria-label="' + esc(hLbl) + '">' + heartSvg() + '</button></div>' +
+        '<div class="dream-meta">' + tagFor(r) + (waitDays != null ? '<span>' + esc(t("dr.wait", { n: waitDays })) + '</span>' : '') + '</div>' +
+        '<p class="small muted">' + esc(next) + '</p>' +
+        (r.dreamWhy ? '<blockquote class="dream-why" style="margin:0">' + esc(r.dreamWhy) + '</blockquote>' : '') + '</article>');
+    });
+    watchCos.forEach(function (d, k) {
+      var origIdx = state.dreams.indexOf(d);
+      var hLbl = t("dr.heart.on", { c: d.company });
+      var links = [];
+      if (/^https?:\/\//.test(d.careers_url)) links.push('<a class="btn sm ghost" href="' + esc(d.careers_url) + '" target="_blank" rel="noopener noreferrer">' + esc(tl("dr.careers.link")) + '</a>');
+      if (/^https?:\/\//.test(d.news_url)) links.push('<a class="btn sm ghost" href="' + esc(d.news_url) + '" target="_blank" rel="noopener noreferrer">' + esc(tl("dr.news.link")) + '</a>');
+      cards.push('<article class="dream-card"><div class="dream-card-top"><div><h3>' + esc(d.company) + '</h3><p class="muted small">' + esc(tl("dr.watching")) + '</p></div><button type="button" class="heart-btn" data-act="dream-co-remove" data-i="' + origIdx + '" aria-pressed="true" aria-label="' + esc(hLbl) + '">' + heartSvg() + '</button></div>' +
+        '<p class="small muted">' + esc(tl("dr.next.watch")) + '</p>' +
+        (d.why ? '<blockquote class="dream-why" style="margin:0">' + esc(d.why) + '</blockquote>' : '') +
+        (links.length ? '<div class="dream-meta">' + links.join("") + '</div>' : '') + '</article>');
+    });
+    var form = state.dreamForm ? '<div class="dream-form"><div class="dream-form-grid"><label>' + esc(tl("dr.co")) + '<input id="drCo" required></label><label>' + esc(tl("dr.careers")) + '<input id="drCar" type="url" placeholder="https://"></label><label>' + esc(tl("dr.news")) + '<input id="drNews" type="url" placeholder="https://"></label></div><label>' + esc(tl("dr.why")) + '<textarea id="drWhy" rows="2"></textarea></label><div class="fu-actions"><button class="btn accent" type="button" data-act="dream-form-save">' + esc(tl("btn.save")) + '</button><button class="btn ghost" type="button" data-act="dream-form-cancel">' + esc(tl("btn.cancel")) + '</button></div></div>' : '';
+    var body = cards.length ? '<div class="dreams-grid">' + cards.join("") + '</div>' : '<p class="muted">' + esc(tl("dr.empty")) + '</p>';
+    return '<section class="card c12 dreams-strip" aria-labelledby="dreamsHead"><div class="dreams-head"><div><h2 id="dreamsHead">' + esc(tl("dr.title")) + '</h2><p class="muted small">' + esc(tl("dr.sub")) + '</p></div><button class="btn sm ghost" type="button" data-act="dream-form-open">' + esc(tl("dr.add")) + '</button></div>' + body + form + '</section>';
+  }
   function viewToday() {
     loadLines();
     if (!state.today && state.isSample && state.dirState !== "ready" && window.SAMPLE_TODAY) { try { state.today = JSON.parse(window.SAMPLE_TODAY); state.activity = actObjs(window.SAMPLE_ACTIVITY || ""); } catch (e) { /* ignore */ } }
     var T = state.today;
     if (!T) {
-      return '<div class="grid12">' + persCard("top") + chatOnboardCard() + '<section class="card c12"><p>' + esc(tl("td.none")) + '</p><p class="muted small">' + esc(tl("td.cmd")) + ' <code>hireframe daily</code></p><div class="fd-actions"><button class="btn accent" type="button" data-act="today-sample">' + esc(tl("td.sample")) + "</button></div></section></div>";
+      return '<div class="grid12">' + persCard("top") + dreamsStrip() + chatOnboardCard() + '<section class="card c12"><p>' + esc(tl("td.none")) + '</p><p class="muted small">' + esc(tl("td.cmd")) + ' <code>hireframe daily</code></p><div class="fd-actions"><button class="btn accent" type="button" data-act="today-sample">' + esc(tl("td.sample")) + "</button></div></section></div>";
     }
     var local = T.privacy === "local-only";
     var h = '<p class="muted small" style="margin-bottom:12px">' + esc(t("td.meta", { d: T.generated || T.date, m: T.mode || "", s: T.scorer === "rough" ? tl("td.rough") : (T.scorer || "-"), p: local ? tl("td.local") : tl("td.cloud") })) + "</p>";
-    h += '<div class="grid12">' + persCard("top");
+    h += '<div class="grid12">' + persCard("top") + dreamsStrip();
     if (T.setup_needed) h += '<section class="card c12 callout info"><i>i</i><p>' + esc(tl(srv.token ? "td.setup2" : "td.setup")) + "</p></section>";
     if (T.setup_needed) h += chatOnboardCard();
     var top = T.top || [], body = "";
@@ -1387,7 +1500,7 @@
   }
 
   /* ---------- Edit dialog ---------- */
-  var EDIT_ES = { Company: "Empresa", Role: "Puesto", Source: "Fuente", "Score (1 to 5)": "Puntuación (1 a 5)", Status: "Estado", Outcome: "Resultado", Found: "Encontrada", Applied: "Enviada", "Outcome date": "Fecha del resultado", "Gate result": "Filtro", Domain: "Ámbito", Skills: "Habilidades", Level: "Nivel", Evidence: "Evidencia", Terms: "Condiciones", Notes: "Notas", "CV version": "Versión del CV", "Portfolio lead": "Portafolio principal" };
+  var EDIT_ES = { Company: "Empresa", Role: "Puesto", Source: "Fuente", "Score (1 to 5)": "Puntuación (1 a 5)", Status: "Estado", Outcome: "Resultado", Found: "Encontrada", Applied: "Enviada", "Outcome date": "Fecha del resultado", "Gate result": "Filtro", Domain: "Ámbito", Skills: "Habilidades", Level: "Nivel", Evidence: "Evidencia", Terms: "Condiciones", Notes: "Notas", "CV version": "Versión del CV", "Portfolio lead": "Portafolio principal", "Why it matters (your words)": "Por qué te importa (tus palabras)" };
   function labelsLang() {
     document.querySelectorAll("#editForm label").forEach(function (l) {
       var n = l.firstChild; if (!n || n.nodeType !== 3) return;
@@ -1406,14 +1519,14 @@
     var form = $("#editForm");
     $("#editTitle").textContent = isNew ? tl("edit.new") : f.company;
     $("#editSub").textContent = isNew ? tl("edit.newsub") : f.role;
-    ["company", "role", "source", "date_found", "date_applied", "date_outcome", "gate_result", "score", "notes"].concat(DIMS, EXTRA).forEach(function (k) { if (form.elements[k]) form.elements[k].value = f[k] || ""; });
+    ["company", "role", "source", "date_found", "date_applied", "date_outcome", "gate_result", "score", "notes"].concat(DIMS, EXTRA).forEach(function (k) { if (form.elements[k]) { if (form.elements[k].type === "checkbox") form.elements[k].checked = /^(1|true|yes)$/i.test(String(f[k] || "")); else form.elements[k].value = f[k] || ""; } });
     fillSelect(form.elements.status, STATUSES, f.status || "found");
     fillSelect(form.elements.outcome, OUTCOMES, f.outcome || "");
     labelsLang(); $("#editor").showModal();
   }
   function saveEditor() {
     var form = $("#editForm"), raw = state.editing ? state.editing.raw : {}, isNew = !state.editing;
-    ["company", "role", "source", "date_found", "date_applied", "date_outcome", "gate_result", "score", "status", "outcome", "notes"].concat(DIMS, EXTRA).forEach(function (k) { if (form.elements[k]) raw[k] = form.elements[k].value.trim(); });
+    ["company", "role", "source", "date_found", "date_applied", "date_outcome", "gate_result", "score", "status", "outcome", "notes"].concat(DIMS, EXTRA).forEach(function (k) { if (form.elements[k]) { if (form.elements[k].type === "checkbox") raw[k] = form.elements[k].checked ? "1" : ""; else raw[k] = form.elements[k].value.trim(); } });
     if (raw.outcome && !raw.date_outcome && raw.outcome !== "no-response") raw.date_outcome = todayISO();
     if (raw.status === "applied" && !raw.date_applied) raw.date_applied = todayISO();
     if (isNew) { state.head.forEach(function (h) { if (raw[h] == null) raw[h] = ""; }); state.rows.push(normalise(raw)); }
@@ -1478,8 +1591,8 @@
 
 
   /* ---------- Folder ---------- */
-  var FILES = [["tracker.csv", "tracker"], ["proposals.csv", "props"], ["fit-proposals.csv", "props"], ["career-vault.md", "vault"], ["hooks.csv", "hooks"], ["today.json", "today"], ["activity.csv", "activity"], ["settings.json", "settings"]];
-  var OPTIONAL = { "fit-proposals.csv": 1, "hooks.csv": 1, "today.json": 1, "activity.csv": 1, "settings.json": 1 };
+  var FILES = [["tracker.csv", "tracker"], ["proposals.csv", "props"], ["fit-proposals.csv", "props"], ["career-vault.md", "vault"], ["hooks.csv", "hooks"], ["today.json", "today"], ["activity.csv", "activity"], ["settings.json", "settings"], ["dreams.csv", "dreams"]];
+  var OPTIONAL = { "fit-proposals.csv": 1, "hooks.csv": 1, "today.json": 1, "activity.csv": 1, "settings.json": 1, "dreams.csv": 1 };
   var canDir = typeof window.showDirectoryPicker === "function";
   function idb(mode, fn) {
     return new Promise(function (res, rej) {
@@ -1529,6 +1642,7 @@
           else if (role === "today") { try { state.today = JSON.parse(x.text); } catch (e) { state.today = null; } render(); }
           else if (role === "activity") { state.activity = actObjs(x.text); render(); }
           else if (role === "settings") { try { state.settings = JSON.parse(x.text) || {}; } catch (e) { state.settings = {}; } render(); }
+          else if (role === "dreams") { loadDreams(x.text); render(); }
           else propsChanged = true;
         });
         if (propsChanged) {
@@ -1726,6 +1840,41 @@
     else if (act === "prop-acceptall") { var n = 0; state.props.forEach(function (p) { if (p.status === "pending" && (p.kind === "applied" || p.match >= 0) && !p.bad && applyProp(p)) n++; }); render(); propRemember(); if (n) persist(); }
     else if (act === "pick-file") { var pf = document.getElementById(el.getAttribute("data-target")); if (pf) pf.click(); }
     else if (act === "prop-sample") loadProps(window.SAMPLE_PROPOSALS || "", true);
+    else if (act === "dream-toggle") {
+      var dr = state.rows[i];
+      if (dr) {
+        dr.raw.dream = dr.dream ? "" : "1";
+        state.rows[i] = normalise(dr.raw);
+        state.dirty = true;
+        render();
+        var hb = document.querySelector('.heart-btn[data-act="dream-toggle"][data-i="' + i + '"]');
+        if (hb) hb.focus({ preventScroll: true });
+        persist();
+      }
+    }
+    else if (act === "dream-co-remove") {
+      if (i >= 0 && i < state.dreams.length) {
+        state.dreams.splice(i, 1);
+        state.dreamsCleared = !state.dreams.length;
+        saveDreams();
+        render();
+      }
+    }
+    else if (act === "dream-form-open") { state.dreamForm = !state.dreamForm; render(); var dc = $("#drCo"); if (dc) dc.focus(); }
+    else if (act === "dream-form-cancel") { state.dreamForm = false; render(); }
+    else if (act === "dream-form-save") {
+      var co = ($("#drCo") && $("#drCo").value || "").trim();
+      if (!co) { toast(tl("toast.need")); return; }
+      state.dreams.push({
+        company: co,
+        careers_url: ($("#drCar") && $("#drCar").value || "").trim(),
+        news_url: ($("#drNews") && $("#drNews").value || "").trim(),
+        why: ($("#drWhy") && $("#drWhy").value || "").trim(),
+        added: todayISO()
+      });
+      state.dreamForm = false; state.dreamsCleared = false;
+      saveDreams(); render();
+    }
   });
   document.addEventListener("keydown", function (e) {
     var el = e.target;

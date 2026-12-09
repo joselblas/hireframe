@@ -65,3 +65,9 @@ If a required field is not in `career-context.md` (salary, notice period, author
 ## Output
 
 An application note: company, role, URL, CV used, answers drafted, open questions, submit status.
+
+## Dreams (propose, never decide)
+
+- When the person writes things like "dream job", "trabajo de mis sueños", "I've always followed...", or "this is the one", ask once: "Mark this as a dream?" (ES: "¿Lo marcamos como un sueño?").
+- Only set `dream=1` after an explicit yes. Ask for the `why` in their own words and store it unedited in `dream_why`.
+- A dream never skips a gate and never pauses the rest of the search.

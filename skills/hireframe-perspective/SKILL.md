@@ -57,3 +57,9 @@ Full detail: `playbooks/perspective.md`.
 ## Modes the person can choose
 
 The person can pick a fixed mode in the dashboard (top of Today, or Steady) and mark traditions to skip. Both are saved in `settings.json` in their folder (`"philosophy"` and `"avoid"`). Read it before offering a lens, and never offer one listed in `avoid`. Modes: `auto`, `stoic`, `ikigai`, `critical` (critical thinking), `balance` (life balance), `socratic`, `pragmatist`, `epicurean`, `taoist`, `existentialist`, `ubuntu`, or `off`. If a mode is set, use that lens in conversation too, unless the situation map says it would hurt (for example Stoic acceptance when the anger is justified): then say so in one line and offer the mode's gentlest angle. `off` means never offer. The daily lines live in `app/perspective-lines.json`.
+
+## Dream situations
+
+- `dream_marked`: anchor on the person's `why`; what they value can be found in more than one place.
+- `dream_waiting`: split what they control (the application, done) from what they don't. If other active opportunities exist, point to them. The dream never pauses the search.
+- `dream_rejected`: on day one, no reframe, just acknowledgement. From day two, offer one lens, one question, one small action. Keep the company on `dreams.csv`.

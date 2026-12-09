@@ -74,3 +74,20 @@ Hosted workflow tools can run a daily search, but they have limits that were mea
 - Apply, message, or create accounts.
 - Trust a location, salary or level from an aggregator without the employer's page.
 - Soften a gap to make a lead look better.
+
+## Dream companies (`dreams.csv`)
+
+Some roles appear on a company's own news or careers page before they ever reach a job board. Keep a `dreams.csv` file in `$DATA_DIR` (`company,careers_url,news_url,why,added`).
+
+- `scout_feeds.py` checks `careers_url` and `news_url` for every dream company on each daily run.
+- New postings found there still go through the normal gates on the employer's own page. A dream never skips a gate.
+- A company can stay on `dreams.csv` even when it has no open role.
+
+## Short read-only social sweep (LinkedIn and X)
+
+Once per run, you can do a short read-only sweep of LinkedIn and X post search in the person's own logged-in browser session, at human pace:
+
+- Search terms: `"hiring"`, `"we're hiring"`, `"urgent"`, `"join my team"` combined with the target role and `"remote"`.
+- Read-only only: never like, comment, connect, send messages, or run bulk scraping.
+- Verify any lead on the employer's own page before logging it.
+- Plain warning: aggressive automation can get a LinkedIn account limited. Keep sweeps short, manual-paced, and read-only.

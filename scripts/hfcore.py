@@ -22,8 +22,9 @@ DEFAULT_DATA = Path.home() / "hireframe-private"
 TRACKER_HEAD = [
     "date_found", "company", "role", "source", "score", "gate_result", "status",
     "date_applied", "date_outcome", "outcome", "notes", "domain", "skill", "level",
-    "evidence", "terms", "cv_version", "portfolio_lead", "url",
+    "evidence", "terms", "cv_version", "portfolio_lead", "url", "dream", "dream_why",
 ]
+DREAMS_HEAD = ["company", "careers_url", "news_url", "why", "added"]
 ACTIVITY_HEAD = ["time", "actor", "action", "detail", "file"]
 
 DEFAULTS = {
@@ -151,6 +152,10 @@ def backup_tracker(data, tag):
     if not dst.exists():
         dst.write_bytes(src.read_bytes())
     return dst
+
+
+def is_dream(row):
+    return str(row.get("dream") or "").strip().lower() in ("1", "true", "yes")
 
 
 def norm(s):

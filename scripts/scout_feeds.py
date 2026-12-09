@@ -31,6 +31,7 @@ import urllib.request
 import xml.etree.ElementTree as ET
 from datetime import date
 from pathlib import Path
+from urllib.parse import urljoin
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import hfcore  # noqa: E402
@@ -129,6 +130,62 @@ def fetch_source(src):
         raise ValueError("unknown source type %r" % kind)
     for o in out:
         o["source"] = name
+    return out
+
+
+DREAM_LINK_RE = re.compile(r'(?is)<a\b[^>]*href=["\']([^"\']+)["\'][^>]*>(.*?)</a>')
+DREAM_ROLE_SIGNALS = ("career", "job", "hiring", "opening", "position", "role", "design", "designer", "ux", "product", "join", "vacante", "empleo")
+
+
+def fetch_dream_company(dream_row):
+    """Check careers_url and news_url for a dream company. Returns candidate job dicts."""
+    company = (dream_row.get("company") or "").strip()
+    why = (dream_row.get("why") or "").strip()
+    if not company:
+        return []
+    out, seen_u = [], set()
+    for kind_col in ("careers_url", "news_url"):
+        base_url = (dream_row.get(kind_col) or "").strip()
+        if not base_url:
+            continue
+        body = get(base_url)
+        head = body[:400].lower()
+        if "<rss" in head or "<feed" in head:
+            root = ET.fromstring(body)
+            for it in root.iter():
+                if it.tag.split("}")[-1] not in ("item", "entry"):
+                    continue
+                f = {c.tag.split("}")[-1]: (c.text or c.get("href") or "") for c in it}
+                title = (f.get("title") or "").strip()
+                link = (f.get("link") or "").strip()
+                if not title or (link and link in seen_u):
+                    continue
+                if link:
+                    seen_u.add(link)
+                out.append(dict(
+                    company=company, role=title, url=link, location=f.get("region", ""),
+                    text=text_of(f.get("description") or f.get("summary") or f.get("content", "")),
+                    remote_flag=None, source="dream:" + company, dream="1", dream_why=why,
+                ))
+        else:
+            for href, raw_txt in DREAM_LINK_RE.findall(body):
+                href = href.strip()
+                if not href or href.startswith(("#", "mailto:", "javascript:")):
+                    continue
+                full = urljoin(base_url, href)
+                if full in seen_u:
+                    continue
+                label = text_of(raw_txt)
+                hay = (label + " " + full).lower()
+                if not any(sig in hay for sig in DREAM_ROLE_SIGNALS):
+                    continue
+                if not label or len(label) < 4:
+                    continue
+                seen_u.add(full)
+                out.append(dict(
+                    company=company, role=label[:140], url=full, location="",
+                    text=label, remote_flag=None, source="dream:" + company, dream="1", dream_why=why,
+                ))
     return out
 
 
@@ -249,8 +306,10 @@ def run(data, cfg, dry=False, max_score=40):
     except OSError:
         pass
     sources = [s for s in hfcore.read_csv(data / "sources.csv") if str(s.get("enabled", "yes")).strip().lower() not in ("no", "0", "false", "", "manual")]
-    if not sources:
+    dreams = [d for d in hfcore.read_csv(data / "dreams.csv") if (d.get("company") or "").strip()]
+    if not sources and not dreams:
         return {"error": "no sources", "new": 0, "candidates": []}
+    dream_why_map = {hfcore.norm(d.get("company")): (d.get("why") or "").strip() for d in dreams if (d.get("company") or "").strip()}
     tracker_p = data / "tracker.csv"
     rows = hfcore.read_csv(tracker_p)
     seen = {(hfcore.norm(r.get("company")), hfcore.norm(r.get("role"))) for r in rows}
@@ -280,10 +339,37 @@ def run(data, cfg, dry=False, max_score=40):
             row = {"date_found": today, "company": job["company"], "role": job["role"], "source": job["source"],
                    "gate_result": g, "status": "gated" if g.startswith("fail") else "new", "url": job["url"],
                    "notes": "auto scout"}
+            if job.get("dream") == "1" or hfcore.norm(job["company"]) in dream_why_map:
+                row["dream"] = "1"
+                row["dream_why"] = job.get("dream_why") or dream_why_map.get(hfcore.norm(job["company"]), "")
             if not g.startswith("fail") and len(cands) < max_score:
                 s, who, m, gap, miss = score(job, facts, cfg, use_model)
                 row["score"] = s
                 row["notes"] = "auto scout; score %s; %s" % (who, gap)
+                cands.append({"date_found": today, "company": job["company"], "role": job["role"], "url": job["url"],
+                              "location": job.get("location", ""), "source": job["source"], "gate_result": g, "score": s,
+                              "scorer": who, "match": m, "gap": gap, "skills_missing": "; ".join(miss),
+                              "text": (job.get("text") or "")[:5000]})
+            new_rows.append(row)
+    for d in dreams:
+        try:
+            djobs = fetch_dream_company(d)
+        except (urllib.error.URLError, OSError, ValueError, ET.ParseError) as e:
+            errors.append("dream %s: %s" % (d.get("company"), str(e)[:80]))
+            continue
+        for job in djobs:
+            key = (hfcore.norm(job["company"]), hfcore.norm(job["role"]))
+            if not job["role"] or key in seen or (job["url"] and job["url"] in seen_urls):
+                continue
+            seen.add(key)
+            g = gate(job, prof)
+            row = {"date_found": today, "company": job["company"], "role": job["role"], "source": job["source"],
+                   "gate_result": g, "status": "gated" if g.startswith("fail") else "new", "url": job["url"],
+                   "notes": "dream watch", "dream": "1", "dream_why": job.get("dream_why", "")}
+            if not g.startswith("fail") and len(cands) < max_score:
+                s, who, m, gap, miss = score(job, facts, cfg, use_model)
+                row["score"] = s
+                row["notes"] = "dream watch; score %s; %s" % (who, gap)
                 cands.append({"date_found": today, "company": job["company"], "role": job["role"], "url": job["url"],
                               "location": job.get("location", ""), "source": job["source"], "gate_result": g, "score": s,
                               "scorer": who, "match": m, "gap": gap, "skills_missing": "; ".join(miss),
