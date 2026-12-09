@@ -35,3 +35,8 @@ data/
 # Built by install.sh
 dist/
 .aider*
+
+# Desktop wrapper build artifacts
+desktop/node_modules/
+desktop/src-tauri/target/
+desktop/src-tauri/gen/

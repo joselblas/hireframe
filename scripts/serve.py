@@ -45,6 +45,7 @@ from urllib.parse import parse_qs, unquote, urlsplit
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import chatpack  # noqa: E402
+import hfcore  # noqa: E402
 CONFIG = Path.home() / ".config" / "hireframe" / "config"
 DEFAULT_DATA = Path.home() / "Documents" / "hireframe-private"
 DEFAULT_PORT = 8765
@@ -77,8 +78,7 @@ def read_config():
 
 
 def resolve_data(flag):
-    raw = flag or os.environ.get("HIREFRAME_DATA") or read_config() or str(DEFAULT_DATA)
-    return Path(os.path.expanduser(raw)).resolve()
+    return hfcore.data_dir(flag)
 
 
 def mtime_ms(path):
@@ -305,15 +305,26 @@ def free_port(start):
 def main():
     ap = argparse.ArgumentParser(description="Serve the hireframe dashboard with your folder connected.")
     ap.add_argument("--data", help="your private folder (default from config, then ~/Documents/hireframe-private)")
+    ap.add_argument("--repo", help="hireframe repo root containing app/ and design/brand/assets/")
     ap.add_argument("--port", type=int, default=DEFAULT_PORT)
     ap.add_argument("--no-open", action="store_true", help="do not open the browser")
+    ap.add_argument("--ensure-data", action="store_true", help="create the private folder if it does not exist")
+    ap.add_argument("--ready-json", action="store_true", help="print a single HIREFRAME_READY JSON line on stdout")
     args = ap.parse_args()
+
+    repo_raw = args.repo or os.environ.get("HIREFRAME_REPO")
+    repo_root = Path(os.path.expanduser(repo_raw)).resolve() if repo_raw else REPO
+    STATIC["/app/"] = repo_root / "app"
+    STATIC["/design/brand/assets/"] = repo_root / "design" / "brand" / "assets"
 
     data = resolve_data(args.data)
     if not data.is_dir():
-        print("Your folder does not exist: %s" % data)
-        print("Run ./install.sh first, or pass --data with the folder that holds tracker.csv.")
-        return 1
+        if args.ensure_data:
+            data.mkdir(parents=True, exist_ok=True)
+        else:
+            print("Your folder does not exist: %s" % data)
+            print("Run ./install.sh first, or pass --data with the folder that holds tracker.csv.")
+            return 1
     try:
         if data == REPO or REPO in data.parents:
             print("Warning: your folder is inside the hireframe repo. Keep it outside so it never gets committed.")
@@ -332,10 +343,12 @@ def main():
     httpd.daemon_threads = True
 
     url = "http://127.0.0.1:%d/app/?token=%s" % (port, Handler.token)
-    print("hireframe is running on this computer only.")
-    print("Folder: %s" % data)
-    print("Open:   %s" % url)
-    print("Close this window or press Ctrl+C to stop.")
+    if args.ready_json:
+        print("HIREFRAME_READY " + json.dumps({"url": url, "port": port, "data": str(data)}), flush=True)
+    print("hireframe is running on this computer only.", flush=True)
+    print("Folder: %s" % data, flush=True)
+    print("Open:   %s" % url, flush=True)
+    print("Close this window or press Ctrl+C to stop.", flush=True)
     if not args.no_open:
         threading.Timer(0.4, lambda: webbrowser.open(url)).start()
     try:
