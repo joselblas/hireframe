@@ -1,0 +1,13 @@
+# Changelog
+
+## 0.2.0 - Dreams
+
+- **Data:** Added `dream` and `dream_why` columns to `tracker.csv` (backwards-compatible migration: missing columns read as empty, existing rows are never rewritten on read) and `dreams.csv` for watching dream companies even with no open role.
+- **Scouting:** Added daily checks of `careers_url` and `news_url` for dream companies in `scripts/scout_feeds.py`, plus a read-only LinkedIn/X social sweep guide in `playbooks/scout.md`.
+- **Dashboard:** Added gold heart toggles with `aria-pressed` and keyboard support, a **Dreams** strip at the top of Today (with empty state and inline company form), and a **Dreams only** filter in the Tracker.
+- **Perspective:** Added `dream_marked`, `dream_waiting` (with tunnel-vision guard pointing to other active opportunities), and `dream_rejected` (day-one acknowledgement, day-two+ lens) across all 10 modes in EN and ES.
+- **Skills & playbooks:** Added "propose, never decide" dream detection rules.
+
+## 0.1.0 - Desktop wrapper
+
+- Initial Tauri v2 desktop wrapper for macOS and Windows (`desktop/`), bundling `app/` and `scripts/serve.py` with GitHub Releases workflow and updater scaffolding.

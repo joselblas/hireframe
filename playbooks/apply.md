@@ -41,3 +41,8 @@ Role: fill one application in the person's own browser session and stop before s
 ## Output
 
 An application note `logs/applications-YYYY-MM-DD.md`: company, role, URL, CV used, answers drafted, open questions, submit status.
+
+## Dreams
+
+- If the person calls a role a "dream job" ("trabajo de mis sueños", "this is the one"), ask once: "Mark this as a dream?" Only set `dream=1` after a yes, and store their unedited `why` in `dream_why`.
+- Keep applying to other fitting roles while waiting. A dream never pauses the search.

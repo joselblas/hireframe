@@ -31,6 +31,9 @@ NAMES = {
 }
 # Situation -> lenses that tend to help, best first (see the map in playbooks/perspective.md)
 AUTO = {
+    "dream_marked": ["ikigai", "socratic", "existentialist", "critical"],
+    "dream_waiting": ["stoic", "balance", "pragmatist", "taoist"],
+    "dream_rejected": ["balance", "epicurean", "socratic", "stoic"],
     "rejections": ["critical", "pragmatist", "socratic", "balance"],
     "silence": ["stoic", "ubuntu", "pragmatist", "taoist"],
     "overload": ["balance", "taoist", "epicurean", "stoic"],
@@ -40,6 +43,9 @@ AUTO = {
     "steady": ["ikigai", "critical", "balance", "stoic"],
 }
 SIT_NAMES = {
+    "dream_marked": ("A dream role or company", "Un puesto o empresa sueño"),
+    "dream_waiting": ("Waiting on a dream application", "Esperando respuesta de un sueño"),
+    "dream_rejected": ("A no from a dream role", "Un no de un puesto sueño"),
     "rejections": ("Several rejections this week", "Varios rechazos esta semana"),
     "silence": ("No replies for a while", "Sin respuestas desde hace un tiempo"),
     "overload": ("A lot of applications in a short time", "Muchas candidaturas en poco tiempo"),
@@ -54,20 +60,53 @@ def load_lines():
     return json.loads((hfcore.REPO / "app" / "perspective-lines.json").read_text(encoding="utf-8"))
 
 
+def dream_context(rows, today=None):
+    today = today or date.today()
+    day1 = False
+    other_active = 0
+    for r in rows:
+        out = (r.get("outcome") or "").lower()
+        gate = (r.get("gate_result") or "").lower()
+        st = (r.get("status") or "").lower()
+        if hfcore.is_dream(r):
+            d_out = hfcore.parse_date(r.get("date_outcome"))
+            if out.startswith("rejected") and d_out == today:
+                day1 = True
+        else:
+            if not gate.startswith("fail") and not out.startswith("rejected") and out not in ("no-response", "withdrawn"):
+                if st in ("applied", "shortlisted", "tailored", "new", "found") or out == "interview":
+                    other_active += 1
+    return {"day1": day1, "other_active": other_active}
+
+
 def situation(rows, today=None):
     today = today or date.today()
     wk = today - timedelta(days=7)
     if not rows:
         return "start"
+    dreams = [r for r in rows if hfcore.is_dream(r)]
+    for r in dreams:
+        out = (r.get("outcome") or "").lower()
+        d_out = hfcore.parse_date(r.get("date_outcome"))
+        if out.startswith("rejected") and d_out and 0 <= (today - d_out).days <= 7:
+            return "dream_rejected"
+    intv = [r for r in rows if (r.get("outcome") or "") in ("interview", "offer") and (hfcore.parse_date(r.get("date_outcome")) or date.min) >= today - timedelta(days=21)]
+    if intv:
+        return "interview"
+    for r in dreams:
+        if r.get("date_applied") and not (r.get("outcome") or "").strip():
+            return "dream_waiting"
+    for r in dreams:
+        out = (r.get("outcome") or "").lower()
+        gate = (r.get("gate_result") or "").lower()
+        if not r.get("date_applied") and not out.startswith("rejected") and not gate.startswith("fail"):
+            return "dream_marked"
     applied = [r for r in rows if r.get("date_applied")]
     if not applied:
         return "start"
     rej = [r for r in rows if (r.get("outcome") or "").startswith("rejected") and (hfcore.parse_date(r.get("date_outcome")) or date.min) >= wk]
-    intv = [r for r in rows if (r.get("outcome") or "") in ("interview", "offer") and (hfcore.parse_date(r.get("date_outcome")) or date.min) >= today - timedelta(days=21)]
     week_apps = [r for r in applied if (hfcore.parse_date(r.get("date_applied")) or date.min) >= wk]
     last_reply = max([hfcore.parse_date(r.get("date_outcome")) or date.min for r in rows] or [date.min])
-    if intv:
-        return "interview"
     if len(rej) >= 3:
         return "rejections"
     if len(week_apps) >= 20:
@@ -84,17 +123,27 @@ def _day(d):
     return (d - date(1970, 1, 1)).days
 
 
-def pick(mode, sit, lang="en", avoid=(), today=None):
+def pick(mode, sit, lang="en", avoid=(), today=None, ctx=None):
     if mode == "off":
         return None
     lines = load_lines()
     today = today or date.today()
+    li = "es" if lang == "es" else "en"
+    if sit == "dream_rejected" and ctx and ctx.get("day1"):
+        pool = lines["_dream_rejected_day1"][li]
+        line, question, action = pool[_day(today) % len(pool)]
+        return {"mode": "day1", "mode_name": ("Acknowledgement" if li == "en" else "Reconocimiento"),
+                "situation": sit, "situation_name": SIT_NAMES[sit][1 if li == "es" else 0],
+                "line": line, "question": question, "action": action, "day1": True}
     if mode == "auto" or mode not in MODES:
         order = [m for m in AUTO.get(sit, AUTO["steady"]) if m not in avoid] or [m for m in MODES if m not in avoid]
         mode = order[_day(today) % min(2, len(order))] if order else "socratic"
-    li = "es" if lang == "es" else "en"
     pool = lines[mode].get(sit + "_" + li) or lines[mode][li]
     line, question, action = pool[_day(today) % len(pool)]
+    if sit == "dream_waiting" and ctx and ctx.get("other_active", 0) > 0:
+        guard = lines.get("_dream_waiting_guard", {}).get(li, "")
+        if guard:
+            action = action + " " + guard.replace("{n}", str(ctx["other_active"]))
     return {"mode": mode, "mode_name": NAMES[mode][1 if li == "es" else 0], "situation": sit,
             "situation_name": SIT_NAMES[sit][1 if li == "es" else 0], "line": line, "question": question, "action": action}
 
@@ -108,8 +157,10 @@ def main():
     cfg = hfcore.read_config()
     data = hfcore.data_dir(a.data, cfg)
     cfg = hfcore.settings(data, cfg)
-    sit = situation(hfcore.read_csv(data / "tracker.csv"))
-    p = pick(a.mode or cfg.get("PHILOSOPHY", "auto"), sit, a.lang or cfg.get("LANG", "en"), [x for x in cfg.get("AVOID", "").split(",") if x])
+    rows = hfcore.read_csv(data / "tracker.csv")
+    sit = situation(rows)
+    p = pick(a.mode or cfg.get("PHILOSOPHY", "auto"), sit, a.lang or cfg.get("LANG", "en"),
+             [x for x in cfg.get("AVOID", "").split(",") if x], ctx=dream_context(rows))
     if not p:
         print("Perspective is off.")
         return 0

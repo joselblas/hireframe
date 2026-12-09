@@ -2,7 +2,7 @@
 
 # hireframe: the AI job search kit for designers
 
-*Find a job. Keep your head.* hireframe runs a careful, private job search on your own computer. Every morning it leaves up to five jobs that fit your CV, with tailored CVs ready. It fills the forms. **You review everything and press Submit.** It never invents anything about you.
+*Find your dream job, without pausing the rest of your search.* hireframe runs a careful, private job search on your own computer. Every morning it leaves up to five jobs that fit your CV, with tailored CVs ready. It fills the forms. **You review everything and press Submit.** It never invents anything about you.
 
 For UX, UI and product designers who have never used Git, code or an AI agent. Works with Claude, Codex, Gemini, or a model running on your own computer.
 

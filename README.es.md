@@ -2,7 +2,7 @@
 
 # hireframe: el kit de búsqueda de empleo con IA para diseñadores
 
-*Encuentra trabajo. Sin perder la cabeza.* hireframe lleva una búsqueda de empleo cuidadosa y privada en tu propio ordenador. Cada mañana te deja hasta cinco ofertas que encajan con tu CV, con los CV adaptados listos. Rellena los formularios. **Tú lo revisas todo y pulsas Enviar.** Nunca se inventa nada sobre ti.
+*Encuentra el trabajo de tus sueños, sin detener el resto de tu búsqueda.* hireframe lleva una búsqueda de empleo cuidadosa y privada en tu propio ordenador. Cada mañana te deja hasta cinco ofertas que encajan con tu CV, con los CV adaptados listos. Rellena los formularios. **Tú lo revisas todo y pulsas Enviar.** Nunca se inventa nada sobre ti.
 
 Para diseñadores UX, UI y de producto que nunca han usado Git, código ni un agente de IA. Funciona con Claude, Codex, Gemini o un modelo que corre en tu propio ordenador.
 

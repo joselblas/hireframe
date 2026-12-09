@@ -32,3 +32,9 @@ In the dashboard, under Today: up to five jobs with score, gates, match, gap and
 ## Budget
 
 Keep the run small. One fetch per site at a time. Stop verifying when five have passed. If the agent's plan is near its limit, verify fewer and say so in the log.
+
+## Dreams
+
+- Check `dreams.csv` during scouting (`careers_url` and `news_url`). Run any found role through the normal gates.
+- If the person calls a role or company a "dream job" ("trabajo de mis sueños", "this is the one", "I've always followed..."), ask once: "Mark this as a dream?" Only set `dream=1` and save their unedited `why` after a yes.
+- A dream company can be saved in `dreams.csv` with no open role.

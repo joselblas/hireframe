@@ -115,3 +115,11 @@ A trigger only allows an offer. The person still chooses.
 > Person: Socratic.
 >
 > Assistant: Of the 53, how many gave a reason? And how many came from a person who knew you, rather than a form? If almost none, the data cannot tell us it is age. It might be the channel. One action: this week, send two messages to people instead of two forms, and see if anything changes.
+
+## Dream situations
+
+| Situation | Rule |
+|---|---|
+| `dream_marked` | Anchor on the person's `why`. What they value can be found in more than one place. |
+| `dream_waiting` | Split what is in their control (the application, done) from what is not. If other active opportunities exist, point to them. The dream never pauses the search. |
+| `dream_rejected` | Day one: no reframe, just acknowledgement. From day two: one lens, one question, one small action. The company stays on `dreams.csv`. |

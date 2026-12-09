@@ -536,7 +536,8 @@ def daily(args):
     rows = hfcore.read_csv(data / "tracker.csv")
     rem = reminders(rows, cfg, data)
     sit = perspective.situation(rows)
-    persp = perspective.pick(cfg.get("PHILOSOPHY", "auto"), sit, cfg.get("LANG", "en"), [x for x in cfg.get("AVOID", "").split(",") if x])
+    persp = perspective.pick(cfg.get("PHILOSOPHY", "auto"), sit, cfg.get("LANG", "en"),
+                             [x for x in cfg.get("AVOID", "").split(",") if x], ctx=perspective.dream_context(rows))
     today = {
         "date": date.today().isoformat(), "generated": datetime.now().strftime("%Y-%m-%d %H:%M"),
         "mode": mode, "shortlist_by": made_by, "scorer": scout.get("scorer"), "agent": cfg.get("AGENT"),
