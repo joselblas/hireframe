@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.3 - Smart dream company matching
+
+- **Live tracker search:** Typing a company name in "Add dream company" suggests matching companies already in your tracker so you can click to link them.
+- **Fuzzy & domain matching:** Dream companies (e.g. `NN/g`) automatically match and merge with tracked roles (e.g. `Nielsen Norman Group (NN/G)`) in the Dreams panel and `scout_feeds.py`.
+
 ## 0.2.2 - Footer metadata & update confirmation
 
 - **Footer:** Displays app version, release date, copyright, and MIT License at the bottom of the app (EN and ES).

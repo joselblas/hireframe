@@ -15,6 +15,11 @@ import scout_feeds  # noqa: E402
 
 
 class DreamsDataTests(unittest.TestCase):
+    def test_company_matches_handles_abbreviations(self):
+        self.assertTrue(hfcore.company_matches("NN/g", "Nielsen Norman Group (NN/G)"))
+        self.assertTrue(hfcore.company_matches("Nielsen Norman Group", "Nielsen Norman Group (NN/G)"))
+        self.assertFalse(hfcore.company_matches("NN/g", "Alder & Finch"))
+
     def test_csv_migration_reads_old_tracker_without_rewriting(self):
         with tempfile.TemporaryDirectory() as tmp:
             p = Path(tmp) / "tracker.csv"

@@ -526,3 +526,5 @@ li.b-row { position: relative; }
 .dream-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
 .dream-form label { display: grid; gap: 4px; font-size: 13px; color: var(--ink-muted); }
 .dream-form input, .dream-form textarea { font: inherit; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface-raised); color: var(--ink); }
+.dream-matches { display: grid; gap: 6px; }
+.dream-matches .chips { display: flex; flex-wrap: wrap; gap: 8px; }

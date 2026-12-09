@@ -162,6 +162,14 @@ def norm(s):
     return re.sub(r"[^a-z0-9]+", " ", str(s or "").lower()).strip()
 
 
+def company_matches(a, b):
+    na, nb = norm(a), norm(b)
+    if na and na == nb:
+        return True
+    ca, cb = re.sub(r"[^a-z0-9]+", "", str(a or "").lower()), re.sub(r"[^a-z0-9]+", "", str(b or "").lower())
+    return len(ca) >= 3 and len(cb) >= 3 and (ca in cb or cb in ca)
+
+
 def parse_date(s):
     try:
         return datetime.strptime(str(s)[:10], "%Y-%m-%d").date()

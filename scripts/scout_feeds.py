@@ -339,9 +339,10 @@ def run(data, cfg, dry=False, max_score=40):
             row = {"date_found": today, "company": job["company"], "role": job["role"], "source": job["source"],
                    "gate_result": g, "status": "gated" if g.startswith("fail") else "new", "url": job["url"],
                    "notes": "auto scout"}
-            if job.get("dream") == "1" or hfcore.norm(job["company"]) in dream_why_map:
+            if job.get("dream") == "1" or any(hfcore.company_matches(d.get("company"), job["company"]) for d in dreams):
                 row["dream"] = "1"
-                row["dream_why"] = job.get("dream_why") or dream_why_map.get(hfcore.norm(job["company"]), "")
+                matched_d = next((d for d in dreams if hfcore.company_matches(d.get("company"), job["company"])), None)
+                row["dream_why"] = job.get("dream_why") or (matched_d.get("why", "").strip() if matched_d else "")
             if not g.startswith("fail") and len(cands) < max_score:
                 s, who, m, gap, miss = score(job, facts, cfg, use_model)
                 row["score"] = s
