@@ -4,6 +4,7 @@
 
   var DIMS = ["domain", "skill", "level", "evidence", "terms"];
   var EXTRA = ["cv_version", "portfolio_lead", "dream", "dream_why"];
+  var APP_META = { version: "0.2.2", date: "2026-12-09" };
   var DIM_KEY = { domain: "dim.domain", skill: "dim.skill", level: "dim.level", evidence: "dim.evidence", terms: "dim.terms" };
   var OUTCOMES = ["", "rejected", "rejected-auto", "interview", "offer", "withdrawn", "no-response"];
   var STATUSES = ["found", "gated", "skipped", "tailored", "applied", "closed"];
@@ -302,7 +303,8 @@
     "ps.dream_marked": ["A dream role or company", "Un puesto o empresa sueño"],
     "ps.dream_waiting": ["Waiting on a dream application", "Esperando respuesta de un sueño"],
     "ps.dream_rejected": ["A no from a dream role", "Un no de un puesto sueño"],
-    "pm.day1": ["Acknowledgement", "Reconocimiento"]
+    "pm.day1": ["Acknowledgement", "Reconocimiento"],
+    "foot.meta": ["hireframe v{v} · {d} · © 2026 Jose L. Blas · MIT License", "hireframe v{v} · {d} · © 2026 Jose L. Blas · Licencia MIT"]
   };
   for (var i2k in I2) I[i2k] = I2[i2k];
   for (var i3k in I3) I[i3k] = I3[i3k];
@@ -485,7 +487,7 @@
       }
     }
     $("#actions").innerHTML = a;
-    $("#foot").textContent = tl("foot"); var sk = $("#skip"); if (sk) sk.textContent = tl("a11y.skip");
+    $("#foot").innerHTML = '<span>' + esc(tl("foot")) + '</span><span class="foot-meta">' + esc(t("foot.meta", { v: APP_META.version, d: APP_META.date })) + '</span>'; var sk = $("#skip"); if (sk) sk.textContent = tl("a11y.skip");
     document.documentElement.lang = state.lang;
     document.title = "hireframe · " + tl("nav." + state.view);
   }

@@ -69,7 +69,8 @@ p { margin: 0; }
 h1 { font-size: clamp(2.2rem, 4vw, 3.4rem); line-height: 1.02; }
 .actions { display: flex; gap: 8px; flex-wrap: wrap; }
 #view { padding: 4px var(--gutter) 48px; flex: 1; outline: none; }
-footer { padding: 16px var(--gutter) 28px; color: var(--ink-muted); font-size: 13px; }
+footer { padding: 16px var(--gutter) 28px; color: var(--ink-muted); font-size: 13px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; }
+.foot-meta { font-variant-numeric: tabular-nums; }
 
 /* Buttons */
 .btn { min-height: var(--target); font: inherit; font-size: 14px; font-weight: 500; padding: 12px 20px; border-radius: var(--r-pill); border: 1px solid var(--accent); background: var(--accent); color: var(--on-accent); cursor: pointer; text-decoration: none; display: inline-block; }

@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
 use tauri::{webview::NewWindowResponse, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder};
+use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use tauri_plugin_opener::OpenerExt;
 use tauri_plugin_updater::UpdaterExt;
 use url::Url;
@@ -131,6 +132,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_dialog::init())
         .manage(BackendState(Mutex::new(None)))
         .setup(|app| {
             let handle = app.handle().clone();
@@ -163,7 +165,26 @@ pub fn run() {
                 tauri::async_runtime::spawn(async move {
                     if let Ok(updater) = upd_handle.updater() {
                         if let Ok(Some(update)) = updater.check().await {
-                            if update.download_and_install(|_, _| {}, || {}).await.is_ok() {
+                            let ver = update.version.clone();
+                            let dlg_handle = upd_handle.clone();
+                            let confirmed = tauri::async_runtime::spawn_blocking(move || {
+                                dlg_handle
+                                    .dialog()
+                                    .message(format!(
+                                        "Hireframe {ver} is available. Download and install it now?"
+                                    ))
+                                    .title("Update available")
+                                    .kind(MessageDialogKind::Info)
+                                    .buttons(MessageDialogButtons::OkCancelCustom(
+                                        "Update now".into(),
+                                        "Later".into(),
+                                    ))
+                                    .blocking_show()
+                            })
+                            .await
+                            .unwrap_or(false);
+
+                            if confirmed && update.download_and_install(|_, _| {}, || {}).await.is_ok() {
                                 let state = upd_handle.state::<BackendState>();
                                 if let Ok(mut guard) = state.0.lock() {
                                     if let Some(mut child) = guard.take() {

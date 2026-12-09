@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.2 - Footer metadata & update confirmation
+
+- **Footer:** Displays app version, release date, copyright, and MIT License at the bottom of the app (EN and ES).
+- **Update confirmation:** Prompts the user with a native "Update now" / "Later" dialog before downloading and installing an update.
+
 ## 0.2.1 - Desktop fixes
 
 - **No leftover sample data:** Connected desktop sessions no longer show fictional `SAMPLE_DREAMS` or fictional `Your top 4` when `dreams.csv`, `today.json`, or `tracker.csv` are absent.
