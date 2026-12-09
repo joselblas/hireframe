@@ -52,9 +52,10 @@ class ServeDesktopTests(unittest.TestCase):
                 port = ready["port"]
                 token = url.split("token=")[1]
 
-                # Static app/index.html should return 200
-                with urllib.request.urlopen(f"http://127.0.0.1:{port}/app/", timeout=5) as resp:
-                    self.assertEqual(resp.status, 200)
+                # Static app/index.html, design, and story should return 200
+                for route in ("/app/", "/design/", "/design/es/", "/story/"):
+                    with urllib.request.urlopen(f"http://127.0.0.1:{port}{route}", timeout=5) as resp:
+                        self.assertEqual(resp.status, 200)
 
                 # /api/ping with token should return 200
                 req = urllib.request.Request(

@@ -413,7 +413,7 @@
     var best = state.rows.filter(function (r) { return r.score != null; }).sort(function (a, b) { return b.score - a.score; })[0];
     state.selected = best || null;
     state.filter = "all"; state.q = ""; state.wiz = null;
-    if (state.isSample && !state.dreamsCleared && window.SAMPLE_DREAMS) loadDreams(window.SAMPLE_DREAMS);
+    if (state.isSample && !state.dreamsCleared && state.dirState !== "ready" && window.SAMPLE_DREAMS) loadDreams(window.SAMPLE_DREAMS);
     render();
   }
 
@@ -445,7 +445,7 @@
         h += '<a href="#' + it[0] + '"' + (state.view === it[0] ? ' aria-current="page"' : "") + ">" + esc(tl("nav." + it[0])) + tag + "</a>";
       });
     });
-    h += '<p class="label nav-group">' + esc(tl("grp.about")) + '</p><a href="../design/">' + esc(tl("nav.design")) + "</a>";
+    h += '<p class="label nav-group">' + esc(tl("grp.about")) + '</p><a href="../design/' + (state.lang === "es" ? "es/" : "") + '" target="_blank" rel="noopener noreferrer">' + esc(tl("nav.design")) + "</a>";
     $("#nav").innerHTML = h;
     $("#themeSeg").innerHTML = ["light", "dark"].map(function (m) { return '<button type="button" data-theme-set="' + m + '" aria-pressed="' + (state.theme === m) + '">' + (m === "light" ? (state.lang === "es" ? "Claro" : "Light") : (state.lang === "es" ? "Oscuro" : "Dark")) + "</button>"; }).join("");
     $("#langSeg").innerHTML = ["en", "es"].map(function (m) { return '<button type="button" data-lang-set="' + m + '" aria-pressed="' + (state.lang === m) + '">' + m.toUpperCase() + "</button>"; }).join("");
@@ -1621,10 +1621,20 @@
     state.scanning = true;
     var first = !Object.keys(state.fstat).length;
     return Promise.all(FILES.map(function (d) { return getNamed(d[0]).then(function (r) { return { d: d, r: r }; }); })).then(function (list) {
-      var todo = [], missingTracker = false;
+      var todo = [], missingTracker = false, clearedSample = false;
       list.forEach(function (x) {
         var name = x.d[0], prev = state.fstat[name];
-        if (!x.r) { state.fstat[name] = { found: false }; if (x.d[1] === "tracker") { missingTracker = true; state.handle = null; } return; }
+        if (!x.r) {
+          state.fstat[name] = { found: false };
+          if (x.d[1] === "dreams" && state.dreams.length) { state.dreams = []; clearedSample = true; }
+          if (x.d[1] === "today" && state.today) { state.today = null; clearedSample = true; }
+          if (x.d[1] === "activity" && state.activity.length) { state.activity = []; clearedSample = true; }
+          if (x.d[1] === "tracker") {
+            missingTracker = true; state.handle = null;
+            if (state.isSample) { state.rows = []; state.head = []; state.isSample = false; state.label = state.dirName || ""; state.selected = null; clearedSample = true; }
+          }
+          return;
+        }
         var mt = x.r.f.lastModified;
         if (force || !prev || !prev.found || prev.mtime !== mt) {
           if (x.d[1] === "tracker" && !force && prev && prev.found && (state.dirty || (state.wiz && !state.wiz.done))) { state.stale = true; return; }
@@ -1658,6 +1668,8 @@
         if (names.length) {
           if (first) toast(t("toast.connected", { d: state.dirName, f: names.join(", ") }));
           else toast(t("toast.refreshed", { f: names.join(", ") }));
+        } else if (clearedSample) {
+          render();
         }
         renderNav(); renderTop();
       });
@@ -1907,12 +1919,18 @@
   if (sth === "dark" || sth === "light") state.theme = sth;
   document.documentElement.dataset.theme = state.theme;
   state.view = (location.hash || "#today").slice(1);
-  load(window.SAMPLE_CSV || "", "Sample data (fictional)");
-  route();
+  if (srv.local && srv.token) {
+    state.label = ""; state.isSample = false;
+    route();
+    srvConnect();
+  } else {
+    load(window.SAMPLE_CSV || "", "Sample data (fictional)");
+    route();
+  }
   window.addEventListener("focus", autoScan);
   document.addEventListener("visibilitychange", autoScan);
   setInterval(autoScan, 15000);
-  if (srv.local && srv.token) srvConnect();
+  if (srv.local && srv.token) { /* connected above */ }
   else if (canDir) idbGet("dir").then(function (h) {
     if (!h) return;
     state.dir = h; state.dirName = h.name;

@@ -54,7 +54,7 @@ READABLE = ("tracker.csv", "proposals.csv", "fit-proposals.csv", "career-vault.m
             "today.json", "activity.csv", "shortlist.csv", "candidates.csv", "settings.json", "dreams.csv")
 WRITABLE = ("tracker.csv", "settings.json", "dreams.csv")
 BACKUP = re.compile(r"^tracker\.before-dashboard-\d{4}-\d{2}-\d{2}\.csv$")
-STATIC = {"/app/": REPO / "app", "/design/brand/assets/": REPO / "design" / "brand" / "assets"}
+STATIC = {"/app/": REPO / "app", "/design/": REPO / "design", "/story/": REPO / "story"}
 MAX_BODY = 5 * 1024 * 1024
 
 
@@ -181,6 +181,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(405, "Method not allowed")
         if path in ("/", "/app"):
             return self.send(302, "", extra={"Location": "/app/"})
+        if path in ("/design", "/story"):
+            return self.send(302, "", extra={"Location": path + "/"})
         return self.static(path, head=(method == "HEAD"))
 
     def static(self, path, head=False):
@@ -190,6 +192,8 @@ class Handler(BaseHTTPRequestHandler):
                 continue
             rel = path[len(prefix):] or "index.html"
             target = (root / rel).resolve()
+            if target.is_dir():
+                target = (target / "index.html").resolve()
             root_r = root.resolve()
             if os.path.commonpath([str(root_r), str(target)]) != str(root_r) or not target.is_file():
                 break
@@ -315,7 +319,8 @@ def main():
     repo_raw = args.repo or os.environ.get("HIREFRAME_REPO")
     repo_root = Path(os.path.expanduser(repo_raw)).resolve() if repo_raw else REPO
     STATIC["/app/"] = repo_root / "app"
-    STATIC["/design/brand/assets/"] = repo_root / "design" / "brand" / "assets"
+    STATIC["/design/"] = repo_root / "design"
+    STATIC["/story/"] = repo_root / "story"
 
     data = resolve_data(args.data)
     if not data.is_dir():

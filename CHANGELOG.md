@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1 - Desktop fixes
+
+- **No leftover sample data:** Connected desktop sessions no longer show fictional `SAMPLE_DREAMS` or fictional `Your top 4` when `dreams.csv`, `today.json`, or `tracker.csv` are absent.
+- **Clickable external links:** Handled `target="_blank"` links in the Tauri webview via `on_new_window` so "Open posting", "Careers", "News", and "Design and story" open in the default browser.
+- **Design & Story route:** Served `/design/` and `/story/` in `scripts/serve.py` and bundled them in `tauri.conf.json`.
+
 ## 0.2.0 - Dreams
 
 - **Data:** Added `dream` and `dream_why` columns to `tracker.csv` (backwards-compatible migration: missing columns read as empty, existing rows are never rewritten on read) and `dreams.csv` for watching dream companies even with no open role.

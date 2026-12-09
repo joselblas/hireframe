@@ -3,7 +3,7 @@ use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
-use tauri::{Manager, RunEvent, WebviewUrl, WebviewWindowBuilder};
+use tauri::{webview::NewWindowResponse, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_opener::OpenerExt;
 use tauri_plugin_updater::UpdaterExt;
 use url::Url;
@@ -135,6 +135,7 @@ pub fn run() {
         .setup(|app| {
             let handle = app.handle().clone();
             let nav_handle = handle.clone();
+            let new_win_handle = handle.clone();
             let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .title("Hireframe")
                 .inner_size(1280.0, 840.0)
@@ -147,6 +148,12 @@ pub fn run() {
                         let _ = nav_handle.opener().open_url(url.as_str(), None::<&str>);
                         false
                     }
+                })
+                .on_new_window(move |url, _features| {
+                    if matches!(url.scheme(), "http" | "https") {
+                        let _ = new_win_handle.opener().open_url(url.as_str(), None::<&str>);
+                    }
+                    NewWindowResponse::Deny
                 })
                 .build()?;
 
