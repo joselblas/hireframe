@@ -524,8 +524,8 @@
     var est = k ? t("odds.about", { p: fmt(p) }) : t("odds.none", { n: n });
     var cap = t(n < 30 ? "odds.range" : "odds.range2", { a: fmt(w[0] * 100), b: fmt(w[1] * 100), n: n });
     var scale = Math.max(w[1] * 100, 5) * 1.1;
-    return '<section class="card meter" style="height:100%"><span class="label" style="color:var(--calm)">' + esc(tl("steady.k")) + '</span><div class="card-head" style="margin:6px 0 0"><h2>' + esc(tl("odds.k")) + '</h2></div><p class="est num">' + esc(est) +
-      '</p><div class="track" role="img" aria-label="' + esc(est) + '"><div class="fill" style="left:' + (100 * w[0] * 100 / scale) + '%;width:' + Math.max(1, 100 * (w[1] - w[0]) * 100 / scale) + '%"></div><div class="tick" style="left:' + (100 * p / scale) + '%"></div></div><p class="caveat" style="margin-top:6px">' + esc(cap) + "</p></section>";
+    return '<section class="card meter" style="height:100%"><span class="label" style="color:var(--calm)">' + esc(tl("steady.k")) + '</span><div class="card-head" style="margin:8px 0 0"><h2>' + esc(tl("odds.k")) + '</h2></div><p class="est num">' + esc(est) +
+      '</p><div class="track" role="img" aria-label="' + esc(est) + '"><div class="fill" style="left:' + (100 * w[0] * 100 / scale) + '%;width:' + Math.max(1, 100 * (w[1] - w[0]) * 100 / scale) + '%"></div><div class="tick" style="left:' + (100 * p / scale) + '%"></div></div><p class="caveat" style="margin-top:8px">' + esc(cap) + "</p></section>";
   }
   function fitHTML() {
     var scored = state.rows.filter(function (r) { return r.score != null; }).sort(function (a, b) { return b.score - a.score; });
@@ -644,7 +644,7 @@
   }
   function viewFollowups() {
     var list = followList();
-    var h = '<p class="muted" style="max-width:62ch;margin-bottom:18px">' + esc(tl("fu.intro")) + "</p>";
+    var h = '<p class="muted" style="max-width:62ch;margin-bottom:16px">' + esc(tl("fu.intro")) + "</p>";
     if (!list.length) return h + '<section class="card"><p class="empty">' + esc(tl("fu.none")) + "</p></section>";
     h += '<div class="fu-list">' + list.map(function (x) {
       var open = state.fu.open === x.i, sent = lastSent(x.r), tag = "";
@@ -653,7 +653,7 @@
         '<button class="btn ' + (open ? "ghost" : "") + '" type="button" data-act="' + (open ? "fu-close" : "fu-open") + '" data-i="' + x.i + '">' + esc(tl(open ? "fu.hide" : "fu.draft")) + "</button></div>";
       return '<section class="card fu">' + row + (open ? fuPanel(x) : "") + "</section>";
     }).join("") + "</div>";
-    return h + '<p class="steady wit" style="margin:18px 0 0;padding:16px 20px">' + esc(tl("fu.wit")) + "</p>";
+    return h + '<p class="steady wit" style="margin:16px 0 0;padding:16px 20px">' + esc(tl("fu.wit")) + "</p>";
   }
   function fuPanel(x) {
     var c = fuCurrent(), me = fuMe();
@@ -723,7 +723,7 @@
     ];
     var done = items.filter(function (x) { return x[1]; }).length;
     var list = '<ul class="chk">' + items.map(function (x) { return '<li class="' + (x[1] ? "ok" : "") + '"><i aria-hidden="true">' + (x[1] ? "✓" : "") + "</i><span>" + esc(x[2]) + "</span>" + x[3] + "</li>"; }).join("") + "</ul>";
-    var h = '<p class="muted" style="max-width:66ch;margin-bottom:' + (hooks || vault ? 18 : 8) + 'px">' + esc(tl("proof.intro")) + "</p>" + (hooks || vault ? "" : '<p class="proof-empty">' + esc(tl("proof.empty")) + "</p>") + "<div class=\"grid12\">";
+    var h = '<p class="muted" style="max-width:66ch;margin-bottom:' + (hooks || vault ? 16 : 8) + 'px">' + esc(tl("proof.intro")) + "</p>" + (hooks || vault ? "" : '<p class="proof-empty">' + esc(tl("proof.empty")) + "</p>") + "<div class=\"grid12\">";
     h += '<section class="card c5"><div class="card-head"><h2>' + esc(tl("proof.k")) + '</h2><p>' + esc(tl("proof.sub")) + '</p></div><p class="proof-big">' + esc(t("proof.of", { n: done, t: items.length })) + "</p>" + list + "</section>";
     // vault card
     var vb;
@@ -786,7 +786,7 @@
   }
   function viewCraft() {
     var by = state.craft.by, G = craftGroups(by);
-    var h = '<p class="muted" style="max-width:66ch;margin-bottom:18px">' + esc(tl("craft.intro")) + "</p>";
+    var h = '<p class="muted" style="max-width:66ch;margin-bottom:16px">' + esc(tl("craft.intro")) + "</p>";
     var seg = '<div class="seg" role="group" aria-label="' + esc(tl("craft.by")) + '">' + [["cv_version", "craft.by.cv"], ["portfolio_lead", "craft.by.pf"]].map(function (o) {
       return '<button type="button" data-act="craft-by" data-v="' + o[0] + '" aria-pressed="' + (by === o[0]) + '">' + esc(tl(o[1])) + "</button>";
     }).join("") + "</div>";
@@ -802,7 +802,7 @@
         }).join("") + "</tbody></table></div>";
     }
     h += '<section class="card"><div class="card-head row-head"><h2>' + esc(tl(by === "cv_version" ? "craft.by.cv" : "craft.by.pf")) + "</h2>" + seg + "</div>" + body +
-      (G.untagged && G.list.length ? '<p class="muted" style="margin-top:14px">' + esc(t("craft.untagged", { n: G.untagged })) + "</p>" : "") +
+      (G.untagged && G.list.length ? '<p class="muted" style="margin-top:16px">' + esc(t("craft.untagged", { n: G.untagged })) + "</p>" : "") +
       '<p class="muted small-note">' + esc(tl("craft.caveat")) + "</p></section>";
     var cand = craftCandidates();
     var opts = '<option value="-1">' + esc(tl("craft.p.nopick")) + "</option>" + cand.map(function (c) { return '<option value="' + c.i + '"' + (state.craft.pick === c.i ? " selected" : "") + ">" + esc(c.r.company + " · " + c.r.role) + "</option>"; }).join("");
@@ -826,7 +826,7 @@
     var th = [["date_found", "th.found"], ["company", "th.company"], ["role", "th.role"], ["source", "th.source"], ["score", "th.score", "num"], ["state", "th.state"]];
     return '<section class="card"><div class="controls"><div class="chips" role="group" aria-label="Filter">' + CHIPS.map(function (c) {
       return '<button class="chip" type="button" data-act="filter" data-f="' + c[0] + '" aria-pressed="' + (state.filter === c[0]) + '">' + esc(tl(c[1])) + "</button>";
-    }).join("") + '</div><input type="search" id="q" placeholder="' + esc(tl("search")) + '" aria-label="' + esc(tl("search")) + '" value="' + esc(state.q) + '"></div><p class="muted" id="count" style="margin-bottom:10px"></p><div class="table-wrap"><table id="table"><thead><tr>' +
+    }).join("") + '</div><input type="search" id="q" placeholder="' + esc(tl("search")) + '" aria-label="' + esc(tl("search")) + '" value="' + esc(state.q) + '"></div><p class="muted" id="count" style="margin-bottom:12px"></p><div class="table-wrap"><table id="table"><thead><tr>' +
       th.map(function (h) { return '<th class="' + (h[2] || "") + '"' + (state.sortKey === h[0] ? ' aria-sort="' + (state.sortDir > 0 ? "ascending" : "descending") + '"' : "") + '><button type="button" class="th-btn" data-act="sort" data-sort="' + h[0] + '">' + esc(tl(h[1])) + "</button></th>"; }).join("") + '<th><span class="sr">' + esc(tl("btn.edit")) + '</span></th></tr></thead><tbody id="tbody"></tbody></table></div></section>';
   }
   function visibleRows() {
@@ -907,8 +907,8 @@
     var msg = a === 0 ? tl("pace.msg0") : a >= L ? t("pace.full", { a: a }) : t("pace.msg", { a: a, l: L });
     var h = '<div class="grid12">' + persCard("full") + '<div class="c7">' + (last ? steadyCardFor(last) : '<section class="card"><p class="muted">' + esc(tl("last.none")) + "</p></section>") + "</div>";
     h += '<div class="c5">' + oddsCard(s) + "</div>";
-    h += '<section class="card c6"><span class="label" style="color:var(--calm)">' + esc(tl("pace.s")) + '</span><div class="card-head" style="margin:6px 0 0"><h2>' + esc(tl("pace.k")) + '</h2></div><div class="dots" role="img" aria-label="' + a + " / " + L + '">' + dots + "</div><p>" + esc(msg) + '</p><p class="caveat">' + esc(tl("pace.note")) + "</p></section>";
-    h += '<section class="card c6"><span class="label" style="color:var(--calm)">' + esc(tl("tag.soon")) + '</span><div class="card-head" style="margin:6px 0 0"><h2>' + esc(tl("conf.k")) + "</h2></div><p class=\"muted\">" + esc(tl("conf.t")) + "</p>" + winsHTML() + "</section></div>";
+    h += '<section class="card c6"><span class="label" style="color:var(--calm)">' + esc(tl("pace.s")) + '</span><div class="card-head" style="margin:8px 0 0"><h2>' + esc(tl("pace.k")) + '</h2></div><div class="dots" role="img" aria-label="' + a + " / " + L + '">' + dots + "</div><p>" + esc(msg) + '</p><p class="caveat">' + esc(tl("pace.note")) + "</p></section>";
+    h += '<section class="card c6"><span class="label" style="color:var(--calm)">' + esc(tl("tag.soon")) + '</span><div class="card-head" style="margin:8px 0 0"><h2>' + esc(tl("conf.k")) + "</h2></div><p class=\"muted\">" + esc(tl("conf.t")) + "</p>" + winsHTML() + "</section></div>";
     return h;
   }
 
@@ -952,9 +952,9 @@
   }
   function viewInbox() {
     var list = state.props, pend = list.filter(function (p) { return p.status === "pending"; });
-    if (!list.length) return '<p class="muted" style="margin:0 0 18px">' + esc(tl("inbox.lede")) + '</p><div class="card"><p class="empty">' + esc(tl(state.dirState === "ready" ? "inbox.empty2" : "inbox.empty")) + "</p></div>";
+    if (!list.length) return '<p class="muted" style="margin:0 0 16px">' + esc(tl("inbox.lede")) + '</p><div class="card"><p class="empty">' + esc(tl(state.dirState === "ready" ? "inbox.empty2" : "inbox.empty")) + "</p></div>";
     var acc = list.filter(function (p) { return p.status === "accepted"; }).length, sk = list.filter(function (p) { return p.status === "skipped"; }).length;
-    var h = '<p class="muted" style="margin:0 0 18px">' + esc(tl("inbox.lede")) + '</p><div class="controls"><span class="tag accent">' + esc(t("inbox.pending", { n: pend.length })) + "</span>" + (acc + sk ? '<span class="muted">' + esc(t("inbox.done", { a: acc, s: sk })) + "</span>" : "") + (pend.some(function (p) { return (p.match >= 0 || p.kind === "applied") && !p.bad; }) ? '<button class="btn" type="button" data-act="prop-acceptall">' + esc(tl("inbox.acceptall")) + "</button>" : "") + '</div><div class="prop-list">';
+    var h = '<p class="muted" style="margin:0 0 16px">' + esc(tl("inbox.lede")) + '</p><div class="controls"><span class="tag accent">' + esc(t("inbox.pending", { n: pend.length })) + "</span>" + (acc + sk ? '<span class="muted">' + esc(t("inbox.done", { a: acc, s: sk })) + "</span>" : "") + (pend.some(function (p) { return (p.match >= 0 || p.kind === "applied") && !p.bad; }) ? '<button class="btn" type="button" data-act="prop-acceptall">' + esc(tl("inbox.acceptall")) + "</button>" : "") + '</div><div class="prop-list">';
     list.forEach(function (p) {
       var row = p.match >= 0 ? state.rows[p.match] : null, change;
       var dimsHTML = "";
@@ -1039,7 +1039,7 @@
       var ws = weekStats(), c = ws.cur, p = ws.prev;
       h += '<p class="hint">' + esc(tl("rev.h1")) + '</p><ul class="review">' + [["rev.applied", "applied"], ["rev.replies", "replies"], ["rev.rej", "rej"], ["rev.int", "int"]].map(function (x) {
         return "<li><span class=\"label\">" + esc(tl(x[0])) + "</span><span><b>" + c[x[1]] + "</b> · " + esc(t("rev.prev", { n: p[x[1]] })) + "</span></li>";
-      }).join("") + '</ul><p class="steady wit" style="margin:18px 0 0;padding:16px 20px">' + esc(c.applied === 0 ? tl("rev.wit0") : t("rev.wit1", { a: c.applied, r: c.replies })) + "</p>";
+      }).join("") + '</ul><p class="steady wit" style="margin:16px 0 0;padding:16px 20px">' + esc(c.applied === 0 ? tl("rev.wit0") : t("rev.wit1", { a: c.applied, r: c.replies })) + "</p>";
     } else if (i === 1) {
       var wait = state.rows.filter(function (r) { return r.stateKey === "waiting" && r.dApplied; }).map(function (r) { return { r: r, d: days(r.dApplied, state.ref) }; });
       var fresh = wait.filter(function (x) { return x.d < 14; }).length, mid = wait.filter(function (x) { return x.d >= 14 && x.d < 30; }).length, old = wait.filter(function (x) { return x.d >= 30; }).sort(function (a, b) { return b.d - a.d; });
@@ -1130,7 +1130,7 @@
       if (!top.length) body = '<p class="muted">' + esc(tl("td.empty")) + "</p>";
       else body = '<ol class="today-list">' + top.map(function (j, i) {
         var g = String(j.gate_result || ""), gt = g.indexOf("pass") === 0 ? "calm" : g.indexOf("unclear") === 0 ? "caution" : "warn";
-        return '<li class="card" style="margin-bottom:12px"><div class="card-head" style="margin:0"><h3 style="margin:0">' + (i + 1) + ". " + esc(j.company) + " · " + esc(j.role) + "</h3><p>" +
+        return '<li class="card"><div class="card-head" style="margin:0"><h3 style="margin:0">' + (i + 1) + ". " + esc(j.company) + " · " + esc(j.role) + "</h3><p>" +
           '<span class="tag accent">' + esc(j.score || "-") + "</span> " + '<span class="tag ' + gt + '">' + esc(g || "-") + "</span>" + (j.scorer === "rough" ? ' <span class="tag">' + esc(tl("td.rough")) + "</span>" : "") + "</p></div>" +
           (j.match ? "<p><strong>" + esc(tl("td.match")) + ":</strong> " + esc(j.match) + "</p>" : "") + (j.gap ? "<p><strong>" + esc(tl("td.gap")) + ":</strong> " + esc(j.gap) + "</p>" : "") +
           (j.cv ? '<p class="muted small">' + esc(tl("td.cv")) + ": " + esc(j.cv) + (j.status ? " · " + esc(j.status) : "") + "</p>" : "") +
@@ -1141,7 +1141,7 @@
       h += card("c8", t("td.top", { n: top.length || (state.settings && state.settings.top_n) || 5 }), tl("td.top.s"), body);
     }
     var rem = T.reminders || [];
-    h += '<div class="c4">' + card("", tl("td.rem"), "", rem.length ? '<ul class="rem-list">' + rem.map(function (r) {
+    h += '<div class="c4 stack">' + card("", tl("td.rem"), "", rem.length ? '<ul class="rem-list">' + rem.map(function (r) {
       return '<li><span class="tag">' + esc(I["rk." + r.kind] ? tl("rk." + r.kind) : r.kind) + "</span><span>" + (r.company ? "<strong>" + esc(r.company) + "</strong> · " : "") + (r.where ? '<a href="' + esc(r.where) + '">' + esc(r.text) + "</a>" : esc(r.text)) + "</span></li>";
     }).join("") + "</ul>" : '<p class="muted">' + esc(tl("td.rem.none")) + "</p>");
     var sk = T.skills_to_check || [];
@@ -1229,12 +1229,12 @@
       return '<section class="card c12 pv pv-top" aria-labelledby="pvTop"><div class="pv-head"><h2 id="pvTop">' + esc(tl("td.persp")) + "</h2>" + persSelect("persMode") + '<a class="pv-more" href="#steady">' + esc(tl("pv.more")) + "</a></div>" + inner + "</section>";
     }
     var avoid = persAvoid();
-    var h = '<section class="card c12 pv" aria-labelledby="pvFull"><span class="label" style="color:var(--calm)">' + esc(tl("pv.k")) + '</span><div class="card-head" style="margin:6px 0 0"><h2 id="pvFull">' + esc(tl("td.persp")) + "</h2></div><p>" + esc(tl("pv.intro")) + "</p>" +
+    var h = '<section class="card c12 pv" aria-labelledby="pvFull"><span class="label" style="color:var(--calm)">' + esc(tl("pv.k")) + '</span><div class="card-head" style="margin:8px 0 0"><h2 id="pvFull">' + esc(tl("td.persp")) + "</h2></div><p>" + esc(tl("pv.intro")) + "</p>" +
       '<div class="pv-grid"><div>' + persSelect("persMode2") + '<p class="pv-desc">' + esc(tl("pd." + m)) + "</p>";
     if (m !== "off") h += p ? '<div class="pv-now">' + persBody(p) + "</div>" : '<p class="muted">' + esc(tl("pv.loading")) + "</p>";
     h += '</div><div><p class="label" id="pvAvoidL">' + esc(tl("pv.avoid")) + '</p><p class="small muted">' + esc(tl("pv.avoid.s")) + '</p><div class="chips" role="group" aria-labelledby="pvAvoidL">' + PMODES.filter(function (x) { return x !== "auto" && x !== "off"; }).map(function (x) {
       return '<button type="button" class="chip" data-act="pv-avoid" data-m="' + x + '" aria-pressed="' + (avoid.indexOf(x) >= 0) + '">' + esc(tl("pm." + x)) + "</button>";
-    }).join("") + '</div><p class="small muted" style="margin-top:14px">' + esc(tl("pv.how")) + "</p></div></div>" +
+    }).join("") + '</div><p class="small muted" style="margin-top:16px">' + esc(tl("pv.how")) + "</p></div></div>" +
       '<p class="caveat">' + esc(tl("td.persp.note")) + "</p></section>";
     return h;
   }
@@ -1255,7 +1255,7 @@
     var chips = '<div class="chips" role="group" aria-label="' + esc(tl("act.th.a")) + '">' + ["all"].concat(Object.keys(who)).map(function (w) { return '<button type="button" class="chip" data-act="act-who" data-w="' + esc(w) + '" aria-pressed="' + (state.actWho === w) + '">' + esc(w === "all" ? tl("act.all") : w) + "</button>"; }).join("") + "</div>";
     var tb = '<div class="table-wrap"><table class="craft-table"><caption class="sr">' + esc(tl("title.activity")) + "</caption><thead><tr><th>" + ["act.th.t", "act.th.a", "act.th.x", "act.th.d", "act.th.f"].map(function (k) { return esc(tl(k)); }).join("</th><th>") + "</th></tr></thead><tbody>" +
       list.slice(0, 300).map(function (r) { return "<tr><td>" + esc(r.time) + "</td><td>" + esc(r.actor) + "</td><td>" + esc(r.action) + "</td><td>" + esc(r.detail) + "</td><td>" + esc(r.file) + "</td></tr>"; }).join("") + "</tbody></table></div>";
-    return '<div class="grid12"><section class="card c12">' + chips + '<p class="muted small" style="margin:10px 0">' + esc(t("act.count", { n: list.length })) + "</p>" + tb + "</section></div>";
+    return '<div class="grid12"><section class="card c12">' + chips + '<p class="muted small" style="margin:12px 0">' + esc(t("act.count", { n: list.length })) + "</p>" + tb + "</section></div>";
   }
 
   /* ---------- Soon ---------- */
@@ -1295,7 +1295,7 @@
   function optLabel(o) { return o[1] ? tl(o[1]) : o[0]; }
   function viewLog() {
     var w = state.wiz;
-    if (!w) return '<p class="muted" style="margin:0 0 18px">' + esc(tl("log.lede")) + '</p><div class="start-grid">' + ["reply", "apply", "interview"].map(function (f) {
+    if (!w) return '<p class="muted" style="margin:0 0 16px">' + esc(tl("log.lede")) + '</p><div class="start-grid">' + ["reply", "apply", "interview"].map(function (f) {
       return '<button class="start" type="button" data-act="wiz-start" data-flow="' + f + '"><strong class="start-t">' + esc(tl("flow." + f)) + "</strong><p>" + esc(tl("flow." + f + ".d")) + "</p></button>";
     }).join("") + "</div>";
     if (w.done) return '<div class="wiz-wrap"><div class="wiz"><span class="label">' + esc(tl("done.sub")) + "</span><h2>" + esc(tl("done.title")) + "</h2>" + (w.steady ? w.steady : "") + '<div class="wiz-nav"><button class="btn ghost" type="button" data-act="wiz-again">' + esc(tl("btn.another")) + '</button><a class="btn" href="#tracker">' + esc(tl("btn.totracker")) + "</a></div></div></div>";

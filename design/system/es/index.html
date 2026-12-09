@@ -10,28 +10,28 @@
 <link rel="stylesheet" href="../../../app/style.css">
 <style>
 body { font-size: 16px; }
-.ds-skip { position: absolute; left: 12px; top: -60px; background: var(--accent); color: var(--on-accent); padding: 10px 16px; border-radius: var(--r-pill); z-index: 50; }
+.ds-skip { position: absolute; left: 12px; top: -60px; background: var(--accent); color: var(--on-accent); padding: 12px 16px; border-radius: var(--r-pill); z-index: 50; }
 .ds-skip:focus { top: 12px; }
 .ds-bar { position: sticky; top: 0; z-index: 10; display: flex; gap: var(--s-4); align-items: center; justify-content: space-between; flex-wrap: wrap; padding: var(--s-3) var(--gutter); background: var(--surface); border-bottom: 1px solid var(--line); }
 .ds-bar nav { display: flex; gap: var(--s-4); flex-wrap: wrap; }
 .ds-bar a { color: var(--ink-muted); text-decoration: none; font-size: 14px; }
 .ds-bar a:hover { color: var(--ink); text-decoration: underline; }
-.ds-wrap { width: min(1080px, 100% - 2 * var(--gutter)); margin-inline: auto; padding-bottom: var(--s-8); }
-.ds-hero { padding: var(--s-7) 0 var(--s-5); }
+.ds-wrap { width: min(1080px, 100% - 2 * var(--gutter)); margin-inline: auto; padding-bottom: var(--s-9); }
+.ds-hero { padding: var(--s-8) 0 var(--s-6); }
 .ds-hero h1 { max-width: 16ch; }
 .ds-hero p { font-size: 20px; color: var(--ink-muted); max-width: 52ch; margin-top: var(--s-4); }
-.ds-sec { padding-top: var(--s-7); }
+.ds-sec { padding-top: var(--s-8); }
 .ds-sec > h2 { font-size: clamp(1.8rem, 3.2vw, 2.6rem); margin-bottom: var(--s-2); }
-.ds-sec > .lead { color: var(--ink-muted); max-width: 62ch; margin-bottom: var(--s-5); }
+.ds-sec > .lead { color: var(--ink-muted); max-width: 62ch; margin-bottom: var(--s-6); }
 .ds-principles { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: var(--s-4); list-style: none; padding: 0; margin: 0; }
-.ds-principles li { background: var(--surface-raised); box-shadow: var(--shadow); border-radius: var(--r-md); padding: var(--s-5); }
+.ds-principles li { background: var(--surface-raised); box-shadow: var(--shadow); border-radius: var(--r-md); padding: var(--s-6); }
 .ds-principles h3 { font-size: 20px; margin-bottom: var(--s-2); }
 .ds-principles p { color: var(--ink-muted); font-size: 14px; }
 .ds-swatches { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: var(--s-4); }
 .ds-swatches li { display: flex; gap: var(--s-3); align-items: flex-start; font-size: 13px; }
 .ds-sw { width: 44px; height: 44px; border-radius: var(--r-sm); border: 1px solid var(--line-strong); flex: none; }
 table.ds-t { width: 100%; border-collapse: collapse; font-size: 14px; background: var(--surface-raised); border-radius: var(--r-md); overflow: hidden; box-shadow: var(--shadow); }
-.ds-t th, .ds-t td { text-align: left; padding: 10px var(--s-4); border-bottom: 1px solid var(--line); }
+.ds-t th, .ds-t td { text-align: left; padding: 12px var(--s-4); border-bottom: 1px solid var(--line); }
 .ds-t th { font-weight: 500; color: var(--ink-muted); font-size: 13px; }
 .ds-pass { font-weight: 600; }
 .ds-type { display: grid; gap: var(--s-4); }
@@ -40,22 +40,22 @@ table.ds-t { width: 100%; border-collapse: collapse; font-size: 14px; background
 .ds-scale { display: grid; gap: var(--s-2); }
 .ds-scale > div { display: grid; grid-template-columns: 110px 60px minmax(0, 1fr); gap: var(--s-3); align-items: center; font-size: 13px; }
 .ds-scale i { display: block; max-width: 100%; height: 14px; background: var(--accent); border-radius: 3px; }
-.ds-radii { display: flex; gap: var(--s-5); flex-wrap: wrap; }
+.ds-radii { display: flex; gap: var(--s-6); flex-wrap: wrap; }
 .ds-radii div { width: 120px; height: 84px; background: var(--surface-raised); box-shadow: var(--shadow); display: grid; place-items: center; font-size: 13px; text-align: center; }
-.ds-comp { margin-top: var(--s-6); padding: var(--s-5); background: var(--surface-sunken); border-radius: var(--r-md); }
+.ds-comp { margin-top: var(--s-7); padding: var(--s-6); background: var(--surface-sunken); border-radius: var(--r-md); }
 .ds-comp-head { margin-bottom: var(--s-4); }
 .ds-comp-head h3 { font-size: 24px; }
 .ds-comp-head p { color: var(--ink-muted); max-width: 64ch; margin-top: 4px; }
-.ds-demo { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-sm); padding: var(--s-5); display: flex; flex-wrap: wrap; gap: var(--s-3); align-items: flex-start; }
+.ds-demo { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-sm); padding: var(--s-6); display: flex; flex-wrap: wrap; gap: var(--s-3); align-items: flex-start; }
 .ds-demo > .callout, .ds-demo > .field, .ds-demo > .kpis, .ds-demo > .chk, .ds-demo > .proof-empty, .ds-demo > .chips, .ds-demo > .seg { flex: 1 1 100%; }
-.ds-demo .more-menu { position: static; margin-top: 6px; }
+.ds-demo .more-menu { position: static; margin-top: 8px; }
 .ds-demo details.more { position: static; }
 .ds-code { margin-top: var(--s-3); }
 .ds-code summary { cursor: pointer; font-size: 14px; color: var(--ink-muted); }
 .ds-code pre { overflow-x: auto; background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--r-sm); padding: var(--s-4); font-size: 12.5px; line-height: 1.5; }
 .ds-a11y { margin-top: var(--s-3); font-size: 14px; color: var(--ink-muted); max-width: 70ch; }
 @media (max-width: 560px) { .ds-type > div { grid-template-columns: minmax(0, 1fr); gap: 4px; } .ds-scale > div { grid-template-columns: 70px 50px minmax(0, 1fr); } .ds-demo { padding: var(--s-4); } .ds-comp { padding: var(--s-4); } }
-footer.ds-foot { padding: var(--s-6) var(--gutter); color: var(--ink-muted); font-size: 13px; }
+footer.ds-foot { padding: var(--s-7) var(--gutter); color: var(--ink-muted); font-size: 13px; }
 
 /* hireframe wordmark: colours come from tokens, so it follows the theme */
 :root { --gold: #D6AA58; --wm-ai: #477A91; --wm-disc: #477A91; }
@@ -93,7 +93,7 @@ footer.ds-foot { padding: var(--s-6) var(--gutter); color: var(--ink-muted); fon
   <section class="ds-sec" id="color" aria-labelledby="h-co"><h2 id="h-co">Color</h2>
     <p class="lead">Los tokens son propiedades CSS con un juego claro y otro oscuro. Cambia el tema arriba y los valores y proporciones de abajo se actualizan.</p>
     <ul class="ds-swatches"><li><span class="ds-sw" style="background:var(--surface)"></span><span><code>--surface</code><br><span class="muted">Fondo de página</span><br><span class="muted ds-hex" data-v="surface"></span></span></li><li><span class="ds-sw" style="background:var(--surface-raised)"></span><span><code>--surface-raised</code><br><span class="muted">Tarjetas</span><br><span class="muted ds-hex" data-v="surface-raised"></span></span></li><li><span class="ds-sw" style="background:var(--surface-sunken)"></span><span><code>--surface-sunken</code><br><span class="muted">Barra lateral, huecos</span><br><span class="muted ds-hex" data-v="surface-sunken"></span></span></li><li><span class="ds-sw" style="background:var(--ink)"></span><span><code>--ink</code><br><span class="muted">Texto</span><br><span class="muted ds-hex" data-v="ink"></span></span></li><li><span class="ds-sw" style="background:var(--ink-muted)"></span><span><code>--ink-muted</code><br><span class="muted">Texto secundario</span><br><span class="muted ds-hex" data-v="ink-muted"></span></span></li><li><span class="ds-sw" style="background:var(--ink-faint)"></span><span><code>--ink-faint</code><br><span class="muted">Texto terciario</span><br><span class="muted ds-hex" data-v="ink-faint"></span></span></li><li><span class="ds-sw" style="background:var(--accent)"></span><span><code>--accent</code><br><span class="muted">Acción principal</span><br><span class="muted ds-hex" data-v="accent"></span></span></li><li><span class="ds-sw" style="background:var(--accent-soft)"></span><span><code>--accent-soft</code><br><span class="muted">Seleccionado, info</span><br><span class="muted ds-hex" data-v="accent-soft"></span></span></li><li><span class="ds-sw" style="background:var(--calm)"></span><span><code>--calm</code><br><span class="muted">Calma</span><br><span class="muted ds-hex" data-v="calm"></span></span></li><li><span class="ds-sw" style="background:var(--calm-soft)"></span><span><code>--calm-soft</code><br><span class="muted">Relleno de calma</span><br><span class="muted ds-hex" data-v="calm-soft"></span></span></li><li><span class="ds-sw" style="background:var(--closed)"></span><span><code>--closed</code><br><span class="muted">Cerrada, rechazada</span><br><span class="muted ds-hex" data-v="closed"></span></span></li><li><span class="ds-sw" style="background:var(--closed-soft)"></span><span><code>--closed-soft</code><br><span class="muted">Relleno de cerrada</span><br><span class="muted ds-hex" data-v="closed-soft"></span></span></li><li><span class="ds-sw" style="background:var(--caution)"></span><span><code>--caution</code><br><span class="muted">Cuidado</span><br><span class="muted ds-hex" data-v="caution"></span></span></li><li><span class="ds-sw" style="background:var(--caution-soft)"></span><span><code>--caution-soft</code><br><span class="muted">Relleno de cuidado</span><br><span class="muted ds-hex" data-v="caution-soft"></span></span></li><li><span class="ds-sw" style="background:var(--line)"></span><span><code>--line</code><br><span class="muted">Líneas finas</span><br><span class="muted ds-hex" data-v="line"></span></span></li><li><span class="ds-sw" style="background:var(--line-strong)"></span><span><code>--line-strong</code><br><span class="muted">Bordes de control</span><br><span class="muted ds-hex" data-v="line-strong"></span></span></li></ul>
-    <h3 style="margin:var(--s-6) 0 var(--s-3);font-size:22px">Contraste, medido en vivo</h3>
+    <h3 style="margin:var(--s-7) 0 var(--s-3);font-size:22px">Contraste, medido en vivo</h3>
     <p class="muted" style="margin-bottom:var(--s-3);max-width:62ch">El texto necesita 4,5 a 1. Los bordes de controles necesitan 3 a 1. Los números se calculan en tu navegador con el tema actual.</p>
     <div class="table-wrap" style="overflow-x:auto"><table class="ds-t"><thead><tr><th scope="col">Uso</th><th scope="col">Par</th><th scope="col">Proporción</th><th scope="col">Resultado</th></tr></thead><tbody><tr data-fg="ink" data-bg="surface" data-min="4.5"><td>Texto principal</td><td><code>--ink</code> sobre <code>--surface</code></td><td class="num ds-ratio"></td><td class="ds-pass"></td></tr><tr data-fg="ink-muted" data-bg="surface" data-min="4.5"><td>Texto secundario</td><td><code>--ink-muted</code> sobre <code>--surface</code></td><td class="num ds-ratio"></td><td class="ds-pass"></td></tr><tr data-fg="ink-muted" data-bg="surface-raised" data-min="4.5"><td>Texto secundario en tarjetas</td><td><code>--ink-muted</code> sobre <code>--surface-raised</code></td><td class="num ds-ratio"></td><td class="ds-pass"></td></tr><tr data-fg="ink-faint" data-bg="surface" data-min="4.5"><td>Texto terciario</td><td><code>--ink-faint</code> sobre <code>--surface</code></td><td class="num ds-ratio"></td><td class="ds-pass"></td></tr><tr data-fg="accent" data-bg="surface" data-min="4.5"><td>Enlaces, acento KPI</td><td><code>--accent</code> sobre <code>--surface</code></td><td class="num ds-ratio"></td><td class="ds-pass"></td></tr><tr data-fg="on-accent" data-bg="accent" data-min="4.5"><td>Botón relleno</td><td><code>--on-accent</code> sobre <code>--accent</code></td><td class="num ds-ratio"></td><td class="ds-pass"></td></tr><tr data-fg="accent" data-bg="accent-soft" data-min="4.5"><td>Etiqueta info</td><td><code>--accent</code> sobre <code>--accent-soft</code></td><td class="num ds-ratio"></td><td class="ds-pass"></td></tr><tr data-fg="calm" data-bg="calm-soft" data-min="4.5"><td>Etiqueta calma</td><td><code>--calm</code> sobre <code>--calm-soft</code></td><td class="num ds-ratio"></td><td class="ds-pass"></td></tr><tr data-fg="closed" data-bg="closed-soft" data-min="4.5"><td>Etiqueta cerrada</td><td><code>--closed</code> sobre <code>--closed-soft</code></td><td class="num ds-ratio"></td><td class="ds-pass"></td></tr><tr data-fg="caution" data-bg="caution-soft" data-min="4.5"><td>Etiqueta cuidado, aviso</td><td><code>--caution</code> sobre <code>--caution-soft</code></td><td class="num ds-ratio"></td><td class="ds-pass"></td></tr><tr data-fg="line-strong" data-bg="surface" data-min="3"><td>Bordes de control (no texto)</td><td><code>--line-strong</code> sobre <code>--surface</code></td><td class="num ds-ratio"></td><td class="ds-pass"></td></tr></tbody></table></div>
   </section>
@@ -112,13 +112,13 @@ footer.ds-foot { padding: var(--s-6) var(--gutter); color: var(--ink-muted); fon
   </section>
 
   <section class="ds-sec" id="space" aria-labelledby="h-sp"><h2 id="h-sp">Espacio y forma</h2>
-    <p class="lead">El espacio sigue una escala de 4 puntos. Las esquinas son suaves: píldoras para controles, cuadrados redondeados para tarjetas.</p>
+    <p class="lead">Cada margen, relleno y separación sigue una retícula estricta de 4 px (0 o múltiplo de 4 px). Las tarjetas apiladas en una columna usan <code>.stack</code> con <code>--stack-gap</code> (20 px) para que los canales verticales y horizontales coincidan.</p>
     <div class="ds-scale" aria-label="Escala de espaciado">
-      <div><code>--s-1</code><span class="num">4px</span><i style="width:16px"></i></div><div><code>--s-2</code><span class="num">8px</span><i style="width:32px"></i></div><div><code>--s-3</code><span class="num">12px</span><i style="width:48px"></i></div><div><code>--s-4</code><span class="num">16px</span><i style="width:64px"></i></div><div><code>--s-5</code><span class="num">24px</span><i style="width:96px"></i></div><div><code>--s-6</code><span class="num">32px</span><i style="width:128px"></i></div><div><code>--s-7</code><span class="num">48px</span><i style="width:192px"></i></div><div><code>--s-8</code><span class="num">64px</span><i style="width:256px"></i></div>
+      <div><code>--s-1</code><span class="num">4px</span><i style="width:16px"></i></div><div><code>--s-2</code><span class="num">8px</span><i style="width:32px"></i></div><div><code>--s-3</code><span class="num">12px</span><i style="width:48px"></i></div><div><code>--s-4</code><span class="num">16px</span><i style="width:64px"></i></div><div><code>--s-5</code><span class="num">20px</span><i style="width:80px"></i></div><div><code>--s-6</code><span class="num">24px</span><i style="width:96px"></i></div><div><code>--s-7</code><span class="num">32px</span><i style="width:128px"></i></div><div><code>--s-8</code><span class="num">48px</span><i style="width:192px"></i></div><div><code>--s-9</code><span class="num">64px</span><i style="width:256px"></i></div>
     </div>
-    <div class="ds-radii" style="margin-top:var(--s-6)">
+    <div class="ds-radii" style="margin-top:var(--s-7)">
       <div style="border-radius:var(--r-sm)"><span><code>--r-sm</code><br>12</span></div>
-      <div style="border-radius:var(--r-md)"><span><code>--r-md</code><br>22</span></div>
+      <div style="border-radius:var(--r-md)"><span><code>--r-md</code><br>20</span></div>
       <div style="border-radius:var(--r-lg)"><span><code>--r-lg</code><br>28</span></div>
       <div style="border-radius:var(--r-pill)"><span><code>--r-pill</code></span></div>
       <div style="border-radius:var(--r-md);box-shadow:var(--shadow-pop)"><span><code>--shadow-pop</code><br>menús</span></div>
@@ -252,6 +252,22 @@ footer.ds-foot { padding: var(--s-6) var(--gutter); color: var(--ink-muted); fon
 <div class="ds-demo"><p class="proof-empty">Nada cargado aún. Prueba los datos de ejemplo para ver cómo funciona, o carga tus propios archivos.</p></div>
 <details class="ds-code"><summary>Marcado</summary><pre><code>&lt;p class=&quot;proof-empty&quot;&gt;Nada cargado aún. Prueba los datos de ejemplo para ver cómo funciona, o carga tus propios archivos.&lt;/p&gt;</code></pre></details>
 <p class="ds-a11y"><strong>Accesibilidad.</strong> Texto plano junto a la acción principal, no solo una ilustración.</p></section>
+<section class="ds-comp" aria-labelledby="c9"><div class="ds-comp-head"><h3 id="c9">Retícula y pila</h3><p>Retícula de 12 columnas con canal de 20 px (<code>--grid-gap</code>). Envuelve las tarjetas apiladas de una columna en <code>.stack</code> (<code>--stack-gap</code>: 20 px) para que el espacio vertical y horizontal coincidan.</p></div>
+<div class="ds-demo"><div class="grid12" style="width:100%">
+  <section class="card c8"><strong>Columna principal</strong><p class="muted small">Contenido principal</p></section>
+  <div class="c4 stack">
+    <section class="card"><strong>Bloque lateral 1</strong><p class="muted small">Recordatorios</p></section>
+    <section class="card"><strong>Bloque lateral 2</strong><p class="muted small">Habilidades a revisar</p></section>
+  </div>
+</div></div>
+<details class="ds-code"><summary>Marcado</summary><pre><code>&lt;div class=&quot;grid12&quot;&gt;
+  &lt;section class=&quot;card c8&quot;&gt;...&lt;/section&gt;
+  &lt;div class=&quot;c4 stack&quot;&gt;
+    &lt;section class=&quot;card&quot;&gt;...&lt;/section&gt;
+    &lt;section class=&quot;card&quot;&gt;...&lt;/section&gt;
+  &lt;/div&gt;
+&lt;/div&gt;</code></pre></details>
+<p class="ds-a11y"><strong>Accesibilidad.</strong> El orden en el DOM coincide con el visual: primero la columna principal, luego los bloques laterales de arriba a abajo. Pasa a una sola columna por debajo de 640 px.</p></section>
 
   </section>
 </main>

@@ -15,28 +15,28 @@
 <link rel="stylesheet" href="../../app/style.css">
 <style>
 body { font-size: 16px; }
-.ds-skip { position: absolute; left: 12px; top: -60px; background: var(--accent); color: var(--on-accent); padding: 10px 16px; border-radius: var(--r-pill); z-index: 50; }
+.ds-skip { position: absolute; left: 12px; top: -60px; background: var(--accent); color: var(--on-accent); padding: 12px 16px; border-radius: var(--r-pill); z-index: 50; }
 .ds-skip:focus { top: 12px; }
 .ds-bar { position: sticky; top: 0; z-index: 10; display: flex; gap: var(--s-4); align-items: center; justify-content: space-between; flex-wrap: wrap; padding: var(--s-3) var(--gutter); background: var(--surface); border-bottom: 1px solid var(--line); }
 .ds-bar nav { display: flex; gap: var(--s-4); flex-wrap: wrap; }
 .ds-bar a { color: var(--ink-muted); text-decoration: none; font-size: 14px; }
 .ds-bar a:hover { color: var(--ink); text-decoration: underline; }
-.ds-wrap { width: min(1080px, 100% - 2 * var(--gutter)); margin-inline: auto; padding-bottom: var(--s-8); }
-.ds-hero { padding: var(--s-7) 0 var(--s-5); }
+.ds-wrap { width: min(1080px, 100% - 2 * var(--gutter)); margin-inline: auto; padding-bottom: var(--s-9); }
+.ds-hero { padding: var(--s-8) 0 var(--s-6); }
 .ds-hero h1 { max-width: 16ch; }
 .ds-hero p { font-size: 20px; color: var(--ink-muted); max-width: 52ch; margin-top: var(--s-4); }
-.ds-sec { padding-top: var(--s-7); }
+.ds-sec { padding-top: var(--s-8); }
 .ds-sec > h2 { font-size: clamp(1.8rem, 3.2vw, 2.6rem); margin-bottom: var(--s-2); }
-.ds-sec > .lead { color: var(--ink-muted); max-width: 62ch; margin-bottom: var(--s-5); }
+.ds-sec > .lead { color: var(--ink-muted); max-width: 62ch; margin-bottom: var(--s-6); }
 .ds-principles { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: var(--s-4); list-style: none; padding: 0; margin: 0; }
-.ds-principles li { background: var(--surface-raised); box-shadow: var(--shadow); border-radius: var(--r-md); padding: var(--s-5); }
+.ds-principles li { background: var(--surface-raised); box-shadow: var(--shadow); border-radius: var(--r-md); padding: var(--s-6); }
 .ds-principles h3 { font-size: 20px; margin-bottom: var(--s-2); }
 .ds-principles p { color: var(--ink-muted); font-size: 14px; }
 .ds-swatches { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: var(--s-4); }
 .ds-swatches li { display: flex; gap: var(--s-3); align-items: flex-start; font-size: 13px; }
 .ds-sw { width: 44px; height: 44px; border-radius: var(--r-sm); border: 1px solid var(--line-strong); flex: none; }
 table.ds-t { width: 100%; border-collapse: collapse; font-size: 14px; background: var(--surface-raised); border-radius: var(--r-md); overflow: hidden; box-shadow: var(--shadow); }
-.ds-t th, .ds-t td { text-align: left; padding: 10px var(--s-4); border-bottom: 1px solid var(--line); }
+.ds-t th, .ds-t td { text-align: left; padding: 12px var(--s-4); border-bottom: 1px solid var(--line); }
 .ds-t th { font-weight: 500; color: var(--ink-muted); font-size: 13px; }
 .ds-pass { font-weight: 600; }
 .ds-type { display: grid; gap: var(--s-4); }
@@ -45,22 +45,22 @@ table.ds-t { width: 100%; border-collapse: collapse; font-size: 14px; background
 .ds-scale { display: grid; gap: var(--s-2); }
 .ds-scale > div { display: grid; grid-template-columns: 110px 60px minmax(0, 1fr); gap: var(--s-3); align-items: center; font-size: 13px; }
 .ds-scale i { display: block; max-width: 100%; height: 14px; background: var(--accent); border-radius: 3px; }
-.ds-radii { display: flex; gap: var(--s-5); flex-wrap: wrap; }
+.ds-radii { display: flex; gap: var(--s-6); flex-wrap: wrap; }
 .ds-radii div { width: 120px; height: 84px; background: var(--surface-raised); box-shadow: var(--shadow); display: grid; place-items: center; font-size: 13px; text-align: center; }
-.ds-comp { margin-top: var(--s-6); padding: var(--s-5); background: var(--surface-sunken); border-radius: var(--r-md); }
+.ds-comp { margin-top: var(--s-7); padding: var(--s-6); background: var(--surface-sunken); border-radius: var(--r-md); }
 .ds-comp-head { margin-bottom: var(--s-4); }
 .ds-comp-head h3 { font-size: 24px; }
 .ds-comp-head p { color: var(--ink-muted); max-width: 64ch; margin-top: 4px; }
-.ds-demo { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-sm); padding: var(--s-5); display: flex; flex-wrap: wrap; gap: var(--s-3); align-items: flex-start; }
+.ds-demo { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-sm); padding: var(--s-6); display: flex; flex-wrap: wrap; gap: var(--s-3); align-items: flex-start; }
 .ds-demo > .callout, .ds-demo > .field, .ds-demo > .kpis, .ds-demo > .chk, .ds-demo > .proof-empty, .ds-demo > .chips, .ds-demo > .seg { flex: 1 1 100%; }
-.ds-demo .more-menu { position: static; margin-top: 6px; }
+.ds-demo .more-menu { position: static; margin-top: 8px; }
 .ds-demo details.more { position: static; }
 .ds-code { margin-top: var(--s-3); }
 .ds-code summary { cursor: pointer; font-size: 14px; color: var(--ink-muted); }
 .ds-code pre { overflow-x: auto; background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--r-sm); padding: var(--s-4); font-size: 12.5px; line-height: 1.5; }
 .ds-a11y { margin-top: var(--s-3); font-size: 14px; color: var(--ink-muted); max-width: 70ch; }
 @media (max-width: 560px) { .ds-type > div { grid-template-columns: minmax(0, 1fr); gap: 4px; } .ds-scale > div { grid-template-columns: 70px 50px minmax(0, 1fr); } .ds-demo { padding: var(--s-4); } .ds-comp { padding: var(--s-4); } }
-footer.ds-foot { padding: var(--s-6) var(--gutter); color: var(--ink-muted); font-size: 13px; }
+footer.ds-foot { padding: var(--s-7) var(--gutter); color: var(--ink-muted); font-size: 13px; }
 
 /* hireframe wordmark: colours come from tokens, so it follows the theme */
 :root { --gold: #D6AA58; --wm-ai: #477A91; --wm-disc: #477A91; }
@@ -73,11 +73,11 @@ footer.ds-foot { padding: var(--s-6) var(--gutter); color: var(--ink-muted); fon
 .pill .wm { height: 24px; } .center .wm { height: 38px; }
 
 .ds-lock { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--s-4); }
-.ds-lock > figure { margin: 0; border-radius: var(--r-md); padding: var(--s-6) var(--s-5); display: grid; gap: var(--s-3); justify-items: start; border: 1px solid var(--line); }
+.ds-lock > figure { margin: 0; border-radius: var(--r-md); padding: var(--s-7) var(--s-6); display: grid; gap: var(--s-3); justify-items: start; border: 1px solid var(--line); }
 .ds-lock figcaption { font-size: 13px; opacity: .85; }
 .ds-lock img { height: 64px; width: auto; max-width: 100%; }
 .lk-l { background: #E1EBF0; color: #17313E; } .lk-d { background: #0F2029; color: #E1EBF0; } .lk-i { background: #17313E; color: #fff; }
-.bp { background: var(--surface-raised); box-shadow: var(--shadow); border-radius: var(--r-md); padding: var(--s-5); }
+.bp { background: var(--surface-raised); box-shadow: var(--shadow); border-radius: var(--r-md); padding: var(--s-6); }
 .bp + .bp { margin-top: var(--s-4); }
 .bp h3 { font-size: 18px; margin-bottom: var(--s-2); }
 .bp-t { font-size: 16px; max-width: 68ch; }
@@ -87,7 +87,7 @@ footer.ds-foot { padding: var(--s-6) var(--gutter); color: var(--ink-muted); fon
 .ds-assets .th img { max-width: 90%; max-height: 90px; }
 .ds-assets a { color: var(--accent); }
 .say { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--s-4); }
-.say > div { background: var(--surface-raised); box-shadow: var(--shadow); border-radius: var(--r-md); padding: var(--s-5); }
+.say > div { background: var(--surface-raised); box-shadow: var(--shadow); border-radius: var(--r-md); padding: var(--s-6); }
 .say h3 { font-size: 16px; margin-bottom: var(--s-3); }
 .say p + p { margin-top: var(--s-2); }
 .say .no { color: var(--ink-muted); text-decoration: line-through; }
@@ -126,7 +126,7 @@ footer.ds-foot { padding: var(--s-6) var(--gutter); color: var(--ink-muted); fon
       <figure class="lk-d"><img src="assets/wordmark-dark.svg" alt="hireframe wordmark on a dark background"><figcaption>On night blue</figcaption></figure>
       <figure class="lk-i"><img src="assets/wordmark-onink.svg" alt="hireframe wordmark on deep ink blue"><figcaption>On deep ink blue, for banners</figcaption></figure>
     </div>
-    <div class="say" style="margin-top:var(--s-5)">
+    <div class="say" style="margin-top:var(--s-6)">
       <div><h3>Space and size</h3><p>Keep clear space around the wordmark equal to the width of the mark's gold core, times three. The wordmark is never smaller than 96 px wide. The mark alone is never smaller than 16 px.</p></div>
       <div><h3>Do</h3><p>Use the supplied files. Use the light version on light, the dark version on dark. Keep the gold for the core and for "hire" on dark. On light, the core always sits inside its deep steel ring.</p></div>
       <div><h3>Do not</h3><p>Do not retype it in a font. Do not put a gold "hire" or a bare gold core on a light background, it fails contrast. Do not stretch, outline, shadow or recolour it.</p></div>

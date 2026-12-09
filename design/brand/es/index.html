@@ -15,20 +15,20 @@
 <link rel="stylesheet" href="../../../app/style.css">
 <style>
 body { font-size: 16px; }
-.ds-skip { position: absolute; left: 12px; top: -60px; background: var(--accent); color: var(--on-accent); padding: 10px 16px; border-radius: var(--r-pill); z-index: 50; }
+.ds-skip { position: absolute; left: 12px; top: -60px; background: var(--accent); color: var(--on-accent); padding: 12px 16px; border-radius: var(--r-pill); z-index: 50; }
 .ds-skip:focus { top: 12px; }
 .ds-bar { position: sticky; top: 0; z-index: 10; display: flex; gap: var(--s-4); align-items: center; justify-content: space-between; flex-wrap: wrap; padding: var(--s-3) var(--gutter); background: var(--surface); border-bottom: 1px solid var(--line); }
 .ds-bar nav { display: flex; gap: var(--s-4); flex-wrap: wrap; }
 .ds-bar a { color: var(--ink-muted); text-decoration: none; font-size: 14px; }
 .ds-bar a:hover { color: var(--ink); text-decoration: underline; }
-.ds-wrap { width: min(1080px, 100% - 2 * var(--gutter)); margin-inline: auto; padding-bottom: var(--s-8); }
-.ds-hero { padding: var(--s-7) 0 var(--s-5); }
+.ds-wrap { width: min(1080px, 100% - 2 * var(--gutter)); margin-inline: auto; padding-bottom: var(--s-9); }
+.ds-hero { padding: var(--s-8) 0 var(--s-6); }
 .ds-hero h1 { max-width: 16ch; }
 .ds-hero p { font-size: 20px; color: var(--ink-muted); max-width: 52ch; margin-top: var(--s-4); }
-.ds-sec { padding-top: var(--s-7); }
+.ds-sec { padding-top: var(--s-8); }
 .ds-sec > h2 { font-size: clamp(1.8rem, 3.2vw, 2.6rem); margin-bottom: var(--s-2); }
-.ds-sec > .lead { color: var(--ink-muted); max-width: 62ch; margin-bottom: var(--s-5); }
-footer.ds-foot { padding: var(--s-6) var(--gutter); color: var(--ink-muted); font-size: 13px; }
+.ds-sec > .lead { color: var(--ink-muted); max-width: 62ch; margin-bottom: var(--s-6); }
+footer.ds-foot { padding: var(--s-7) var(--gutter); color: var(--ink-muted); font-size: 13px; }
 
 /* hireframe wordmark: colours come from tokens, so it follows the theme */
 :root { --gold: #D6AA58; --wm-ai: #477A91; --wm-disc: #477A91; }
@@ -39,11 +39,11 @@ footer.ds-foot { padding: var(--s-6) var(--gutter); color: var(--ink-muted); fon
 :root[data-theme="dark"] .wm .f { stroke: var(--wm-disc); } :root[data-theme="dark"] .wm .r { fill: none; } :root[data-theme="dark"] .wm .o { r: 11.5px; }
 
 .ds-lock { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--s-4); }
-.ds-lock > figure { margin: 0; border-radius: var(--r-md); padding: var(--s-6) var(--s-5); display: grid; gap: var(--s-3); justify-items: start; border: 1px solid var(--line); }
+.ds-lock > figure { margin: 0; border-radius: var(--r-md); padding: var(--s-7) var(--s-6); display: grid; gap: var(--s-3); justify-items: start; border: 1px solid var(--line); }
 .ds-lock figcaption { font-size: 13px; opacity: .85; }
 .ds-lock img { height: 64px; width: auto; max-width: 100%; }
 .lk-l { background: #E1EBF0; color: #17313E; } .lk-d { background: #0F2029; color: #E1EBF0; } .lk-i { background: #17313E; color: #fff; }
-.bp { background: var(--surface-raised); box-shadow: var(--shadow); border-radius: var(--r-md); padding: var(--s-5); }
+.bp { background: var(--surface-raised); box-shadow: var(--shadow); border-radius: var(--r-md); padding: var(--s-6); }
 .bp + .bp { margin-top: var(--s-4); }
 .bp h3 { font-size: 18px; margin-bottom: var(--s-2); }
 .bp-t { font-size: 16px; max-width: 68ch; }
@@ -53,7 +53,7 @@ footer.ds-foot { padding: var(--s-6) var(--gutter); color: var(--ink-muted); fon
 .ds-assets .th img { max-width: 90%; max-height: 90px; }
 .ds-assets a { color: var(--accent); }
 .say { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--s-4); }
-.say > div { background: var(--surface-raised); box-shadow: var(--shadow); border-radius: var(--r-md); padding: var(--s-5); }
+.say > div { background: var(--surface-raised); box-shadow: var(--shadow); border-radius: var(--r-md); padding: var(--s-6); }
 .say h3 { font-size: 16px; margin-bottom: var(--s-3); }
 .say p + p { margin-top: var(--s-2); }
 .say .no { color: var(--ink-muted); text-decoration: line-through; }
@@ -92,7 +92,7 @@ footer.ds-foot { padding: var(--s-6) var(--gutter); color: var(--ink-muted); fon
       <figure class="lk-d"><img src="../assets/wordmark-dark.svg" alt="Logotipo de hireframe sobre fondo oscuro"><figcaption>Sobre azul noche</figcaption></figure>
       <figure class="lk-i"><img src="../assets/wordmark-onink.svg" alt="Logotipo de hireframe sobre tinta profunda"><figcaption>Sobre tinta profunda, para cabeceras</figcaption></figure>
     </div>
-    <div class="say" style="margin-top:var(--s-5)">
+    <div class="say" style="margin-top:var(--s-6)">
       <div><h3>Espacio y tamaño</h3><p>Mantén un espacio libre alrededor del logotipo igual a tres veces el ancho del núcleo dorado. El logotipo nunca mide menos de 96 px de ancho. La marca sola nunca baja de 16 px.</p></div>
       <div><h3>Sí</h3><p>Usa los archivos suministrados. Usa la versión clara sobre claro y la oscura sobre oscuro. Reserva el dorado para el núcleo y para «hire» en oscuro. Sobre claro, el núcleo va siempre dentro de su anillo acero profundo.</p></div>
       <div><h3>No</h3><p>No lo reescribas con una fuente. No pongas «hire» en dorado ni el núcleo dorado sin anillo sobre fondo claro, falla contraste. No lo estires, contornees, le pongas sombra ni lo recolorees.</p></div>
