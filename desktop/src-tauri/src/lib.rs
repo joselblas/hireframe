@@ -156,7 +156,16 @@ pub fn run() {
                 tauri::async_runtime::spawn(async move {
                     if let Ok(updater) = upd_handle.updater() {
                         if let Ok(Some(update)) = updater.check().await {
-                            let _ = update.download_and_install(|_, _| {}, || {}).await;
+                            if update.download_and_install(|_, _| {}, || {}).await.is_ok() {
+                                let state = upd_handle.state::<BackendState>();
+                                if let Ok(mut guard) = state.0.lock() {
+                                    if let Some(mut child) = guard.take() {
+                                        let _ = child.kill();
+                                        let _ = child.wait();
+                                    }
+                                };
+                                upd_handle.restart();
+                            }
                         }
                     }
                 });
