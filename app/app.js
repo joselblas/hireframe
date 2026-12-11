@@ -94,7 +94,7 @@
     "btn.sample": ["Sample data", "Datos de ejemplo"], "btn.add": ["Add listing", "Añadir oferta"], "btn.edit": ["Edit", "Editar"],
     "btn.cancel": ["Cancel", "Cancelar"], "btn.save": ["Save", "Guardar"], "btn.back": ["Back", "Atrás"], "btn.continue": ["Continue", "Continuar"], "btn.skip": ["Skip", "Omitir"],
     "btn.another": ["Log another", "Registrar otra"], "btn.totracker": ["Go to tracker", "Ir al seguimiento"], "btn.close": ["Close", "Cerrar"],
-    "foot": ["Nothing leaves your browser. Gates first, then fit. Small samples stay small.", "Nada sale de tu navegador. Primero los filtros, luego el encaje. Las muestras pequeñas siguen siendo pequeñas."],
+    "foot": ["hireframe sends nothing. Your files stay on this computer. Gates first, then fit. Small samples stay small.", "hireframe no envía nada. Tus archivos se quedan en este ordenador. Primero los filtros, luego el encaje. Las muestras pequeñas siguen siendo pequeñas."],
     "kpi.logged": ["Logged", "Registradas"], "kpi.gated": ["Stopped at a gate", "Frenadas en un filtro"], "kpi.applied": ["Applied", "Enviadas"], "kpi.heard": ["Heard back", "Con respuesta"], "kpi.inter": ["Interview or better", "Entrevista o más"],
     "card.funnel": ["Funnel", "Embudo"], "card.funnel.s": ["Where the effort goes, and where it stops.", "Dónde va el esfuerzo y dónde se detiene."],
     "f.logged": ["Logged", "Registradas"], "f.passed": ["Passed gates", "Pasan filtros"], "f.applied": ["Applied", "Enviadas"], "f.heard": ["Heard back", "Con respuesta"], "f.inter": ["Interview or better", "Entrevista o más"],
@@ -195,6 +195,18 @@
     "td.empty": ["No job passed the gates today. That is a result, not a failure: nothing weak was added to fill the list.", "Hoy ninguna oferta ha pasado los filtros. Es un resultado, no un fallo: no se ha añadido nada flojo para rellenar."],
     "ch.ob.t": ["Start with any chat", "Empieza con cualquier chat"],
     "ch.ob.s": ["No agent needed. Works with ChatGPT, Gemini or Claude, free plans included.", "Sin agente. Funciona con ChatGPT, Gemini o Claude, también en sus planes gratis."],
+    "ch.ob.priv": ["This step shares your CV with the chat you choose. Check its data settings, especially on free plans.", "Este paso comparte tu CV con el chat que elijas. Revisa su configuración de datos, sobre todo en los planes gratis."],
+    "td.h.jobs": ["{n} ready to send today.", "{n} para enviar hoy."],
+    "td.h.none": ["No jobs yet today.", "Aún no hay ofertas hoy."],
+    "td.h.fu": ["{n} follow-ups waiting.", "{n} seguimientos pendientes."],
+    "td.h.fu1": ["1 follow-up waiting.", "1 seguimiento pendiente."],
+    "td.fu.title": ["Follow-ups due", "Seguimientos pendientes"],
+    "td.fu.sub": ["Waiting 21 days or more.", "En espera 21 días o más."],
+    "td.fu.all": ["See all {n}", "Ver los {n}"],
+    "td.fu.none": ["No follow-ups due today.", "Sin seguimientos pendientes hoy."],
+    "pv.hide": ["Hide", "Ocultar"],
+    "pv.show": ["Show", "Mostrar"],
+    "craft.rebuild": ["Rebuild from a chat", "Reconstruir desde un chat"],
     "ch.ob.1": ["1. Copy this text and paste it into a new chat. Add your CV when the chat asks.", "1. Copia este texto y pégalo en un chat nuevo. Añade tu CV cuando el chat te lo pida."],
     "ch.ob.2": ["2. Answer its questions. When it gives you the three files, copy its whole answer and paste it here.", "2. Responde a sus preguntas. Cuando te dé los tres archivos, copia su respuesta entera y pégala aquí."],
     "ch.copy": ["Copy text for the chat", "Copiar texto para el chat"], "ch.paste": ["Chat answer", "Respuesta del chat"],
@@ -223,7 +235,7 @@
     "td.persp": ["A point of view", "Un punto de vista"], "td.mode": ["Mode", "Modo"],
     "pv.k": ["Philosophy, not pep talks", "Filosofía, no frases de ánimo"], "pv.more": ["How this works", "Cómo funciona"], "pv.auto": ["chosen for your week", "elegido según tu semana"],
     "pv.loading": ["Loading today's line.", "Cargando la frase de hoy."], "pv.offnote": ["Turned off. Choose a mode to see one line a day.", "Desactivado. Elige un modo para ver una frase al día."],
-    "pv.savedb": ["Saved in this browser. Connect your folder so the daily run uses it too.", "Guardado en este navegador. Conecta tu carpeta para que la ejecución diaria también lo use."],
+    "pv.savedb": ["Saved on this computer. Connect your folder so the daily run uses it too.", "Guardado en este ordenador. Conecta tu carpeta para que la ejecución diaria también lo use."],
     "pv.intro": ["A job search can lock you into one way of seeing it. Once a day, hireframe offers a different angle: one line, one question, one small action. On Auto it reads your tracker, names your week (rejections, silence, too many applications, a quiet week, an interview, just starting) and picks a tradition that tends to help there. Or choose one yourself.", "Una búsqueda de empleo puede encerrarte en una sola forma de verla. Una vez al día, hireframe te ofrece otro ángulo: una frase, una pregunta y una acción pequeña. En Auto lee tu seguimiento, pone nombre a tu semana (rechazos, silencio, demasiadas candidaturas, una semana tranquila, una entrevista, el comienzo) y elige una tradición que suele ayudar ahí. O elige una tú."],
     "pv.avoid": ["Never show me", "No me muestres nunca"], "pv.avoid.s": ["Auto skips these. Some people find Stoicism cold on a bad day. That is a fair reaction.", "Auto se las salta. A algunas personas el estoicismo les parece frío en un mal día. Es una reacción razonable."],
     "pv.how": ["Saved in settings.json in your folder. The daily run, the Steady card after a rejection and your assistant all use it. Lines live in app/perspective-lines.json: add your own.", "Se guarda en settings.json en tu carpeta. Lo usan la ejecución diaria, la tarjeta de Calma tras un rechazo y tu asistente. Las frases están en app/perspective-lines.json: añade las tuyas."],
@@ -243,9 +255,9 @@
     "pd.off": ["No lines. The rest of hireframe works the same.", "Sin frases. El resto de hireframe funciona igual."],
     "td.persp.note": ["Not therapy. If the search is making you feel low for weeks, talk to a person you trust or a professional.", "No es terapia. Si la búsqueda te tiene mal durante semanas, habla con alguien de confianza o con un profesional."],
     "td.saved": ["Saved. Next daily run uses it too.", "Guardado. La próxima ejecución diaria también lo usará."],
-    "pm.auto": ["Auto (matched to your week)", "Auto (según tu semana)"], "pm.off": ["Off", "Desactivado"], "pm.stoic": ["Stoic", "Estoico"], "pm.ikigai": ["Ikigai", "Ikigai"],
-    "pm.critical": ["Critical thinking", "Pensamiento crítico"], "pm.balance": ["Life balance", "Equilibrio vital"], "pm.socratic": ["Socratic", "Socrático"],
-    "pm.pragmatist": ["Pragmatist", "Pragmático"], "pm.epicurean": ["Epicurean", "Epicúreo"], "pm.taoist": ["Taoist", "Taoísta"], "pm.existentialist": ["Existentialist", "Existencialista"], "pm.ubuntu": ["Ubuntu", "Ubuntu"],
+    "pm.auto": ["Auto (matched to your week)", "Auto (según tu semana)"], "pm.off": ["Off", "Desactivado"], "pm.stoic": ["What you control", "Lo que controlas"], "pm.ikigai": ["Work that fits", "Trabajo con sentido"],
+    "pm.critical": ["Check the evidence", "Comprobar los datos"], "pm.balance": ["Pace and rest", "Ritmo y descanso"], "pm.socratic": ["Question assumptions", "Cuestionar suposiciones"],
+    "pm.pragmatist": ["Small experiments", "Pequeños experimentos"], "pm.epicurean": ["Simple and calm", "Calma y sencillez"], "pm.taoist": ["Easy things first", "Lo fácil primero"], "pm.existentialist": ["Own your next move", "Tu próximo paso"], "pm.ubuntu": ["Through people", "A través de personas"],
     "act.none": ["No activity yet. Every action by hireframe, your agent and the dashboard is written to activity.csv in your folder and shows here.", "Aún no hay actividad. Cada acción de hireframe, tu agente y el panel se escribe en activity.csv en tu carpeta y aparece aquí."],
     "act.th.t": ["When", "Cuándo"], "act.th.a": ["Who", "Quién"], "act.th.x": ["What", "Qué"], "act.th.d": ["Detail", "Detalle"], "act.th.f": ["File", "Archivo"],
     "act.all": ["Everyone", "Todos"], "act.count": ["{n} entries", "{n} entradas"],
@@ -296,6 +308,8 @@
     "dr.next.wait": ["Next: keep other leads moving while you wait", "Siguiente: seguir moviendo otras ofertas mientras esperas"],
     "dr.next.rej": ["Kept on your dreams watch list", "Se mantiene en tu lista de sueños"],
     "dr.wait": ["{n} days waiting", "{n} días esperando"],
+    "dr.waiting.d": ["Waiting {n} days", "Esperando {n} días"],
+    "dr.waiting.d1": ["Waiting 1 day", "Esperando 1 día"],
     "dr.heart.on": ["Remove {c} from dreams", "Quitar {c} de sueños"],
     "dr.heart.off": ["Mark {c} as a dream", "Marcar {c} como sueño"],
     "dr.careers.link": ["Careers", "Empleo"],
@@ -455,11 +469,29 @@
     $("#langSeg").innerHTML = ["en", "es"].map(function (m) { return '<button type="button" data-lang-set="' + m + '" aria-pressed="' + (state.lang === m) + '">' + m.toUpperCase() + "</button>"; }).join("");
     renderFolder();
   }
+  function ensureSampleToday() {
+    if (!state.today && state.isSample && state.dirState !== "ready" && window.SAMPLE_TODAY) {
+      try { state.today = JSON.parse(window.SAMPLE_TODAY); state.activity = actObjs(window.SAMPLE_ACTIVITY || ""); } catch (e) { /* ignore */ }
+    }
+  }
   function renderTop() {
     var s = stats();
     $("#meta").textContent = (state.label || "Tracker") + "  ·  " + s.rows.length + " " + tl("meta.listings") + "  ·  " + tl("meta.asof") + " " + state.ref.toISOString().slice(0, 10) +
       (state.dirty ? "  ·  " + tl("meta.unsaved") : state.handle ? "  ·  " + tl("meta.saved") : state.isSample ? "" : "  ·  " + tl("meta.copy"));
-    $("#title").textContent = tl("title." + state.view);
+    var subEl = $("#titleSub");
+    if (state.view === "today") {
+      ensureSampleToday();
+      var T = state.today, nJobs = (T && !T.setup_needed && Array.isArray(T.top)) ? T.top.length : 0;
+      $("#title").textContent = nJobs > 0 ? t("td.h.jobs", { n: nJobs }) : tl("td.h.none");
+      var nFu = followList().length;
+      if (subEl) {
+        if (nFu > 0) { subEl.textContent = nFu === 1 ? tl("td.h.fu1") : t("td.h.fu", { n: nFu }); subEl.hidden = false; }
+        else { subEl.textContent = ""; subEl.hidden = true; }
+      }
+    } else {
+      $("#title").textContent = tl("title." + state.view);
+      if (subEl) { subEl.textContent = ""; subEl.hidden = true; }
+    }
     var a = "";
     var ready = state.dirState === "ready";
     if (state.view === "overview" || state.view === "tracker") {
@@ -841,6 +873,8 @@
     };
     var pick = '<label class="craft-pick"><span class="label">' + esc(tl("craft.p.pick")) + '</span><select id="craftPick">' + opts + "</select></label>";
     h += '<section class="card" style="margin-top:16px"><div class="card-head"><h2>' + esc(tl("craft.ask")) + "</h2><p>" + esc(tl("craft.ask.s")) + '</p></div><div class="craft-grid">' + card("cv") + card("pf") + card("tune", pick) + "</div></section>";
+    h += '<p style="margin-top:16px"><button class="btn-link" type="button" data-act="craft-rebuild" aria-expanded="' + (!!state.craftChatOpen) + '">' + esc(tl("craft.rebuild")) + "</button></p>";
+    if (state.craftChatOpen) h += '<div class="grid12" style="margin-top:16px">' + chatOnboardCard(true) + "</div>";
     return h;
   }
   function craftCopy(k) {
@@ -1176,11 +1210,24 @@
     }
     return { mode: chosen, auto: mode === "auto", situation: sit, line: x[0], question: x[1], action: act };
   }
-  function saveSettings(msg) {
+  function saveSettings(msg, silent) {
     store("hf.philosophy", state.settings.philosophy || "auto"); store("hf.avoid", JSON.stringify(state.settings.avoid || []));
+    if (state.settings.perspective_open !== undefined) store("hf.pv_open", state.settings.perspective_open ? "1" : "0");
     if (state.dirState === "ready" && state.dir) {
-      state.dir.getFileHandle("settings.json", { create: true }).then(function (h) { return writeTo(h, JSON.stringify(state.settings, null, 2) + "\n"); }).then(function () { toast(msg || tl("td.saved")); }).catch(function (e) { toast(e.message); });
-    } else toast(tl("pv.savedb"));
+      state.dir.getFileHandle("settings.json", { create: true }).then(function (h) { return writeTo(h, JSON.stringify(state.settings, null, 2) + "\n"); }).then(function () { if (!silent) toast(msg || tl("td.saved")); }).catch(function (e) { toast(e.message); });
+    } else if (!silent) toast(tl("pv.savedb"));
+  }
+  function persOpen() {
+    if (state.settings && typeof state.settings.perspective_open === "boolean") return state.settings.perspective_open;
+    return fetchStore("hf.pv_open") !== "0";
+  }
+  function togglePersOpen() {
+    state.settings = state.settings || {};
+    state.settings.perspective_open = !persOpen();
+    saveSettings(null, true);
+    render();
+    var btn = document.querySelector('[data-act="pv-toggle"]');
+    if (btn) btn.focus({ preventScroll: true });
   }
   function saveMode(m) { state.settings = state.settings || {}; state.settings.philosophy = m; saveSettings(); render(); }
   function toggleAvoid(m) {
@@ -1249,15 +1296,18 @@
     dreamRows.forEach(function (item) {
       var r = item.r, d = item.d, idx = state.rows.indexOf(r);
       var waitDays = r.dApplied && !r.outcome ? days(r.dApplied, state.ref) : null;
-      var next = r.stateKey === "rejected" ? tl("dr.next.rej") : (r.applied && !r.outcome ? tl("dr.next.wait") : tl("dr.next.apply"));
+      var next = r.stateKey === "rejected" ? tl("dr.next.rej") : (r.applied && !r.outcome ? "" : tl("dr.next.apply"));
       var hLbl = t("dr.heart.on", { c: r.company });
       var whyText = r.dreamWhy || (d && d.why) || "";
       var links = [];
       if (d && /^https?:\/\//.test(d.careers_url)) links.push('<a class="btn sm ghost" href="' + esc(d.careers_url) + '" target="_blank" rel="noopener noreferrer">' + esc(tl("dr.careers.link")) + '</a>');
       if (d && /^https?:\/\//.test(d.news_url)) links.push('<a class="btn sm ghost" href="' + esc(d.news_url) + '" target="_blank" rel="noopener noreferrer">' + esc(tl("dr.news.link")) + '</a>');
+      var metaChip = (r.stateKey === "waiting" && waitDays != null)
+        ? '<span class="tag">' + esc(waitDays === 1 ? tl("dr.waiting.d1") : t("dr.waiting.d", { n: waitDays })) + '</span>'
+        : tagFor(r);
       cards.push('<article class="dream-card"><div class="dream-card-top"><div><h3>' + esc(r.role || r.company) + '</h3><p class="muted small">' + esc(r.company) + '</p></div><button type="button" class="heart-btn" data-act="dream-toggle" data-i="' + idx + '" aria-pressed="true" aria-label="' + esc(hLbl) + '">' + heartSvg() + '</button></div>' +
-        '<div class="dream-meta">' + tagFor(r) + (waitDays != null ? '<span>' + esc(t("dr.wait", { n: waitDays })) + '</span>' : '') + '</div>' +
-        '<p class="small muted">' + esc(next) + '</p>' +
+        '<div class="dream-meta">' + metaChip + '</div>' +
+        (next ? '<p class="small muted">' + esc(next) + '</p>' : '') +
         (whyText ? '<blockquote class="dream-why" style="margin:0">' + esc(whyText) + '</blockquote>' : '') +
         (links.length ? '<div class="dream-meta">' + links.join("") + '</div>' : '') + '</article>');
     });
@@ -1276,48 +1326,77 @@
     var body = cards.length ? '<div class="dreams-grid">' + cards.join("") + '</div>' : '<p class="muted">' + esc(tl("dr.empty")) + '</p>';
     return '<section class="card c12 dreams-strip" aria-labelledby="dreamsHead"><div class="dreams-head"><div><h2 id="dreamsHead">' + esc(tl("dr.title")) + '</h2><p class="muted small">' + esc(tl("dr.sub")) + '</p></div><button class="btn sm ghost" type="button" data-act="dream-form-open">' + esc(tl("dr.add")) + '</button></div>' + body + form + '</section>';
   }
+  function isSetupMissing() {
+    if (state.dirState === "ready") {
+      var hasV = !!(state.fstat["career-vault.md"] && state.fstat["career-vault.md"].found);
+      var hasH = !!(state.fstat["hooks.csv"] && state.fstat["hooks.csv"].found);
+      return !hasV || !hasH;
+    }
+    return !state.proof.vault || !state.proof.hooks;
+  }
+  function todayFollowupsCard() {
+    var list = followList();
+    var link = list.length ? '<a class="text-link" href="#followups">' + esc(t("td.fu.all", { n: list.length })) + "</a>" : "";
+    var head = '<div class="card-head row-head"><div><h2>' + esc(tl("td.fu.title")) + '</h2><p>' + esc(tl("td.fu.sub")) + "</p></div>" + link + "</div>";
+    var body = !list.length ? '<p class="muted">' + esc(tl("td.fu.none")) + "</p>" :
+      '<ul class="td-fu-list">' + list.slice(0, 5).map(function (x) {
+        var sent = lastSent(x.r), tag = "";
+        if (sent) { var n = days(sent, state.ref); tag = '<span class="tag calm">' + esc(n <= 0 ? tl("fu.agotoday") : t("fu.ago", { n: n })) + "</span>"; }
+        return '<li><span class="d num">' + x.d + " <small>" + esc(tl("fu.days")) + '</small></span><span><strong>' + esc(x.r.company) + '</strong> <span class="fit-role">' + esc(x.r.role) + "</span></span>" + tag + "</li>";
+      }).join("") + "</ul>";
+    return '<section class="card c12">' + head + body + "</section>";
+  }
   function viewToday() {
     loadLines();
-    if (!state.today && state.isSample && state.dirState !== "ready" && window.SAMPLE_TODAY) { try { state.today = JSON.parse(window.SAMPLE_TODAY); state.activity = actObjs(window.SAMPLE_ACTIVITY || ""); } catch (e) { /* ignore */ } }
+    ensureSampleToday();
     var T = state.today;
+    var setupMiss = isSetupMissing();
+    var showChat = setupMiss && !!srv.token;
     if (!T) {
-      return '<div class="grid12">' + persCard("top") + dreamsStrip() + chatOnboardCard() + '<section class="card c12"><p>' + esc(tl("td.none")) + '</p><p class="muted small">' + esc(tl("td.cmd")) + ' <code>hireframe daily</code></p><div class="fd-actions"><button class="btn accent" type="button" data-act="today-sample">' + esc(tl("td.sample")) + "</button></div></section></div>";
+      return '<div class="grid12">' +
+        '<section class="card c12"><p>' + esc(tl("td.none")) + '</p><p class="muted small">' + esc(tl("td.cmd")) + ' <code>hireframe daily</code></p><div class="fd-actions" style="margin-top:12px"><button class="btn-link" type="button" data-act="today-sample">' + esc(tl("td.sample")) + "</button></div></section>" +
+        todayFollowupsCard() +
+        dreamsStrip() +
+        persCard("top") +
+        (showChat ? chatOnboardCard() : "") +
+        "</div>";
     }
     var local = T.privacy === "local-only";
     var h = '<p class="muted small" style="margin-bottom:12px">' + esc(t("td.meta", { d: T.generated || T.date, m: T.mode || "", s: T.scorer === "rough" ? tl("td.rough") : (T.scorer || "-"), p: local ? tl("td.local") : tl("td.cloud") })) + "</p>";
-    h += '<div class="grid12">' + persCard("top") + dreamsStrip();
-    if (T.setup_needed) h += '<section class="card c12 callout info"><i>i</i><p>' + esc(tl(srv.token ? "td.setup2" : "td.setup")) + "</p></section>";
-    if (T.setup_needed) h += chatOnboardCard();
-    var top = T.top || [], body = "";
-    if (!T.setup_needed) {
+    h += '<div class="grid12">';
+    if (T.setup_needed) {
+      h += '<section class="card c12 callout info"><i>i</i><p>' + esc(tl(srv.token ? "td.setup2" : "td.setup")) + "</p></section>";
+    } else {
+      var top = T.top || [], body = "";
       if (!top.length) body = '<p class="muted">' + esc(tl("td.empty")) + "</p>";
       else body = '<ol class="today-list">' + top.map(function (j, i) {
         var g = String(j.gate_result || ""), gt = g.indexOf("pass") === 0 ? "calm" : g.indexOf("unclear") === 0 ? "caution" : "warn";
+        var openCls = (!showChat && i === 0) ? "btn sm accent" : "btn sm ghost";
         return '<li class="card"><div class="card-head" style="margin:0"><h3 style="margin:0">' + (i + 1) + ". " + esc(j.company) + " · " + esc(j.role) + "</h3><p>" +
           '<span class="tag accent">' + esc(j.score || "-") + "</span> " + '<span class="tag ' + gt + '">' + esc(g || "-") + "</span>" + (j.scorer === "rough" ? ' <span class="tag">' + esc(tl("td.rough")) + "</span>" : "") + "</p></div>" +
           (j.match ? "<p><strong>" + esc(tl("td.match")) + ":</strong> " + esc(j.match) + "</p>" : "") + (j.gap ? "<p><strong>" + esc(tl("td.gap")) + ":</strong> " + esc(j.gap) + "</p>" : "") +
           (j.cv ? '<p class="muted small">' + esc(tl("td.cv")) + ": " + esc(j.cv) + (j.status ? " · " + esc(j.status) : "") + "</p>" : "") +
-          '<p class="fd-actions">' + (/^https?:\/\//.test(j.url || "") ? '<a class="btn sm" href="' + esc(j.url) + '" target="_blank" rel="noopener noreferrer">' + esc(tl("td.open")) + '<span class="sr"> ' + esc(j.company) + "</span></a> " : "") +
+          '<p class="fd-actions">' + (/^https?:\/\//.test(j.url || "") ? '<a class="' + openCls + '" href="' + esc(j.url) + '" target="_blank" rel="noopener noreferrer">' + esc(tl("td.open")) + '<span class="sr"> ' + esc(j.company) + "</span></a> " : "") +
           (srv.token ? '<button class="btn sm ghost" type="button" data-act="chat-job" data-i="' + i + '">' + esc(tl("ch.job")) + '<span class="sr"> ' + esc(j.company) + '</span></button> <button class="btn sm ghost" type="button" data-act="chat-job-open" data-i="' + i + '" aria-expanded="' + (state.chatJob === i) + '">' + esc(tl("ch.jobpaste")) + "</button>" : "") + "</p>" +
           (state.chatJob === i ? chatJobPanel(i) : "") + "</li>";
       }).join("") + "</ol>" + '<p class="caveat">' + esc(tl("td.apply")) + "</p>";
-      h += card("c8", t("td.top", { n: top.length || (state.settings && state.settings.top_n) || 5 }), tl("td.top.s"), body);
+      h += card("c12", t("td.top", { n: top.length || (state.settings && state.settings.top_n) || 5 }), tl("td.top.s"), body);
+      var sk = T.skills_to_check || [];
+      if (sk.length) h += card("c12", tl("td.skills"), tl("td.skills.s"), '<ul class="chips" style="list-style:none;padding:0">' + sk.map(function (k) { return '<li class="chip">' + esc(k.skill) + ' <span class="muted small">' + esc(t("td.skills.n", { n: k.listings })) + "</span></li>"; }).join(" ") + "</ul>");
     }
-    var rem = T.reminders || [];
-    h += '<div class="c4 stack">' + card("", tl("td.rem"), "", rem.length ? '<ul class="rem-list">' + rem.map(function (r) {
-      return '<li><span class="tag">' + esc(I["rk." + r.kind] ? tl("rk." + r.kind) : r.kind) + "</span><span>" + (r.company ? "<strong>" + esc(r.company) + "</strong> · " : "") + (r.where ? '<a href="' + esc(r.where) + '">' + esc(r.text) + "</a>" : esc(r.text)) + "</span></li>";
-    }).join("") + "</ul>" : '<p class="muted">' + esc(tl("td.rem.none")) + "</p>");
-    var sk = T.skills_to_check || [];
-    if (sk.length) h += card("", tl("td.skills"), tl("td.skills.s"), '<ul class="chips" style="list-style:none;padding:0">' + sk.map(function (k) { return '<li class="chip">' + esc(k.skill) + ' <span class="muted small">' + esc(t("td.skills.n", { n: k.listings })) + "</span></li>"; }).join(" ") + "</ul>");
-    h += "</div>" + sourcesCard();
+    h += todayFollowupsCard() + dreamsStrip() + persCard("top") + (showChat ? chatOnboardCard() : "") + sourcesCard();
     return h + "</div>";
   }
   /* ---------- Chat packs: any chat, by copy and paste (scripts/chatpack.py) ---------- */
-  function chatOnboardCard() {
-    if (!srv.token) return "";
-    var c = state.chatOb || {}, body = '<p>' + esc(tl("ch.ob.1")) + '</p><p><button class="btn accent" type="button" data-act="chat-ob-copy">' + esc(tl("ch.copy")) + "</button></p>" +
-      '<div class="fu-panel"><p>' + esc(tl("ch.ob.2")) + '</p><label><span class="label">' + esc(tl("ch.paste")) + '</span><textarea id="chatObText" rows="6">' + esc(c.raw || "") + '</textarea></label><div class="fu-actions"><button class="btn" type="button" data-act="chat-ob-check">' + esc(tl("ch.check")) + "</button></div>";
-    if (c.blocks) {
+  function chatOnboardCard(force) {
+    if (!srv.token && !force) return "";
+    var c = state.chatOb || {}, hasText = !!String(c.raw || "").trim(), hasBlocks = !!(c.blocks && Object.keys(c.blocks).length);
+    var copyCls = (!hasText && !hasBlocks) ? "btn accent" : "btn ghost";
+    var checkCls = (hasText && !hasBlocks) ? "btn accent" : "btn ghost";
+    var body = '<p class="muted small ch-priv">' + esc(tl("ch.ob.priv")) + '</p>' +
+      '<p>' + esc(tl("ch.ob.1")) + '</p><p><button class="' + copyCls + '" type="button" data-act="chat-ob-copy">' + esc(tl("ch.copy")) + "</button></p>" +
+      '<div class="fu-panel"><p>' + esc(tl("ch.ob.2")) + '</p><label><span class="label">' + esc(tl("ch.paste")) + '</span><textarea id="chatObText" rows="6">' + esc(c.raw || "") + '</textarea></label><div class="fu-actions"><button class="' + checkCls + '" type="button" data-act="chat-ob-check">' + esc(tl("ch.check")) + "</button></div>";
+    if (hasBlocks) {
       var names = Object.keys(c.blocks);
       body += (c.problems && c.problems.length ? '<p class="callout"><i>!</i><span>' + c.problems.map(esc).join("<br>") + "</span></p>" : "") + '<p class="muted">' + esc(tl("ch.review")) + "</p>" +
         names.map(function (n, k) { return '<label><span class="label">' + esc(n) + '</span><textarea class="chat-file" data-name="' + esc(n) + '" rows="' + (n === "career-context.md" ? 12 : 7) + '">' + esc(c.blocks[n]) + "</textarea></label>"; }).join("") +
@@ -1333,7 +1412,7 @@
   }
   function sourcesCard() {
     if (!srv.token) return "";
-    return card("c12", tl("src.t"), tl("src.s"), '<div class="fu-panel"><div class="grid"><label><span class="label">' + esc(tl("src.name")) + '</span><input id="srcName" autocomplete="off"></label><label><span class="label">' + esc(tl("src.url")) + '</span><input id="srcUrl" type="url" placeholder="https://" autocomplete="off"></label></div><div class="fu-actions"><button class="btn" type="button" data-act="src-add">' + esc(tl("src.add")) + "</button></div></div>");
+    return card("c12", tl("src.t"), tl("src.s"), '<div class="fu-panel"><div class="grid"><label><span class="label">' + esc(tl("src.name")) + '</span><input id="srcName" autocomplete="off"></label><label><span class="label">' + esc(tl("src.url")) + '</span><input id="srcUrl" type="url" placeholder="https://" autocomplete="off"></label></div><div class="fu-actions"><button class="btn ghost" type="button" data-act="src-add">' + esc(tl("src.add")) + "</button></div></div>");
   }
   function copyText(txt) {
     var done = function () { toast(tl("ch.copied")); };
@@ -1379,7 +1458,8 @@
   }
   function persSelect(id) {
     var m = persMode();
-    return '<label class="pv-sel"><span>' + esc(tl("td.mode")) + '</span> <select id="' + id + '" data-pv="mode">' + PMODES.map(function (x) { return '<option value="' + x + '"' + (x === m ? " selected" : "") + ">" + esc(tl("pm." + x)) + "</option>"; }).join("") + "</select></label>";
+    return '<div class="pv-sel"><span class="label" id="' + id + 'L">' + esc(tl("td.mode")) + '</span><details class="pv-dd" id="' + id + '"><summary class="btn sm ghost pv-trigger" aria-labelledby="' + id + 'L ' + id + 'S"><span id="' + id + 'S">' + esc(tl("pm." + m)) + '</span></summary><div class="pv-list" role="listbox" aria-labelledby="' + id + 'L">' +
+      PMODES.map(function (x) { return '<button type="button" class="pv-opt" role="option" data-act="pv-mode" data-m="' + x + '" aria-selected="' + (x === m) + '">' + esc(tl("pm." + x)) + "</button>"; }).join("") + "</div></details></div>";
   }
   function persBody(p) {
     return '<p class="pv-meta">' + esc(tl("pm." + p.mode)) + (p.auto ? " · " + esc(tl("pv.auto")) : "") + " · " + esc(tl("ps." + p.situation)) + '</p><p class="pv-line">' + esc(p.line) + '</p><p class="pv-q"><span aria-hidden="true">?</span> ' + esc(p.question) + '</p><p class="pv-a"><span aria-hidden="true">→</span> ' + esc(p.action) + "</p>";
@@ -1388,8 +1468,9 @@
     loadLines();
     var m = persMode(), p = persPick();
     if (where === "top") {
+      var open = persOpen();
       var inner = m === "off" ? '<p class="muted">' + esc(tl("pv.offnote")) + "</p>" : p ? persBody(p) : '<p class="muted">' + esc(tl("pv.loading")) + "</p>";
-      return '<section class="card c12 pv pv-top" aria-labelledby="pvTop"><div class="pv-head"><h2 id="pvTop">' + esc(tl("td.persp")) + "</h2>" + persSelect("persMode") + '<a class="pv-more" href="#steady">' + esc(tl("pv.more")) + "</a></div>" + inner + "</section>";
+      return '<section class="card c12 pv pv-top" aria-labelledby="pvTop"><div class="pv-head' + (open ? " open" : "") + '"><h2 id="pvTop">' + esc(tl("td.persp")) + "</h2>" + (open ? persSelect("persMode") : "") + '<div class="pv-head-actions">' + (open ? '<a class="pv-more" href="#steady">' + esc(tl("pv.more")) + "</a>" : "") + '<button type="button" class="btn sm ghost pv-toggle" data-act="pv-toggle" aria-expanded="' + open + '" aria-controls="pvBody">' + esc(tl(open ? "pv.hide" : "pv.show")) + "</button></div></div>" + (open ? '<div id="pvBody">' + inner + "</div>" : "") + "</section>";
     }
     var avoid = persAvoid();
     var h = '<section class="card c12 pv" aria-labelledby="pvFull"><span class="label" style="color:var(--calm)">' + esc(tl("pv.k")) + '</span><div class="card-head" style="margin:8px 0 0"><h2 id="pvFull">' + esc(tl("td.persp")) + "</h2></div><p>" + esc(tl("pv.intro")) + "</p>" +
@@ -1676,6 +1757,8 @@
         var name = x.d[0], prev = state.fstat[name];
         if (!x.r) {
           state.fstat[name] = { found: false };
+          if (x.d[1] === "vault" && state.proof.vault) { state.proof.vault = null; state.proof.vl = ""; }
+          if (x.d[1] === "hooks" && state.proof.hooks) { state.proof.hooks = null; state.proof.hl = ""; }
           if (x.d[1] === "dreams" && state.dreams.length) { state.dreams = []; clearedSample = true; }
           if (x.d[1] === "today" && state.today) { state.today = null; clearedSample = true; }
           if (x.d[1] === "activity" && state.activity.length) { state.activity = []; clearedSample = true; }
@@ -1844,6 +1927,9 @@
     if (th) { state.theme = th.dataset.themeSet; document.documentElement.dataset.theme = state.theme; store("jo.theme", state.theme); renderNav(); return; }
     var lg = e.target.closest("[data-lang-set]");
     if (lg) { state.lang = lg.dataset.langSet; store("jo.lang", state.lang); renorm(); render(); return; }
+    if (!e.target.closest || !e.target.closest("details.pv-dd")) {
+      document.querySelectorAll("details.pv-dd[open]").forEach(function (d) { d.removeAttribute("open"); });
+    }
     var el = e.target.closest("[data-act]"); if (!el) return;
     var act = el.dataset.act, i = +el.dataset.i;
     var mo = el.closest("details.more"); if (mo) mo.removeAttribute("open");
@@ -1851,6 +1937,19 @@
     else if (/^(chat-|src-add$)/.test(act)) chatAct(act, el);
     else if (act === "today-sample") { try { state.today = JSON.parse(window.SAMPLE_TODAY || "null"); state.activity = actObjs(window.SAMPLE_ACTIVITY || ""); } catch (er) { state.today = null; } render(); }
     else if (act === "pv-avoid") { toggleAvoid(el.dataset.m); var pb = document.querySelector('[data-act="pv-avoid"][data-m="' + el.dataset.m + '"]'); if (pb) pb.focus(); }
+    else if (act === "pv-toggle") { togglePersOpen(); }
+    else if (act === "pv-mode") {
+      var dd = el.closest("details.pv-dd"), ddId = dd ? dd.id : "";
+      saveMode(el.dataset.m);
+      var trig = ddId ? document.querySelector("#" + ddId + " > summary") : null;
+      if (trig) trig.focus({ preventScroll: true });
+    }
+    else if (act === "craft-rebuild") {
+      state.craftChatOpen = !state.craftChatOpen;
+      render();
+      var rb = document.querySelector('[data-act="craft-rebuild"]');
+      if (rb) rb.focus({ preventScroll: true });
+    }
     else if (act === "act-who") { state.actWho = el.dataset.w; render(); }
     else if (act === "welcome-off") { state.welcomeOff = true; store("jo.welcome", "off"); render(); var tt = $("#title"); if (tt) tt.focus({ preventScroll: true }); }
     else if (act === "edit") openEditor(i);
@@ -1957,7 +2056,19 @@
   });
   document.addEventListener("keydown", function (e) {
     var el = e.target;
-    if (e.key === "Escape") { var om = document.querySelector("details.more[open]"); if (om) { om.removeAttribute("open"); var sm = om.querySelector("summary"); if (sm) sm.focus(); return; } }
+    if (e.key === "Escape") {
+      var om = document.querySelector("details.more[open]"); if (om) { om.removeAttribute("open"); var sm = om.querySelector("summary"); if (sm) sm.focus(); return; }
+      var pv = document.querySelector("details.pv-dd[open]"); if (pv) { pv.removeAttribute("open"); var ps = pv.querySelector("summary"); if (ps) ps.focus(); return; }
+    }
+    if ((e.key === "ArrowDown" || e.key === "ArrowUp") && el.closest && el.closest("details.pv-dd[open]")) {
+      var list = Array.prototype.slice.call(el.closest("details.pv-dd").querySelectorAll(".pv-opt"));
+      if (list.length) {
+        e.preventDefault();
+        var cur = list.indexOf(el), nxt = e.key === "ArrowDown" ? (cur + 1) % list.length : (cur <= 0 ? list.length - 1 : cur - 1);
+        list[nxt].focus();
+        return;
+      }
+    }
     if ((e.key === "Enter" || e.key === " ") && el.matches && el.matches("th[data-sort]")) { e.preventDefault(); el.click(); return; }
     if (e.key === "Enter" && state.view === "log" && state.wiz && !state.wiz.done && el.id === "wizIn" && (el.tagName !== "TEXTAREA" || e.metaKey || e.ctrlKey)) { e.preventDefault(); wizNext(); }
   });
@@ -1970,6 +2081,16 @@
     else if (e.target.id === "fbName" || e.target.id === "fbLink") { store(e.target.id === "fbName" ? "jo.me.name" : "jo.me.link", e.target.value.trim()); if (state.fb && !state.fb.edited) { fbRefill(); var tb = $("#fbText"); if (tb) tb.value = state.fb.text; } }
     else if (e.target.id === "wizQ") { state.wiz.q = e.target.value; $("#pickList").innerHTML = pickHTML(state.wiz); }
     else if (e.target.id === "drCo") { var dm = $("#drMatches"); if (dm) dm.innerHTML = dreamMatchesHTML(e.target.value); }
+    else if (e.target.id === "chatObText") {
+      state.chatOb = state.chatOb || {};
+      state.chatOb.raw = e.target.value;
+      var hasText = !!e.target.value.trim(), hasBlocks = !!(state.chatOb.blocks && Object.keys(state.chatOb.blocks).length);
+      var cBtn = document.querySelector('[data-act="chat-ob-copy"]'), kBtn = document.querySelector('[data-act="chat-ob-check"]');
+      if (cBtn && kBtn && !hasBlocks) {
+        cBtn.className = hasText ? "btn ghost" : "btn accent";
+        kBtn.className = hasText ? "btn accent" : "btn ghost";
+      }
+    }
   });
   $("#editForm").addEventListener("submit", function (e) { if (e.submitter && e.submitter.value === "cancel") return; e.preventDefault(); saveEditor(); $("#editor").close(); });
   $("#hfile").addEventListener("change", function (e) { var f = e.target.files[0]; if (f) { var fr = new FileReader(); fr.onload = function () { loadHooks(String(fr.result), f.name); }; fr.readAsText(f); } e.target.value = ""; });
