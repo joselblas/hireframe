@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.4 - Today screen improvements
+
+- **Dynamic headline & layout:** Today's headline reflects `today.json` and pending follow-ups, with cards reordered by actionability (jobs/empty state, compact Follow-ups due, Dreams, collapsible Point of view, and setup chat when needed).
+- **Setup & CV/Portfolio:** "Start with any chat" only appears when `career-vault.md` or `hooks.csv` is missing, and a "Rebuild from a chat" link on CV and portfolio reopens the flow.
+- **Privacy, contrast & controls:** Updated privacy copy to "computer", enforced one primary button per view, cleaned up Dream cards (merged waiting chip, neutral note, >= 3:1 heart contrast), and replaced the Point of view native select with a styled dropdown using plain-language labels.
+
 ## 0.2.3 - Smart dream company matching
 
 - **Live tracker search:** Typing a company name in "Add dream company" suggests matching companies already in your tracker so you can click to link them.
