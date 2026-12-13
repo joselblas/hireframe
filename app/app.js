@@ -1547,7 +1547,7 @@
   var _tasksPoll = null;
   function loadTasks() {
     if (!(state.dir && state.dir.server)) return;
-    srvApi("tasks").then(function (d) {
+    srvApi("tasks").then(function (r) { return r.json(); }).then(function (d) {
       state.tasks = Array.isArray(d.tasks) ? d.tasks : [];
       state.tasksAttention = Number(d.attention_count || 0);
       state.tasksCorrupted = !!d.corrupted;
