@@ -282,42 +282,91 @@ def rough_score(job, facts_low):
 
 
 def score(job, facts, cfg, use_model, data_dir=None):
+    rs, rm, rg, rmiss = rough_score(job, facts.lower())
     if use_model and facts:
+        if rs < 2.2 and not job.get("dream"):
+            return rs, "rough-prefilter", rm, rg, rmiss
         try:
-            import providers
+            import cache_store
+            import context_engine
+            import router
             import usage
             privacy = cfg.get("PRIVACY") or "local-only"
-            prov_obj, _ = providers.select_provider("job_scoring", privacy=privacy)
-            prompt = (
-                "FACTS ABOUT THE PERSON (the only source):\n%s\n\nLISTING: %s at %s (%s)\n%s"
-                % (facts[:12000], job["role"], job["company"], job.get("location", ""), job.get("text", "")[:6000])
-            )
-            text, u = llm.ask_with_usage(prompt, SCORE_SYSTEM, cfg, max_tokens=400, json_mode=True, provider_obj=prov_obj)
-            st, en = text.find("{"), text.rfind("}")
-            j = json.loads(text[st:en + 1]) if st >= 0 and en > st else {}
-            if data_dir:
-                usage.record_execution(data_dir, {
-                    "task": "Score job: %s (%s)" % (job.get("role", ""), job.get("company", "")),
-                    "workflow": "job_scoring",
-                    "provider_id": (prov_obj or {}).get("id", ""),
-                    "provider_name": (prov_obj or {}).get("name") or cfg.get("MODEL_PROVIDER") or "model",
-                    "integration_type": (prov_obj or {}).get("type") or ("local" if llm.is_local(llm.endpoint(cfg)[1]) else "api"),
-                    "model": u.get("model") or cfg.get("MODEL") or "",
-                    "status": "ok",
-                    "duration_ms": u.get("duration_ms", 0),
-                    "input_tokens": u.get("input_tokens"),
-                    "output_tokens": u.get("output_tokens"),
-                    "cached_tokens": u.get("cached_tokens"),
-                    "usage_source": u.get("usage_source", "unavailable"),
-                    "summary": "Scored %s at %s" % (job.get("role", ""), job.get("company", "")),
-                })
-            s = float(j.get("score", 0))
-            if 1 <= s <= 5:
-                return round(s, 1), "model", str(j.get("match", ""))[:120], str(j.get("gap", ""))[:120], [str(x).lower() for x in j.get("skills_missing", [])][:8]
+            routed = router.route_task("job_scoring", privacy=privacy)
+            prov_obj = routed.get("provider")
+            cs = cache_store.CacheStore(data_dir) if data_dir else None
+            sig = cache_store.profile_signature(data_dir) if data_dir else ""
+            cache_key_payload = {
+                "role": job.get("role", ""),
+                "company": job.get("company", ""),
+                "url": cache_store.normalize_url(job.get("url", "")),
+                "text": (job.get("text") or "")[:3000],
+            }
+            if cs:
+                hit = cs.get("job_scoring", cache_key_payload, config_sig=sig)
+                if isinstance(hit, dict) and "score" in hit:
+                    usage.record_execution(data_dir, {
+                        "task": "Score job (cached): %s (%s)" % (job.get("role", ""), job.get("company", "")),
+                        "workflow": "job_scoring",
+                        "provider_name": hit.get("provider", "cache"),
+                        "integration_type": "none",
+                        "model": hit.get("model", ""),
+                        "status": "ok",
+                        "cache_hit": True,
+                        "routing_policy": routed.get("policy", ""),
+                        "prompt_version": context_engine.PROMPT_VERSION,
+                        "summary": "Cache hit for %s at %s" % (job.get("role", ""), job.get("company", "")),
+                    })
+                    return hit["score"], "model-cached", hit["match"], hit["gap"], hit["skills_missing"]
+            if prov_obj:
+                if data_dir:
+                    ctx = context_engine.build_context("job_matching", data_dir, job=job)
+                    sys_p, usr_p, cmet = ctx["system"], ctx["user"], ctx["metrics"]
+                else:
+                    sys_p = SCORE_SYSTEM
+                    usr_p = "FACTS:\n%s\n\nLISTING: %s at %s (%s)\n%s" % (
+                        facts[:6000], job["role"], job["company"], job.get("location", ""), (job.get("text") or "")[:3000]
+                    )
+                    cmet = {}
+                text, u = llm.ask_with_usage(usr_p, sys_p, cfg, max_tokens=400, json_mode=True, provider_obj=prov_obj)
+                st, en = text.find("{"), text.rfind("}")
+                j = json.loads(text[st:en + 1]) if st >= 0 and en > st else {}
+                s = float(j.get("score", 0))
+                if 1 <= s <= 5:
+                    out_s = round(s, 1)
+                    out_m = str(j.get("match", ""))[:120]
+                    out_g = str(j.get("gap", ""))[:120]
+                    out_miss = [str(x).lower() for x in j.get("skills_missing", [])][:8]
+                    if cs:
+                        cs.put("job_scoring", cache_key_payload, {
+                            "score": out_s, "match": out_m, "gap": out_g, "skills_missing": out_miss,
+                            "provider": prov_obj.get("name", ""), "model": u.get("model", ""),
+                        }, config_sig=sig, provider=prov_obj.get("name", ""), model=u.get("model", ""))
+                    if data_dir:
+                        usage.record_execution(data_dir, {
+                            "task": "Score job: %s (%s)" % (job.get("role", ""), job.get("company", "")),
+                            "workflow": "job_scoring",
+                            "provider_id": prov_obj.get("id", ""),
+                            "provider_name": prov_obj.get("name") or cfg.get("MODEL_PROVIDER") or "model",
+                            "integration_type": prov_obj.get("type") or "local",
+                            "model": u.get("model") or cfg.get("MODEL") or "",
+                            "status": "ok",
+                            "duration_ms": u.get("duration_ms", 0),
+                            "retries": u.get("retries", 0),
+                            "input_tokens": u.get("input_tokens"),
+                            "output_tokens": u.get("output_tokens"),
+                            "cached_tokens": u.get("cached_tokens"),
+                            "usage_source": u.get("usage_source", "unavailable"),
+                            "context_chars_raw": cmet.get("raw_chars"),
+                            "context_chars_sent": cmet.get("sent_chars"),
+                            "prompt_version": context_engine.PROMPT_VERSION,
+                            "routing_policy": routed.get("policy", ""),
+                            "summary": "Scored %s at %s" % (job.get("role", ""), job.get("company", "")),
+                        })
+                    return out_s, "model", out_m, out_g, out_miss
         except (llm.ModelError, ValueError, TypeError, ImportError):
             pass
-    s, m, g, miss = rough_score(job, facts.lower())
-    return s, "rough", m, g, miss
+    return rs, "rough", rm, rg, rmiss
 
 
 # ---------- main ----------

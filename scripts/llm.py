@@ -78,24 +78,31 @@ def check_privacy(cfg):
 def _post(url, body, headers, timeout):
     req = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"),
                                  headers=dict({"Content-Type": "application/json"}, **headers))
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
-            return json.loads(r.read().decode("utf-8"))
-    except urllib.error.HTTPError as e:
-        raise ModelError("HTTP %s from the model: %s" % (e.code, e.read()[:300].decode("utf-8", "ignore")))
-    except (urllib.error.URLError, OSError) as e:
-        raise ModelError("Could not reach the model at %s (%s). Is it running?" % (url, e))
-    except ValueError:
-        raise ModelError("The model returned something that is not JSON.")
+    last_err = None
+    for attempt in range(2):
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return json.loads(r.read().decode("utf-8")), attempt
+        except urllib.error.HTTPError as e:
+            last_err = ModelError("HTTP %s from the model: %s" % (e.code, e.read()[:300].decode("utf-8", "ignore")))
+            if e.code in (429, 500, 502, 503, 504) and attempt == 0:
+                continue
+            raise last_err
+        except (urllib.error.URLError, OSError) as e:
+            raise ModelError("Could not reach the model at %s (%s). Is it running?" % (url, e))
+        except ValueError:
+            raise ModelError("The model returned something that is not JSON.")
+    raise last_err
 
 
-def _extract_usage(prov, model, out, duration_ms):
+def _extract_usage(prov, model, out, duration_ms, retries=0):
     u = {
         "input_tokens": None,
         "output_tokens": None,
         "cached_tokens": None,
         "usage_source": "unavailable",
         "duration_ms": duration_ms,
+        "retries": retries,
         "provider": prov,
         "model": model,
     }
@@ -155,10 +162,13 @@ def ask_with_usage(prompt, system="", cfg=None, max_tokens=800, timeout=180, jso
             raise ModelError("ANTHROPIC_API_KEY is not set.")
         body = {"model": model, "max_tokens": max_tokens, "messages": [{"role": "user", "content": prompt}]}
         if system:
-            body["system"] = system
-        out = _post(url + "/messages", body, {"x-api-key": key, "anthropic-version": "2023-06-01"}, timeout)
+            if len(system) >= 200:
+                body["system"] = [{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}]
+            else:
+                body["system"] = system
+        out, retries = _post(url + "/messages", body, {"x-api-key": key, "anthropic-version": "2023-06-01"}, timeout)
         txt = "".join(b.get("text", "") for b in out.get("content", []) if b.get("type") == "text")
-        return txt, _extract_usage(prov, model, out, int((time.monotonic() - t0) * 1000))
+        return txt, _extract_usage(prov, model, out, int((time.monotonic() - t0) * 1000), retries=retries)
     if prov == "gemini":
         key = secret(secret_name or "GEMINI_API_KEY")
         if not key:
@@ -172,13 +182,13 @@ def ask_with_usage(prompt, system="", cfg=None, max_tokens=800, timeout=180, jso
         }
         if system:
             body["systemInstruction"] = {"parts": [{"text": system}]}
-        out = _post("%s/models/%s:generateContent" % (url, model), body, {"x-goog-api-key": key}, timeout)
+        out, retries = _post("%s/models/%s:generateContent" % (url, model), body, {"x-goog-api-key": key}, timeout)
         try:
             parts = out["candidates"][0]["content"]["parts"]
             txt = "".join(p.get("text", "") for p in parts if "text" in p)
         except (KeyError, IndexError, TypeError):
             raise ModelError("Unexpected answer from Gemini.")
-        return txt, _extract_usage(prov, model, out, int((time.monotonic() - t0) * 1000))
+        return txt, _extract_usage(prov, model, out, int((time.monotonic() - t0) * 1000), retries=retries)
     headers = {}
     if secret_name:
         key = secret(secret_name)
@@ -195,17 +205,17 @@ def ask_with_usage(prompt, system="", cfg=None, max_tokens=800, timeout=180, jso
     if json_mode:
         body["response_format"] = {"type": "json_object"}
     try:
-        out = _post(url + "/chat/completions", body, headers, timeout)
+        out, retries = _post(url + "/chat/completions", body, headers, timeout)
     except ModelError:
         if not json_mode:
             raise
         body.pop("response_format", None)
-        out = _post(url + "/chat/completions", body, headers, timeout)
+        out, retries = _post(url + "/chat/completions", body, headers, timeout)
     try:
         txt = out["choices"][0]["message"]["content"] or ""
     except (KeyError, IndexError):
         raise ModelError("Unexpected answer from the model.")
-    return txt, _extract_usage(prov, model, out, int((time.monotonic() - t0) * 1000))
+    return txt, _extract_usage(prov, model, out, int((time.monotonic() - t0) * 1000), retries=retries)
 
 
 def ask(prompt, system="", cfg=None, max_tokens=800, timeout=180, json_mode=False):

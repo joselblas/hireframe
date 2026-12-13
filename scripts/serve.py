@@ -45,11 +45,13 @@ from urllib.parse import parse_qs, unquote, urlsplit
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import automation  # noqa: E402
+import cache_store  # noqa: E402
 import chatpack  # noqa: E402
 import hfcore  # noqa: E402
 import hireframe  # noqa: E402
 import profile_store  # noqa: E402
 import providers  # noqa: E402
+import router  # noqa: E402
 import secrets_store  # noqa: E402
 import usage  # noqa: E402
 CONFIG = Path.home() / ".config" / "hireframe" / "config"
@@ -290,7 +292,7 @@ class Handler(BaseHTTPRequestHandler):
             prov = providers.list_providers()
             dp = next((p for p in prov["providers"] if p["id"] == prov.get("default_provider_id")), None)
             return self.send_json(200, {
-                "version": "0.3.0",
+                "version": "0.4.0",
                 "data_dir": str(data),
                 "onboarding_completed": bool(sjson.get("onboarding_completed", False)),
                 "profile_configured": profile_store.is_profile_configured(data),
@@ -414,6 +416,30 @@ class Handler(BaseHTTPRequestHandler):
 
         if rest == "usage" and method == "GET":
             return self.send_json(200, usage.summarize_usage(data))
+
+        if rest == "efficiency" and method == "GET":
+            summary = usage.summarize_usage(data)
+            summary["cache"] = cache_store.CacheStore(data).stats()
+            summary["routing_policy"] = router.get_policy()
+            summary["routing_policies"] = list(router.ROUTING_POLICIES)
+            return self.send_json(200, summary)
+
+        if rest == "efficiency/policy" and method == "PUT":
+            body = self.read_json()
+            if body is None:
+                return self.send(400, "Bad body")
+            if body.get("clear_cache"):
+                cache_store.CacheStore(data).invalidate()
+            if body.get("policy"):
+                try:
+                    router.set_policy(str(body["policy"]))
+                except ValueError as e:
+                    return self.send(400, str(e))
+            return self.send_json(200, {
+                "ok": True,
+                "routing_policy": router.get_policy(),
+                "cache": cache_store.CacheStore(data).stats(),
+            })
 
         if rest == "usage/limits" and method == "PUT":
             body = self.read_json()

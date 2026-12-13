@@ -16,11 +16,14 @@ import uuid
 from datetime import datetime
 from pathlib import Path
 
+import cache_store
+import context_engine
 import cv_factcheck
 import hfcore
 import llm
 import profile_store
 import providers
+import router
 import scout_feeds
 import usage
 
@@ -244,6 +247,9 @@ class TaskManager:
             "error": "",
         }
         with self._lock:
+            for existing in self._tasks.values():
+                if existing["status"] == "running" and existing["workflow"] == workflow:
+                    raise RuntimeError("Task '%s' is already running." % workflow)
             self._tasks[tid] = rec
             self._cancels[tid] = cancel_ev
 
@@ -255,7 +261,8 @@ class TaskManager:
         t0 = time.monotonic()
         cfg = hfcore.settings(data_dir, hfcore.read_config())
         privacy = cfg.get("PRIVACY") or "local-only"
-        prov, reason = providers.select_provider(workflow, privacy=privacy)
+        routed = router.route_task(workflow, privacy=privacy)
+        prov = routed.get("provider")
         pname = prov["name"] if prov else "none"
         ptype = prov["type"] if prov else "none"
         pmodel = prov.get("model", "") if prov else ""
@@ -296,20 +303,34 @@ class TaskManager:
                 role = params.get("role") or ""
                 text = params.get("text") or ""
                 facts = (data_dir / "career-context.md").read_text(encoding="utf-8") if (data_dir / "career-context.md").exists() else ""
-                prof = profile_store.load_profile(data_dir)
+                cs = cache_store.CacheStore(data_dir)
+                sig = cache_store.profile_signature(data_dir)
+                ckey = {"company": company, "role": role, "text": text[:3000]}
+                cached = cs.get("job_analysis", ckey, config_sig=sig)
+                if isinstance(cached, dict):
+                    self._update(tid, status="completed", completed_at=datetime.now().strftime("%Y-%m-%d %H:%M:%S"), result=cached)
+                    usage.record_execution(data_dir, {
+                        "task": "Analyze job (cached): %s (%s)" % (role, company),
+                        "workflow": workflow,
+                        "provider_name": "cache",
+                        "integration_type": "none",
+                        "status": "ok",
+                        "cache_hit": True,
+                        "routing_policy": routed.get("policy", ""),
+                        "prompt_version": context_engine.PROMPT_VERSION,
+                        "summary": "Cache hit for %s at %s" % (role, company),
+                    })
+                    return
                 if prov:
-                    prompt = (
-                        "Analyze this job against the candidate's confirmed facts. Never invent facts.\n"
-                        "FACTS:\n%s\n\nTARGET ROLES: %s\nJOB: %s at %s\n%s\n\n"
-                        "Return JSON: {\"summary\": \"...\", \"strengths\": [\"...\"], \"gaps\": [\"...\"], \"questions_to_check\": [\"...\"]}"
-                        % (facts[:6000], ", ".join(prof.get("target_roles") or []), role, company, text[:4000])
-                    )
-                    raw, u = llm.ask_with_usage(prompt, cfg=cfg, max_tokens=600, json_mode=True, provider_obj=prov)
+                    ctx = context_engine.build_context("job_analysis", data_dir, job={"company": company, "role": role, "text": text})
+                    cmet = ctx["metrics"]
+                    raw, u = llm.ask_with_usage(ctx["user"], system=ctx["system"], cfg=cfg, max_tokens=600, json_mode=True, provider_obj=prov)
                     try:
                         s, e = raw.find("{"), raw.rfind("}")
                         parsed = json.loads(raw[s:e + 1]) if s >= 0 and e > s else {"summary": raw}
                     except ValueError:
                         parsed = {"summary": raw}
+                    cs.put("job_analysis", ckey, parsed, config_sig=sig, provider=pname, model=pmodel)
                     self._update(tid, status="completed", completed_at=datetime.now().strftime("%Y-%m-%d %H:%M:%S"), result=parsed)
                     usage.record_execution(data_dir, {
                         "task": "Analyze job: %s (%s)" % (role, company),
@@ -320,15 +341,20 @@ class TaskManager:
                         "model": pmodel,
                         "status": "ok",
                         "duration_ms": u.get("duration_ms", 0),
+                        "retries": u.get("retries", 0),
                         "input_tokens": u.get("input_tokens"),
                         "output_tokens": u.get("output_tokens"),
                         "cached_tokens": u.get("cached_tokens"),
                         "usage_source": u.get("usage_source", "unavailable"),
+                        "context_chars_raw": cmet.get("raw_chars"),
+                        "context_chars_sent": cmet.get("sent_chars"),
+                        "routing_policy": routed.get("policy", ""),
+                        "prompt_version": context_engine.PROMPT_VERSION,
                         "summary": "Analyzed %s at %s" % (role, company),
                     })
                 else:
                     s, who, match, gap, miss = scout_feeds.score({"company": company, "role": role, "text": text}, facts, cfg, False)
-                    res = {"summary": "Rough keyword analysis (no AI provider configured: %s)." % reason, "score": s, "match": match, "gaps": miss}
+                    res = {"summary": "Rough keyword analysis (%s)." % routed.get("reason", "no AI"), "score": s, "match": match, "gaps": miss}
                     self._update(tid, status="completed", completed_at=datetime.now().strftime("%Y-%m-%d %H:%M:%S"), result=res)
                     usage.record_execution(data_dir, {
                         "task": "Analyze job: %s (%s)" % (role, company),

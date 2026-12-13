@@ -101,6 +101,14 @@ def record_execution(data_dir, rec):
         "files_affected": list(rec.get("files_affected") or []),
         "error": rec.get("error") or "",
         "summary": rec.get("summary") or "",
+        "cache_hit": bool(rec.get("cache_hit", False)),
+        "context_chars_raw": rec.get("context_chars_raw"),
+        "context_chars_sent": rec.get("context_chars_sent"),
+        "escalated": bool(rec.get("escalated", False)),
+        "retries": int(rec.get("retries") or 0),
+        "prompt_version": rec.get("prompt_version") or "",
+        "routing_policy": rec.get("routing_policy") or "",
+        "local_rss_mb": rec.get("local_rss_mb"),
     }
     p = data_dir / "executions.jsonl"
     try:
@@ -189,6 +197,20 @@ def summarize_usage(data_dir):
     by_provider = {}
     by_workflow = {}
 
+    total_runs = len(rows)
+    model_calls = 0
+    deterministic_runs = 0
+    cache_hits = 0
+    escalations = 0
+    failures = 0
+    total_retries = 0
+    total_dur = 0
+    ctx_reds = []
+    succ_tokens = 0
+    succ_count = 0
+    succ_cost = 0.0
+    succ_cost_count = 0
+
     for r in rows:
         itype = r.get("integration_type") or "none"
         started = str(r.get("started_at") or "")
@@ -199,6 +221,30 @@ def summarize_usage(data_dir):
         out_t = r.get("output_tokens") or 0
         cac_t = r.get("cached_tokens") or 0
         cost = r.get("estimated_cost_usd")
+        is_hit = bool(r.get("cache_hit", False))
+        total_dur += dur
+        total_retries += int(r.get("retries") or 0)
+        if r.get("escalated"):
+            escalations += 1
+        if r.get("status") == "error":
+            failures += 1
+        else:
+            succ_count += 1
+            if in_t or out_t:
+                succ_tokens += (in_t + out_t)
+            if cost is not None:
+                succ_cost += cost
+                succ_cost_count += 1
+        if is_hit:
+            cache_hits += 1
+        elif itype in ("local", "api"):
+            model_calls += 1
+        elif itype == "none":
+            deterministic_runs += 1
+        raw_c = r.get("context_chars_raw")
+        sent_c = r.get("context_chars_sent")
+        if raw_c and sent_c is not None and raw_c > 0:
+            ctx_reds.append(max(0.0, (1.0 - (sent_c / float(raw_c))) * 100.0))
 
         if itype == "api":
             ext_requests += 1
@@ -289,6 +335,22 @@ def summarize_usage(data_dir):
         "by_workflow": sorted(by_workflow.values(), key=lambda x: -x["requests"]),
         "limits": limits,
         "budget_status": budget_status,
+        "efficiency": {
+            "total_runs": total_runs,
+            "model_calls": model_calls,
+            "deterministic_runs": deterministic_runs,
+            "cache_hits": cache_hits,
+            "calls_avoided": cache_hits + deterministic_runs,
+            "cache_hit_rate_pct": round((cache_hits / float(cache_hits + model_calls)) * 100.0, 1) if (cache_hits + model_calls) > 0 else 0.0,
+            "avg_duration_ms": int(total_dur / total_runs) if total_runs > 0 else 0,
+            "tokens_per_successful_task": int(succ_tokens / succ_count) if (succ_count > 0 and succ_tokens > 0) else None,
+            "avg_cost_per_successful_task": round(succ_cost / succ_cost_count, 5) if succ_cost_count > 0 else None,
+            "avg_context_reduction_pct": round(sum(ctx_reds) / len(ctx_reds), 1) if ctx_reds else 0.0,
+            "escalation_rate_pct": round((escalations / float(total_runs)) * 100.0, 1) if total_runs > 0 else 0.0,
+            "failure_rate_pct": round((failures / float(total_runs)) * 100.0, 1) if total_runs > 0 else 0.0,
+            "total_retries": total_retries,
+            "local_share_pct": round(((local_execs + deterministic_runs) / float(total_runs)) * 100.0, 1) if total_runs > 0 else 0.0,
+        },
     }
 
 

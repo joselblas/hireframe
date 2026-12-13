@@ -12,6 +12,7 @@
     browserAgents: null,
     automation: null,
     usage: null,
+    efficiency: null,
     privacy: null,
     addFormOpen: false,
     editProvider: null,
@@ -53,6 +54,7 @@
       api("browser-agents").then(function (r) { return r.json(); }),
       api("automation").then(function (r) { return r.json(); }),
       api("usage").then(function (r) { return r.json(); }),
+      api("efficiency").then(function (r) { return r.json(); }),
       api("privacy").then(function (r) { return r.json(); }),
     ]).then(function (res) {
       st.status = res[0];
@@ -61,7 +63,8 @@
       st.browserAgents = res[3];
       st.automation = res[4];
       st.usage = res[5];
-      st.privacy = res[6];
+      st.efficiency = res[6];
+      st.privacy = res[7];
       st.loaded = true;
       st.loading = false;
       window.HireframeCtx.render();
@@ -77,7 +80,7 @@
       ["providers", txt("AI Providers", "Proveedores IA")],
       ["browser", txt("Browser & Agents", "Navegador y Agentes")],
       ["automation", txt("Automation", "Automatización")],
-      ["usage", txt("Usage & Costs", "Uso y Costes")],
+      ["usage", txt("Usage & Efficiency", "Uso y Eficiencia")],
       ["privacy", txt("Privacy & Security", "Privacidad y Seguridad")],
     ];
     return '<div class="st-tabs" role="tablist">' + tabs.map(function (t) {
@@ -220,7 +223,14 @@
       renderProviderGroup(txt("Installed CLI agents", "Agentes CLI instalados"), txt("Terminal agents with their own authentication and file/tool capabilities.", "Agentes de terminal con su propia autenticación y herramientas."), reg.default_agent_id) +
       '<section class="card"><div class="card-head"><h2>' + esc(txt("Workflow routing", "Asignación por flujo")) + '</h2><p>' + esc(txt("Assign specific providers to workflows. Hireframe never falls back to a paid provider silently.", "Asigna proveedores específicos a cada flujo. Hireframe nunca recurre en silencio a un proveedor de pago.")) + '</p></div>' +
       '<div class="table-wrap"><table class="craft-table"><tbody>' + routingRows + '</tbody></table></div>' +
-      '<div class="fu-actions" style="margin-top:12px"><button type="button" class="btn" data-act="st-save-routing">' + esc(txt("Save routing", "Guardar asignación")) + '</button></div></section>';
+      '<div class="fu-actions" style="margin-top:12px"><button type="button" class="btn" data-act="st-save-routing">' + esc(txt("Save routing", "Guardar asignación")) + '</button></div></section>' +
+      '<section class="card"><div class="card-head"><h2>' + esc(txt("Efficiency routing policy", "Política de enrutamiento")) + '</h2><p>' + esc(txt("Controls how Hireframe chooses between deterministic code, local models, and external models.", "Controla cómo elige Hireframe entre código determinista, modelos locales y modelos externos.")) + '</p></div>' +
+      '<div class="st-form"><label><span>' + esc(txt("Routing policy", "Política")) + '</span><select id="stEffPolicy">' +
+        ((st.efficiency && st.efficiency.routing_policies) || ["local_first", "lowest_cost", "lowest_latency", "quality_first", "user_selected"]).map(function (pol) {
+          var curPol = (st.efficiency && st.efficiency.routing_policy) || "local_first";
+          return '<option value="' + esc(pol) + '"' + (curPol === pol ? " selected" : "") + '>' + esc(pol.replace(/_/g, " ")) + '</option>';
+        }).join("") +
+      '</select></label><div class="fu-actions"><button type="button" class="btn accent" data-act="st-save-policy">' + esc(txt("Save policy", "Guardar política")) + '</button></div></div></section>';
   }
 
   function renderBrowserAgents() {
@@ -300,7 +310,19 @@
         return '<tr><td>' + esc(r.provider_name) + '</td><td class="muted">' + esc(r.model) + '</td><td class="num">' + r.requests + '</td><td class="num">' + (r.input_tokens || 0) + ' / ' + (r.output_tokens || 0) + '</td><td>' + esc(c) + '</td></tr>';
       }).join("") + '</tbody></table></div>';
 
-    return '<section class="card"><div class="card-head"><h2>' + esc(txt("Usage & Costs", "Uso y Costes")) + '</h2><p>' + esc(txt("Transparent execution metrics. Costs are never invented; unavailable metrics are marked.", "Métricas transparentes. Nunca se inventan costes; lo no disponible se indica.")) + '</p></div>' +
+    var eff = (st.efficiency && st.efficiency.efficiency) || {};
+    var cstats = (st.efficiency && st.efficiency.cache) || {};
+    var effSection = '<section class="card"><div class="row-head"><div><h2>' + esc(txt("Efficiency Engine", "Motor de Eficiencia")) + '</h2><p class="muted">' + esc(txt("Measured cache reuse, context reduction, and local execution share.", "Reutilización de caché, reducción de contexto y trabajo local medidos.")) + '</p></div>' +
+      '<button type="button" class="btn sm ghost" data-act="st-clear-cache">' + esc(txt("Clear cache", "Limpiar caché")) + ' (' + (cstats.entries || 0) + ')</button></div>' +
+      '<div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-top:16px">' +
+        '<div class="card kpi"><div class="n">' + (eff.cache_hit_rate_pct || 0) + '%</div><div class="label">' + esc(txt("Cache hit rate", "Tasa de caché")) + '</div></div>' +
+        '<div class="card kpi"><div class="n">' + (eff.calls_avoided || 0) + '</div><div class="label">' + esc(txt("Model calls avoided", "Llamadas evitadas")) + '</div></div>' +
+        '<div class="card kpi"><div class="n">' + (eff.local_share_pct || 0) + '%</div><div class="label">' + esc(txt("Local / deterministic", "Local / determinista")) + '</div></div>' +
+        '<div class="card kpi"><div class="n">' + (eff.avg_context_reduction_pct || 0) + '%</div><div class="label">' + esc(txt("Avg context reduction", "Reducción de contexto")) + '</div></div>' +
+        '<div class="card kpi"><div class="n">' + (eff.tokens_per_successful_task != null ? eff.tokens_per_successful_task : "-") + '</div><div class="label">' + esc(txt("Tokens / task", "Tokens / tarea")) + '</div></div>' +
+      '</div></section>';
+
+    return effSection + '<section class="card"><div class="card-head"><h2>' + esc(txt("Usage & Costs", "Uso y Costes")) + '</h2><p>' + esc(txt("Transparent execution metrics. Costs are never invented; unavailable metrics are marked.", "Métricas transparentes. Nunca se inventan costes; lo no disponible se indica.")) + '</p></div>' +
       '<div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));margin-bottom:20px">' +
         '<div class="card kpi"><div class="n">' + (ext.requests || 0) + '</div><div class="label">' + esc(txt("External API requests", "Peticiones API externas")) + '</div></div>' +
         '<div class="card kpi"><div class="n">' + ((ext.input_tokens || 0) + (ext.output_tokens || 0)) + '</div><div class="label">' + esc(txt("External API tokens", "Tokens API externos")) + '</div></div>' +
@@ -447,6 +469,21 @@
       document.querySelectorAll(".st-route").forEach(function (sel) { routing[sel.dataset.wf] = sel.value; });
       jsonPut("providers", { action: "routing", workflow_routing: routing }).then(function () {
         window.HireframeCtx.toast(txt("Workflow routing saved.", "Asignación guardada."));
+        refreshAll();
+      });
+      return true;
+    }
+    if (act === "st-save-policy") {
+      var pol = document.getElementById("stEffPolicy").value;
+      jsonPut("efficiency/policy", { policy: pol }).then(function () {
+        window.HireframeCtx.toast(txt("Routing policy saved.", "Política guardada."));
+        refreshAll();
+      });
+      return true;
+    }
+    if (act === "st-clear-cache") {
+      jsonPut("efficiency/policy", { clear_cache: true }).then(function () {
+        window.HireframeCtx.toast(txt("Efficiency cache cleared.", "Caché limpiada."));
         refreshAll();
       });
       return true;
