@@ -13,6 +13,8 @@
   /* ---------- Language ---------- */
   var I = {
     "nav.overview": ["Overview", "Resumen"], "nav.tracker": ["Tracker", "Seguimiento"], "nav.log": ["Log an update", "Registrar novedad"],
+    "nav.settings": ["Settings", "Ajustes"], "title.settings": ["Settings.", "Ajustes."],
+    "nav.onboarding": ["Setup", "Configuración"], "title.onboarding": ["Welcome to Hireframe.", "Bienvenido a Hireframe."],
     "nav.proof": ["Proof", "Pruebas"], "title.proof": ["What a recruiter can see.", "Lo que ve un reclutador."],
     "btn.more": ["More", "Más"], "welcome.k": ["New here?", "¿Primera vez?"], "welcome.t": ["Set up your own search in about 15 minutes.", "Prepara tu propia búsqueda en unos 15 minutos."], "welcome.s": ["You are looking at sample data. Setup is a short chat with Claude, and your files stay on your computer.", "Estás viendo datos de ejemplo. La configuración es una conversación corta con Claude, y tus archivos se quedan en tu ordenador."], "welcome.go": ["Open the setup guide", "Abrir la guía de instalación"], "welcome.no": ["Dismiss", "Descartar"], "src.read": ["{a} applied, {h} heard back, {i} interview or better", "{a} enviadas, {h} con respuesta, {i} entrevista o más"], "proof.empty": ["Nothing loaded yet. Try the sample data to see how it works, or load your own files.", "Aún no hay nada cargado. Prueba los datos de ejemplo para ver cómo funciona, o carga tus propios archivos."], "proof.intro": ["The evidence behind your CV and portfolio, read from your own files. Nothing leaves your browser, and nothing here is saved except your ticks.", "La evidencia detrás de tu CV y tu portafolio, leída de tus propios archivos. Nada sale de tu navegador, y aquí solo se guardan tus marcas."],
     "proof.of": ["{n} of {t}", "{n} de {t}"], "proof.k": ["Proof", "Pruebas"], "proof.sub": ["Six things a recruiter can find without asking you.", "Seis cosas que un reclutador puede encontrar sin preguntarte."],
@@ -176,7 +178,7 @@
     "soon.prepare.b": [["A story bank: situation, action, result, and the claim each one proves.", "Practice questions for the stage you are about to face.", "A short debrief after each interview, saved to the tracker."], ["Un banco de historias: situación, acción, resultado y qué afirmación prueba cada una.", "Preguntas de práctica para la fase que vas a afrontar.", "Un breve repaso tras cada entrevista, guardado en el seguimiento."]]
   };
   var NAV = [
-    ["grp.work", [["today", "live"], ["overview", "live"], ["tracker", "live"], ["log", "live"], ["followups", "live"], ["inbox", "live"], ["craft", "live"], ["proof", "live"], ["review", "live"], ["activity", "live"], ["steady", "preview"]]],
+    ["grp.work", [["today", "live"], ["overview", "live"], ["tracker", "live"], ["log", "live"], ["followups", "live"], ["inbox", "live"], ["craft", "live"], ["proof", "live"], ["review", "live"], ["activity", "live"], ["steady", "preview"], ["settings", "live"]]],
     ["grp.soon", [["prepare", "soon"]]]
   ];
   var PHASE = { scout: "5", craft: "3", apply: "4", prepare: "3" };
@@ -531,6 +533,8 @@
     renderNav(); renderTop();
     var v = state.view, box = $("#view");
     if (v === "today") box.innerHTML = viewToday();
+    else if (v === "onboarding") box.innerHTML = window.HireframeOnboarding ? window.HireframeOnboarding.view() : "";
+    else if (v === "settings") box.innerHTML = window.HireframeSettings ? window.HireframeSettings.view() : "";
     else if (v === "activity") box.innerHTML = viewActivity();
     else if (v === "overview") box.innerHTML = viewOverview();
     else if (v === "tracker") { box.innerHTML = viewTracker(); renderTableBody(); }
@@ -1352,6 +1356,9 @@
     var T = state.today;
     var setupMiss = isSetupMissing();
     var showChat = setupMiss && !!srv.token;
+    if (srv.token) {
+      h += '<p style="margin-bottom:12px"><button type="button" class="btn accent" data-act="run-discovery">' + esc(state.lang === "es" ? "Buscar ofertas ahora" : "Run discovery now") + '</button></p>';
+    }
     if (!T) {
       return '<div class="grid12">' +
         '<section class="card c12"><p>' + esc(tl("td.none")) + '</p><p class="muted small">' + esc(tl("td.cmd")) + ' <code>hireframe daily</code></p><div class="fd-actions" style="margin-top:12px"><button class="btn-link" type="button" data-act="today-sample">' + esc(tl("td.sample")) + "</button></div></section>" +
@@ -1867,7 +1874,15 @@
     };
   }
   function srvConnect() {
-    return srvApi("ping").then(function (r) { return r.json(); }).then(function (j) { return setDir(srvDir(j.name || "hireframe")); }, function () {
+    return srvApi("ping").then(function (r) { return r.json(); }).then(function (j) {
+      srvApi("system/status").then(function (r) { return r.json(); }).then(function (st) {
+        state.sysStatus = st;
+        if (!st.onboarding_completed && !st.profile_configured && (!location.hash || location.hash === "#today")) {
+          location.hash = "#onboarding";
+        }
+      }).catch(function () {});
+      return setDir(srvDir(j.name || "hireframe"));
+    }, function () {
       state.dir = srvDir(""); state.dirName = "hireframe"; state.dirState = "needs"; renderFolder();
     });
   }
@@ -1914,7 +1929,7 @@
 
   /* ---------- Events ---------- */
   function route() {
-    var v = (location.hash || "#today").slice(1), ok = ["today", "activity", "overview", "tracker", "log", "inbox", "review", "followups", "steady", "craft", "proof", "prepare"];
+    var v = (location.hash || "#today").slice(1), ok = ["today", "activity", "overview", "tracker", "log", "inbox", "review", "followups", "steady", "craft", "proof", "prepare", "settings", "onboarding"];
     if (v === "scout" || v === "apply") v = "today";
     state.view = ok.indexOf(v) >= 0 ? v : "today";
     if (state.view !== "log") state.wiz = state.wiz && state.wiz.done ? null : state.wiz;
@@ -1933,6 +1948,15 @@
     var el = e.target.closest("[data-act]"); if (!el) return;
     var act = el.dataset.act, i = +el.dataset.i;
     var mo = el.closest("details.more"); if (mo) mo.removeAttribute("open");
+    if (act.indexOf("ob-") === 0 && window.HireframeOnboarding && window.HireframeOnboarding.handleAction(act, el)) return;
+    if (act.indexOf("st-") === 0 && window.HireframeSettings && window.HireframeSettings.handleAction(act, el)) return;
+    if (act === "run-discovery") {
+      srvApi("tasks/run", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ workflow: "daily_scout" }) })
+        .then(function (r) { return r.json(); })
+        .then(function () { toast(state.lang === "es" ? "Búsqueda iniciada en segundo plano." : "Discovery started in background."); setTimeout(function () { scanFolder(true); }, 2500); })
+        .catch(function (err) { toast((err && err.message) || "Error"); });
+      return;
+    }
     if (act === "select") { state.selected = state.rows[i]; $("#view").innerHTML = viewOverview(); var sb = $('.fit-item[data-i="' + i + '"]'); if (sb) sb.focus({ preventScroll: true }); }
     else if (/^(chat-|src-add$)/.test(act)) chatAct(act, el);
     else if (act === "today-sample") { try { state.today = JSON.parse(window.SAMPLE_TODAY || "null"); state.activity = actObjs(window.SAMPLE_ACTIVITY || ""); } catch (er) { state.today = null; } render(); }
@@ -2128,4 +2152,21 @@
       state.dirState = "needs"; renderNav();
     });
   }).catch(function () { /* no stored folder */ });
+  window.HireframeCtx = {
+    get lang() { return state.lang; },
+    get theme() { return state.theme; },
+    hasToken: function () { return !!(srv.local && srv.token); },
+    srvApi: srvApi,
+    render: render,
+    toast: toast,
+    setLangTheme: function (lang, theme) {
+      if (lang === "en" || lang === "es") { state.lang = lang; store("jo.lang", lang); }
+      if (theme === "light" || theme === "dark") { state.theme = theme; document.documentElement.dataset.theme = theme; store("jo.theme", theme); }
+      renorm();
+      render();
+    },
+    setOnboardingCompleted: function (v) {
+      if (state.sysStatus) state.sysStatus.onboarding_completed = !!v;
+    },
+  };
 })();

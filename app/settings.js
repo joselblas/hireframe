@@ -1,0 +1,515 @@
+/* Hireframe Settings Hub (7 sections). Loaded before app.js. */
+(function () {
+  "use strict";
+
+  var st = {
+    tab: "general", // general | profile | providers | browser | automation | usage | privacy
+    loaded: false,
+    loading: false,
+    status: null,
+    profile: null,
+    providers: null,
+    browserAgents: null,
+    automation: null,
+    usage: null,
+    privacy: null,
+    addFormOpen: false,
+    editProvider: null,
+    testingId: "",
+  };
+
+  function esc(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function txt(en, es) {
+    var lang = (window.HireframeCtx && window.HireframeCtx.lang) || "en";
+    return lang === "es" ? es : en;
+  }
+
+  function api(path, opts) {
+    return window.HireframeCtx.srvApi(path, opts);
+  }
+
+  function jsonPut(path, body) {
+    return api(path, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }).then(function (r) { return r.json(); });
+  }
+
+  function refreshAll() {
+    if (!window.HireframeCtx || !window.HireframeCtx.hasToken()) return Promise.resolve();
+    st.loading = true;
+    return Promise.all([
+      api("system/status").then(function (r) { return r.json(); }),
+      api("profile").then(function (r) { return r.json(); }),
+      api("providers").then(function (r) { return r.json(); }),
+      api("browser-agents").then(function (r) { return r.json(); }),
+      api("automation").then(function (r) { return r.json(); }),
+      api("usage").then(function (r) { return r.json(); }),
+      api("privacy").then(function (r) { return r.json(); }),
+    ]).then(function (res) {
+      st.status = res[0];
+      st.profile = res[1];
+      st.providers = res[2];
+      st.browserAgents = res[3];
+      st.automation = res[4];
+      st.usage = res[5];
+      st.privacy = res[6];
+      st.loaded = true;
+      st.loading = false;
+      window.HireframeCtx.render();
+    }).catch(function () {
+      st.loading = false;
+    });
+  }
+
+  function renderTabs() {
+    var tabs = [
+      ["general", txt("General", "General")],
+      ["profile", txt("Profile", "Perfil")],
+      ["providers", txt("AI Providers", "Proveedores IA")],
+      ["browser", txt("Browser & Agents", "Navegador y Agentes")],
+      ["automation", txt("Automation", "Automatización")],
+      ["usage", txt("Usage & Costs", "Uso y Costes")],
+      ["privacy", txt("Privacy & Security", "Privacidad y Seguridad")],
+    ];
+    return '<div class="st-tabs" role="tablist">' + tabs.map(function (t) {
+      return '<button type="button" role="tab" class="chip" data-act="st-tab" data-tab="' + t[0] + '" aria-pressed="' + (st.tab === t[0]) + '">' + esc(t[1]) + '</button>';
+    }).join("") + '</div>';
+  }
+
+  function renderGeneral() {
+    var s = st.status || {};
+    var ctx = window.HireframeCtx;
+    return '<section class="card"><h2>' + esc(txt("General", "General")) + '</h2><p class="muted">' + esc(txt("Application preferences and local workspace location.", "Preferencias de la aplicación y ubicación de tus datos.")) + '</p>' +
+      '<div class="st-form">' +
+        '<div class="grid">' +
+          '<label><span>' + esc(txt("Language", "Idioma")) + '</span><select id="stGenLang"><option value="en"' + (ctx.lang === "en" ? " selected" : "") + '>English</option><option value="es"' + (ctx.lang === "es" ? " selected" : "") + '>Español</option></select></label>' +
+          '<label><span>' + esc(txt("Appearance", "Apariencia")) + '</span><select id="stGenTheme"><option value="light"' + (ctx.theme === "light" ? " selected" : "") + '>' + esc(txt("Light", "Claro")) + '</option><option value="dark"' + (ctx.theme === "dark" ? " selected" : "") + '>' + esc(txt("Dark", "Oscuro")) + '</option></select></label>' +
+          '<label><span>' + esc(txt("Desktop notifications", "Notificaciones")) + '</span><select id="stGenNotify"><option value="on"' + (s.notify !== "off" ? " selected" : "") + '>' + esc(txt("On", "Activadas")) + '</option><option value="off"' + (s.notify === "off" ? " selected" : "") + '>' + esc(txt("Off", "Desactivadas")) + '</option></select></label>' +
+          '<label><span>' + esc(txt("Top shortlist size", "Tamaño de lista diaria")) + '</span><input id="stGenTopN" type="number" min="1" max="20" value="' + esc(s.top_n || 5) + '"></label>' +
+        '</div>' +
+        '<div class="st-kv"><span>' + esc(txt("Data folder", "Carpeta de datos")) + '</span><code>' + esc(s.data_dir || "-") + '</code></div>' +
+        '<div class="st-kv"><span>' + esc(txt("Version", "Versión")) + '</span><span>' + esc(s.version || "0.3.0") + '</span></div>' +
+        '<div class="fu-actions">' +
+          '<button type="button" class="btn accent" data-act="st-save-general">' + esc(txt("Save preferences", "Guardar preferencias")) + '</button>' +
+          '<button type="button" class="btn ghost" data-act="st-rerun-ob">' + esc(txt("Run onboarding again", "Repetir configuración inicial")) + '</button>' +
+        '</div>' +
+      '</div></section>';
+  }
+
+  function renderProfile() {
+    var p = st.profile || {};
+    var langs = Array.isArray(p.languages) ? p.languages.map(function (l) { return l.lang + (l.level ? " (" + l.level + ")" : ""); }).join(", ") : "";
+    return '<section class="card"><h2>' + esc(txt("Profile", "Perfil")) + '</h2><p class="muted">' + esc(txt("Saved to profile.yml and career-context.md in your private folder.", "Guardado en profile.yml y career-context.md en tu carpeta privada.")) + '</p>' +
+      '<div class="st-form">' +
+        '<div class="grid">' +
+          '<label><span>' + esc(txt("Full name", "Nombre completo")) + '</span><input id="stPName" type="text" value="' + esc(p.name || "") + '"></label>' +
+          '<label><span>' + esc(txt("Headline", "Titular")) + '</span><input id="stPHeadline" type="text" value="' + esc(p.headline || "") + '"></label>' +
+          '<label><span>' + esc(txt("Current role", "Puesto actual")) + '</span><input id="stPCurRole" type="text" value="' + esc(p.current_role || "") + '"></label>' +
+          '<label><span>' + esc(txt("Years of experience", "Años de experiencia")) + '</span><input id="stPYears" type="text" value="' + esc(p.years_experience || "") + '"></label>' +
+          '<label><span>' + esc(txt("Email", "Correo")) + '</span><input id="stPEmail" type="email" value="' + esc(p.email || "") + '"></label>' +
+          '<label><span>' + esc(txt("Portfolio URL", "URL del portafolio")) + '</span><input id="stPPortfolio" type="url" value="' + esc(p.portfolio || "") + '"></label>' +
+          '<label><span>' + esc(txt("LinkedIn URL", "URL de LinkedIn")) + '</span><input id="stPLinkedin" type="url" value="' + esc(p.linkedin || "") + '"></label>' +
+          '<label><span>' + esc(txt("Availability / notice", "Disponibilidad / preaviso")) + '</span><input id="stPAvail" type="text" value="' + esc(p.availability || "") + '"></label>' +
+        '</div>' +
+        '<label><span>' + esc(txt("Skills (comma-separated)", "Habilidades (separadas por comas)")) + '</span><input id="stPSkills" type="text" value="' + esc((p.skills || []).join(", ")) + '"></label>' +
+        '<label><span>' + esc(txt("Target roles (comma-separated)", "Puestos objetivo")) + '</span><input id="stPTargets" type="text" value="' + esc((p.target_roles || []).join(", ")) + '"></label>' +
+        '<div class="grid">' +
+          '<label><span>' + esc(txt("Preferred industries", "Sectores preferidos")) + '</span><input id="stPIndustries" type="text" value="' + esc((p.preferred_industries || []).join(", ")) + '"></label>' +
+          '<label><span>' + esc(txt("Work mode", "Modalidad")) + '</span><select id="stPWorkMode">' +
+            '<option value="remote_only"' + (p.work_mode === "remote_only" ? " selected" : "") + '>' + esc(txt("Remote only", "Solo remoto")) + '</option>' +
+            '<option value="remote_or_hybrid"' + (p.work_mode === "remote_or_hybrid" ? " selected" : "") + '>' + esc(txt("Remote or hybrid", "Remoto o híbrido")) + '</option>' +
+            '<option value="any"' + (p.work_mode === "any" ? " selected" : "") + '>' + esc(txt("Any", "Cualquiera")) + '</option>' +
+          '</select></label>' +
+          '<label><span>' + esc(txt("Based in", "Ubicación")) + '</span><input id="stPBasedIn" type="text" value="' + esc(p.based_in || "") + '"></label>' +
+          '<label><span>' + esc(txt("Eligible regions", "Regiones elegibles")) + '</span><input id="stPRegions" type="text" value="' + esc((p.eligible_regions || []).join(", ")) + '"></label>' +
+          '<label><span>' + esc(txt("Work authorization", "Autorización de trabajo")) + '</span><input id="stPAuth" type="text" value="' + esc(p.work_authorization || "") + '"></label>' +
+          '<label><span>' + esc(txt("Salary expectation", "Expectativa salarial")) + '</span><input id="stPSalary" type="text" value="' + esc(p.salary_expectation || "") + '"></label>' +
+          '<label><span>' + esc(txt("Languages", "Idiomas")) + '</span><input id="stPLangs" type="text" value="' + esc(langs) + '"></label>' +
+          '<label><span>' + esc(txt("Excluded companies", "Empresas excluidas")) + '</span><input id="stPNever" type="text" value="' + esc((p.never_apply || []).join(", ")) + '"></label>' +
+        '</div>' +
+        '<label><span>' + esc(txt("Experience summary (optional)", "Resumen de experiencia (opcional)")) + '</span><textarea id="stPExp" rows="3">' + esc(p.experience_summary || "") + '</textarea></label>' +
+        '<label><span>' + esc(txt("Education summary (optional)", "Resumen de formación (opcional)")) + '</span><textarea id="stPEdu" rows="2">' + esc(p.education_summary || "") + '</textarea></label>' +
+        '<div class="fu-actions"><button type="button" class="btn accent" data-act="st-save-profile">' + esc(txt("Save profile", "Guardar perfil")) + '</button></div>' +
+      '</div></section>';
+  }
+
+  function renderProviderGroup(title, sub, list, defId) {
+    var rows = !list.length ? '<p class="muted">' + esc(txt("None configured yet.", "Ninguno configurado aún.")) + '</p>' :
+      '<div class="st-prov-list">' + list.map(function (p) {
+        var isDef = p.id === defId;
+        var stCls = p.last_status === "ok" ? "calm" : p.last_status === "error" ? "caution" : "";
+        var statusLbl = p.last_status === "ok" ? txt("Connected", "Conectado") : p.last_status === "error" ? txt("Error", "Error") : txt("Not tested", "Sin probar");
+        var caps = (p.capabilities || []).map(function (c) { return '<span class="tag">' + esc(c.replace(/_/g, " ")) + '</span>'; }).join(" ");
+        var keyInfo = p.secret_name ? (' · ' + (p.secret_status && p.secret_status.configured ? esc(txt("Key: ", "Clave: ") + p.secret_status.hint + " (" + p.secret_status.source + ")") : esc(txt("Key missing", "Falta clave")))) : "";
+        return '<div class="st-prov-item">' +
+          '<div class="st-prov-head"><div><strong>' + esc(p.name) + '</strong> ' +
+            (isDef ? '<span class="tag accent">' + esc(txt("Default", "Predeterminado")) + '</span> ' : '') +
+            '<span class="tag ' + stCls + '">' + esc(statusLbl) + '</span>' +
+            (p.enabled === false ? ' <span class="tag">' + esc(txt("Disabled", "Desactivado")) + '</span>' : '') +
+            '<p class="muted small">' + esc(p.model || p.executable || p.url || "-") + keyInfo + (p.last_tested ? " · " + esc(p.last_tested) : "") + '</p>' +
+            (p.last_error ? '<p class="small" style="color:var(--caution)">' + esc(p.last_error) + '</p>' : '') +
+          '</div>' +
+          '<div class="fu-actions">' +
+            '<button type="button" class="btn sm ghost" data-act="st-prov-test" data-id="' + esc(p.id) + '"' + (st.testingId === p.id ? " disabled" : "") + '>' + esc(st.testingId === p.id ? txt("Testing...", "Probando...") : txt("Test", "Probar")) + '</button>' +
+            (!isDef ? '<button type="button" class="btn sm ghost" data-act="st-prov-def" data-id="' + esc(p.id) + '">' + esc(txt("Set default", "Predeterminar")) + '</button>' : '') +
+            '<button type="button" class="btn sm ghost" data-act="st-prov-toggle" data-id="' + esc(p.id) + '">' + esc(p.enabled === false ? txt("Enable", "Activar") : txt("Disable", "Desactivar")) + '</button>' +
+            '<button type="button" class="btn sm ghost" data-act="st-prov-del" data-id="' + esc(p.id) + '">' + esc(txt("Remove", "Quitar")) + '</button>' +
+          '</div></div>' +
+          '<div class="st-caps">' + caps + '</div>' +
+        '</div>';
+      }).join("") + '</div>';
+    return '<section class="card"><div class="card-head"><h2>' + esc(title) + '</h2><p>' + esc(sub) + '</p></div>' + rows + '</section>';
+  }
+
+  function renderProviders() {
+    var reg = st.providers || { providers: [], workflow_routing: {} };
+    var list = reg.providers || [];
+    var locals = list.filter(function (p) { return p.type === "local"; });
+    var apis = list.filter(function (p) { return p.type === "api"; });
+    var clis = list.filter(function (p) { return p.type === "cli_agent"; });
+    var secInfo = (reg.discovery && reg.discovery.secret_storage) || {};
+
+    var addBox = st.addFormOpen ? (
+      '<section class="card" style="border:1px solid var(--accent)"><h3>' + esc(txt("Add AI integration", "Añadir integración de IA")) + '</h3>' +
+      '<div class="st-form"><div class="grid">' +
+        '<label><span>' + esc(txt("Template", "Tipo")) + '</span><select id="stNewTpl">' +
+          '<option value="ollama">Local: Ollama</option>' +
+          '<option value="lmstudio">Local: LM Studio</option>' +
+          '<option value="llamacpp">Local: llama.cpp</option>' +
+          '<option value="local_openai">Local: OpenAI-compatible</option>' +
+          '<option value="openai">External API: OpenAI</option>' +
+          '<option value="anthropic">External API: Anthropic</option>' +
+          '<option value="gemini">External API: Google Gemini</option>' +
+          '<option value="custom_api">External API: Custom OpenAI-compatible</option>' +
+          '<option value="claude">CLI Agent: Claude Code</option>' +
+          '<option value="codex">CLI Agent: Codex CLI</option>' +
+          '<option value="gemini_cli">CLI Agent: Gemini CLI</option>' +
+          '<option value="opencode">CLI Agent: OpenCode</option>' +
+          '<option value="goose">CLI Agent: Goose</option>' +
+          '<option value="aider">CLI Agent: Aider</option>' +
+        '</select></label>' +
+        '<label><span>' + esc(txt("Display name (optional)", "Nombre (opcional)")) + '</span><input id="stNewName" type="text" placeholder="My Ollama"></label>' +
+        '<label><span>' + esc(txt("Model name (for inference)", "Modelo (para inferencia)")) + '</span><input id="stNewModel" type="text" placeholder="qwen3:14b / gpt-4o-mini / gemini-2.5-flash"></label>' +
+        '<label><span>' + esc(txt("Endpoint URL (optional)", "URL (opcional)")) + '</span><input id="stNewUrl" type="url" placeholder="http://127.0.0.1:11434/v1"></label>' +
+      '</div>' +
+      '<label><span>' + esc(txt("API Key (only for external APIs; stored securely)", "Clave API (solo para APIs externas)")) + '</span><input id="stNewKey" type="password" placeholder="sk-..."></label>' +
+      '<div class="fu-actions"><button type="button" class="btn accent" data-act="st-prov-add-save">' + esc(txt("Save integration", "Guardar integración")) + '</button><button type="button" class="btn ghost" data-act="st-prov-add-cancel">' + esc(txt("Cancel", "Cancelar")) + '</button></div></div></section>'
+    ) : '<div style="margin-bottom:16px"><button type="button" class="btn accent" data-act="st-prov-add-open">' + esc(txt("Add integration", "Añadir integración")) + '</button> <span class="muted small" style="margin-left:8px">' + esc(secInfo.note || "") + '</span></div>';
+
+    var wr = reg.workflow_routing || {};
+    var nonCli = list.filter(function (p) { return p.type !== "cli_agent"; });
+    var routingRows = (reg.workflows || ["job_scoring", "job_analysis", "cv_tailoring", "company_research", "application_prep"]).map(function (w) {
+      var cur = wr[w] || "default";
+      var opts = '<option value="default"' + (cur === "default" ? " selected" : "") + '>' + esc(txt("Default provider", "Proveedor predeterminado")) + '</option>' +
+        nonCli.map(function (p) { return '<option value="' + esc(p.id) + '"' + (cur === p.id ? " selected" : "") + '>' + esc(p.name + (p.model ? " (" + p.model + ")" : "")) + '</option>'; }).join("");
+      return '<tr><td>' + esc(w.replace(/_/g, " ")) + '</td><td><select class="st-route" data-wf="' + esc(w) + '">' + opts + '</select></td></tr>';
+    }).join("");
+
+    return addBox +
+      renderProviderGroup(txt("Local inference providers", "Proveedores locales"), txt("Run on your own hardware. Nothing leaves your computer.", "Funcionan en tu equipo. Nada sale de tu ordenador."), locals, reg.default_provider_id) +
+      renderProviderGroup(txt("External API providers", "Proveedores API externos"), txt("You supply your own API key and pay the provider directly. Never used silently as fallback.", "Usas tu propia clave API y pagas al proveedor. Nunca se usan en silencio como respaldo."), apis, reg.default_provider_id) +
+      renderProviderGroup(txt("Installed CLI agents", "Agentes CLI instalados"), txt("Terminal agents with their own authentication and file/tool capabilities.", "Agentes de terminal con su propia autenticación y herramientas."), reg.default_agent_id) +
+      '<section class="card"><div class="card-head"><h2>' + esc(txt("Workflow routing", "Asignación por flujo")) + '</h2><p>' + esc(txt("Assign specific providers to workflows. Hireframe never falls back to a paid provider silently.", "Asigna proveedores específicos a cada flujo. Hireframe nunca recurre en silencio a un proveedor de pago.")) + '</p></div>' +
+      '<div class="table-wrap"><table class="craft-table"><tbody>' + routingRows + '</tbody></table></div>' +
+      '<div class="fu-actions" style="margin-top:12px"><button type="button" class="btn" data-act="st-save-routing">' + esc(txt("Save routing", "Guardar asignación")) + '</button></div></section>';
+  }
+
+  function renderBrowserAgents() {
+    var ba = st.browserAgents || {};
+    var browsers = ba.browsers || [];
+    var agents = (ba.cli_agents || []).filter(function (a) { return a.installed; });
+    return '<section class="card"><div class="card-head"><h2>' + esc(txt("Browser & Agents", "Navegador y Agentes")) + '</h2><p>' + esc(txt("Detected browsers, installed CLI agents, and safety boundaries.", "Navegadores detectados, agentes CLI instalados y límites de seguridad.")) + '</p></div>' +
+      '<div class="st-kv"><span>' + esc(txt("Detected browsers", "Navegadores detectados")) + '</span><span>' + esc(browsers.length ? browsers.join(", ") : txt("None detected", "Ninguno detectado")) + '</span></div>' +
+      '<div class="st-kv"><span>' + esc(txt("Installed CLI agents", "Agentes CLI instalados")) + '</span><span>' + esc(agents.length ? agents.map(function (a) { return a.name; }).join(", ") : txt("None detected", "Ninguno detectado")) + '</span></div>' +
+      '<h3 class="sub-h">' + esc(txt("Safety & authentication rules", "Reglas de seguridad y autenticación")) + '</h3>' +
+      '<ul class="ob-points">' + (ba.safety_rules || []).map(function (r) { return '<li>' + esc(r) + '</li>'; }).join("") + '</ul>' +
+      '<h3 class="sub-h">' + esc(txt("Supported workflows", "Flujos soportados")) + '</h3>' +
+      '<ul class="ob-points">' + (ba.supported_workflows || []).map(function (w) { return '<li><strong>' + esc(w.name) + '</strong></li>'; }).join("") + '</ul>' +
+      '</section>';
+  }
+
+  function renderAutomation() {
+    var a = st.automation || { level: 2, permissions: {}, constraints: {} };
+    var lvl = a.level || 2;
+    var levels = a.levels || {};
+    var perms = a.permissions || {};
+    var cfgActions = a.configurable_actions || [];
+    var lockedActions = a.locked_actions || [];
+
+    var lvlCards = [1, 2, 3, 4].map(function (n) {
+      var info = levels[n] || {};
+      return '<button type="button" class="opt" data-act="st-auto-lvl" data-v="' + n + '" aria-pressed="' + (lvl === n) + '"><strong>' + esc(txt("Level ", "Nivel ") + n + " — " + (info.name || "")) + '</strong><small>' + esc(info.description || "") + '</small></button>';
+    }).join("");
+
+    var permRows = cfgActions.map(function (act) {
+      var v = perms[act] || "ask";
+      return '<tr><td>' + esc(act.replace(/_/g, " ")) + '</td><td><select class="st-perm" data-perm="' + esc(act) + '">' +
+        '<option value="automatic"' + (v === "automatic" ? " selected" : "") + '>' + esc(txt("Automatic", "Automático")) + '</option>' +
+        '<option value="ask"' + (v === "ask" ? " selected" : "") + '>' + esc(txt("Ask first", "Preguntar antes")) + '</option>' +
+        '<option value="disabled"' + (v === "disabled" ? " selected" : "") + '>' + esc(txt("Disabled", "Desactivado")) + '</option>' +
+      '</select></td></tr>';
+    }).join("");
+
+    var lockedRows = lockedActions.map(function (act) {
+      return '<tr><td>' + esc(act.replace(/_/g, " ")) + '</td><td><span class="tag caution">' + esc(txt("Explicit approval required (locked)", "Aprobación explícita obligatoria (bloqueado)")) + '</span></td></tr>';
+    }).join("");
+
+    var c = a.constraints || {};
+    return '<section class="card">' +
+      '<div class="row-head"><div><h2>' + esc(txt("Automation", "Automatización")) + '</h2><p class="muted">' + esc(txt("Control how much Hireframe can do on its own.", "Controla cuánto puede hacer Hireframe por su cuenta.")) + '</p></div>' +
+      '<button type="button" class="btn ' + (a.paused ? "accent" : "caution") + '" data-act="st-pause-all">' + esc(a.paused ? txt("Resume all agents", "Reanudar agentes") : txt("Pause all agents", "Pausar todos los agentes")) + '</button></div>' +
+      '<div class="opts" style="margin-top:16px">' + lvlCards + '</div>' +
+      '<h3 class="sub-h" style="margin-top:24px">' + esc(txt("Action permissions", "Permisos por acción")) + '</h3>' +
+      '<div class="table-wrap"><table class="craft-table"><tbody>' + permRows + '</tbody></table></div>' +
+      '<h3 class="sub-h" style="margin-top:24px">' + esc(txt("Non-negotiable approval rules", "Reglas de aprobación obligatorias")) + '</h3>' +
+      '<div class="table-wrap"><table class="craft-table"><tbody>' + lockedRows + '</tbody></table></div>' +
+      '<h3 class="sub-h" style="margin-top:24px">' + esc(txt("Schedule & constraints", "Programación y límites")) + '</h3>' +
+      '<div class="st-form"><div class="grid">' +
+        '<label><span>' + esc(txt("Daily run time", "Hora diaria")) + '</span><input id="stAutoTime" type="time" value="' + esc(c.daily_time || "08:30") + '"></label>' +
+        '<label><span>' + esc(txt("Min relevance score (1–5)", "Puntuación mínima (1–5)")) + '</span><input id="stAutoMinScore" type="number" step="0.1" min="1" max="5" value="' + esc(c.min_score_threshold || 3.5) + '"></label>' +
+        '<label><span>' + esc(txt("Max daily applications", "Máx. candidaturas al día")) + '</span><input id="stAutoMaxApps" type="number" min="1" max="50" value="' + esc(c.max_daily_applications || 5) + '"></label>' +
+        '<label><span>' + esc(txt("OS Scheduler", "Programador del sistema")) + '</span><span>' + esc(a.scheduler_status || "off") + '</span></label>' +
+      '</div><div class="fu-actions">' +
+        '<button type="button" class="btn accent" data-act="st-save-auto">' + esc(txt("Save automation settings", "Guardar automatización")) + '</button>' +
+        '<button type="button" class="btn ghost" data-act="st-sched-install">' + esc(txt("Enable daily schedule", "Activar programación diaria")) + '</button>' +
+        '<button type="button" class="btn ghost" data-act="st-sched-remove">' + esc(txt("Disable schedule", "Desactivar programación")) + '</button>' +
+      '</div></div></section>';
+  }
+
+  function renderUsage() {
+    var u = st.usage || { external: {}, local: {}, cli_agents: {}, by_provider: [], limits: {} };
+    var ext = u.external || {};
+    var loc = u.local || {};
+    var cli = u.cli_agents || {};
+    var lim = u.limits || {};
+    var costText = ext.has_estimated_cost ? ("$" + Number(ext.estimated_cost_month_usd || 0).toFixed(4) + " (" + txt("estimated", "estimado") + ")") : txt("Unavailable", "No disponible");
+
+    var provRows = !(u.by_provider || []).length ? '<p class="muted">' + esc(txt("No executions recorded yet.", "Aún no hay ejecuciones registradas.")) + '</p>' :
+      '<div class="table-wrap"><table class="craft-table"><thead><tr><th>' + esc(txt("Provider", "Proveedor")) + '</th><th>' + esc(txt("Model", "Modelo")) + '</th><th class="num">' + esc(txt("Runs", "Ejecuciones")) + '</th><th class="num">' + esc(txt("Tokens (in/out)", "Tokens (ent/sal)")) + '</th><th>' + esc(txt("Cost", "Coste")) + '</th></tr></thead><tbody>' +
+      u.by_provider.map(function (r) {
+        var c = r.integration_type === "local" ? txt("Local hardware", "Hardware local") : r.has_cost ? ("$" + r.estimated_cost_usd.toFixed(4) + " (est.)") : txt("Unavailable", "No disponible");
+        return '<tr><td>' + esc(r.provider_name) + '</td><td class="muted">' + esc(r.model) + '</td><td class="num">' + r.requests + '</td><td class="num">' + (r.input_tokens || 0) + ' / ' + (r.output_tokens || 0) + '</td><td>' + esc(c) + '</td></tr>';
+      }).join("") + '</tbody></table></div>';
+
+    return '<section class="card"><div class="card-head"><h2>' + esc(txt("Usage & Costs", "Uso y Costes")) + '</h2><p>' + esc(txt("Transparent execution metrics. Costs are never invented; unavailable metrics are marked.", "Métricas transparentes. Nunca se inventan costes; lo no disponible se indica.")) + '</p></div>' +
+      '<div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));margin-bottom:20px">' +
+        '<div class="card kpi"><div class="n">' + (ext.requests || 0) + '</div><div class="label">' + esc(txt("External API requests", "Peticiones API externas")) + '</div></div>' +
+        '<div class="card kpi"><div class="n">' + ((ext.input_tokens || 0) + (ext.output_tokens || 0)) + '</div><div class="label">' + esc(txt("External API tokens", "Tokens API externos")) + '</div></div>' +
+        '<div class="card kpi"><div class="n" style="font-size:1.5rem">' + esc(costText) + '</div><div class="label">' + esc(txt("Monthly API cost", "Coste mensual API")) + '</div></div>' +
+        '<div class="card kpi"><div class="n">' + (loc.executions || 0) + '</div><div class="label">' + esc(txt("Local model runs", "Ejecuciones locales")) + '</div></div>' +
+        '<div class="card kpi"><div class="n">' + (cli.executions || 0) + '</div><div class="label">' + esc(txt("CLI agent runs", "Ejecuciones CLI")) + '</div></div>' +
+      '</div>' +
+      '<p class="muted small" style="margin-bottom:16px">' + esc(loc.note || "") + '</p>' +
+      provRows +
+      '<h3 class="sub-h" style="margin-top:24px">' + esc(txt("Optional spending limits (external APIs)", "Límites de gasto opcionales (APIs externas)")) + '</h3>' +
+      '<div class="st-form"><div class="grid">' +
+        '<label><span>' + esc(txt("Monthly limit (USD, blank = none)", "Límite mensual (USD)")) + '</span><input id="stLimUsd" type="number" step="0.5" min="0" value="' + esc(lim.monthly_limit_usd != null ? lim.monthly_limit_usd : "") + '"></label>' +
+        '<label><span>' + esc(txt("Warning threshold (%)", "Umbral de aviso (%)")) + '</span><input id="stLimWarn" type="number" min="1" max="100" value="' + esc(lim.warning_threshold_pct || 80) + '"></label>' +
+      '</div><div class="fu-actions"><button type="button" class="btn accent" data-act="st-save-limits">' + esc(txt("Save limits", "Guardar límites")) + '</button></div></div></section>';
+  }
+
+  function renderPrivacy() {
+    var pr = st.privacy || {};
+    var ext = pr.external_providers || [];
+    var ss = pr.secret_storage || {};
+    return '<section class="card"><div class="card-head"><h2>' + esc(txt("Privacy & Security", "Privacidad y Seguridad")) + '</h2><p>' + esc(txt("Control what stays on your computer and what can reach external providers.", "Controla qué se queda en tu ordenador y qué puede llegar a proveedores externos.")) + '</p></div>' +
+      '<div class="st-form">' +
+        '<label><span>' + esc(txt("Privacy mode", "Modo de privacidad")) + '</span><select id="stPrivMode">' +
+          '<option value="local-only"' + (pr.privacy === "local-only" ? " selected" : "") + '>' + esc(txt("local-only — refuse all external APIs and cloud CLI agents", "local-only — bloquear APIs externas y agentes en la nube")) + '</option>' +
+          '<option value="cloud-ok"' + (pr.privacy === "cloud-ok" ? " selected" : "") + '>' + esc(txt("cloud-ok — allow configured external providers", "cloud-ok — permitir proveedores externos configurados")) + '</option>' +
+        '</select></label>' +
+        '<div class="st-kv"><span>' + esc(txt("Data location", "Ubicación de datos")) + '</span><code>' + esc(pr.data_dir || "-") + '</code></div>' +
+        '<div class="st-kv"><span>' + esc(txt("Credential storage", "Almacenamiento de claves")) + '</span><span>' + esc(ss.path || "-") + '</span></div>' +
+        '<div class="st-kv"><span>' + esc(txt("Enabled external providers", "Proveedores externos activos")) + '</span><span>' + esc(ext.length ? ext.map(function (p) { return p.name + (p.model ? " (" + p.model + ")" : ""); }).join(", ") : txt("None", "Ninguno")) + '</span></div>' +
+        '<div class="fu-actions">' +
+          '<button type="button" class="btn accent" data-act="st-save-privacy">' + esc(txt("Save privacy mode", "Guardar privacidad")) + '</button>' +
+          '<button type="button" class="btn caution" data-act="st-disable-ext">' + esc(txt("Disable all external integrations", "Desactivar integraciones externas")) + '</button>' +
+        '</div>' +
+      '</div></section>';
+  }
+
+  function view() {
+    if (!window.HireframeCtx || !window.HireframeCtx.hasToken()) {
+      return '<section class="card"><p class="muted">' + esc(txt("Connect to your local Hireframe server (`hireframe serve` or desktop app) to configure Settings.", "Conéctate al servidor local de Hireframe para configurar Ajustes.")) + '</p></section>';
+    }
+    if (!st.loaded && !st.loading) refreshAll();
+    var body = st.tab === "general" ? renderGeneral() :
+               st.tab === "profile" ? renderProfile() :
+               st.tab === "providers" ? renderProviders() :
+               st.tab === "browser" ? renderBrowserAgents() :
+               st.tab === "automation" ? renderAutomation() :
+               st.tab === "usage" ? renderUsage() : renderPrivacy();
+    return renderTabs() + '<div class="st-body">' + body + '</div>';
+  }
+
+  function handleAction(act, el) {
+    if (act === "st-tab") { st.tab = el.dataset.tab; window.HireframeCtx.render(); return true; }
+    if (act === "st-rerun-ob") {
+      if (window.HireframeOnboarding) window.HireframeOnboarding.reset();
+      location.hash = "#onboarding";
+      return true;
+    }
+    if (act === "st-save-general") {
+      var lang = document.getElementById("stGenLang").value;
+      var theme = document.getElementById("stGenTheme").value;
+      var notify = document.getElementById("stGenNotify").value;
+      var topN = +document.getElementById("stGenTopN").value || 5;
+      jsonPut("general", { lang: lang, notify: notify, top_n: topN }).then(function () {
+        window.HireframeCtx.setLangTheme(lang, theme);
+        window.HireframeCtx.toast(txt("Preferences saved.", "Preferencias guardadas."));
+        refreshAll();
+      });
+      return true;
+    }
+    if (act === "st-save-profile") {
+      var payload = {
+        name: document.getElementById("stPName").value,
+        headline: document.getElementById("stPHeadline").value,
+        current_role: document.getElementById("stPCurRole").value,
+        years_experience: document.getElementById("stPYears").value,
+        email: document.getElementById("stPEmail").value,
+        portfolio: document.getElementById("stPPortfolio").value,
+        linkedin: document.getElementById("stPLinkedin").value,
+        availability: document.getElementById("stPAvail").value,
+        skills: document.getElementById("stPSkills").value,
+        target_roles: document.getElementById("stPTargets").value,
+        preferred_industries: document.getElementById("stPIndustries").value,
+        work_mode: document.getElementById("stPWorkMode").value,
+        based_in: document.getElementById("stPBasedIn").value,
+        location: document.getElementById("stPBasedIn").value,
+        eligible_regions: document.getElementById("stPRegions").value,
+        work_authorization: document.getElementById("stPAuth").value,
+        salary_expectation: document.getElementById("stPSalary").value,
+        languages: document.getElementById("stPLangs").value.split(/[,;\n]+/).map(function (s) {
+          var m = /^(.*?)\s*\(([^)]+)\)\s*$/.exec(s.trim());
+          return m ? { lang: m[1].trim(), level: m[2].trim() } : { lang: s.trim(), level: "professional" };
+        }).filter(function (x) { return x.lang; }),
+        never_apply: document.getElementById("stPNever").value,
+        experience_summary: document.getElementById("stPExp").value,
+        education_summary: document.getElementById("stPEdu").value,
+      };
+      jsonPut("profile", payload).then(function () {
+        window.HireframeCtx.toast(txt("Profile saved.", "Perfil guardado."));
+        refreshAll();
+      });
+      return true;
+    }
+    if (act === "st-prov-add-open") { st.addFormOpen = true; window.HireframeCtx.render(); return true; }
+    if (act === "st-prov-add-cancel") { st.addFormOpen = false; window.HireframeCtx.render(); return true; }
+    if (act === "st-prov-add-save") {
+      var tpl = document.getElementById("stNewTpl").value;
+      var name = document.getElementById("stNewName").value;
+      var model = document.getElementById("stNewModel").value;
+      var url = document.getElementById("stNewUrl").value;
+      var key = document.getElementById("stNewKey").value;
+      var sname = tpl === "openai" ? "OPENAI_API_KEY" : tpl === "anthropic" ? "ANTHROPIC_API_KEY" : tpl === "gemini" ? "GEMINI_API_KEY" : tpl === "custom_api" ? "CUSTOM_API_KEY" : "";
+      var p = Promise.resolve();
+      if (sname && key && key.trim()) {
+        p = jsonPut("providers/secret", { secret_name: sname, value: key.trim() });
+      }
+      p.then(function () {
+        return jsonPut("providers", { template: tpl, name: name || undefined, model: model, url: url || undefined, enabled: true });
+      }).then(function () {
+        st.addFormOpen = false;
+        window.HireframeCtx.toast(txt("Integration saved.", "Integración guardada."));
+        refreshAll();
+      });
+      return true;
+    }
+    if (act === "st-prov-test") {
+      st.testingId = el.dataset.id;
+      window.HireframeCtx.render();
+      jsonPut("providers/test", { id: el.dataset.id }).then(function (r) {
+        st.testingId = "";
+        window.HireframeCtx.toast(r.ok ? txt("Connection OK.", "Conexión correcta.") : (r.error || txt("Connection failed.", "Error de conexión.")));
+        refreshAll();
+      }).catch(function () { st.testingId = ""; window.HireframeCtx.render(); });
+      return true;
+    }
+    if (act === "st-prov-def") { jsonPut("providers", { action: "set_default", id: el.dataset.id }).then(refreshAll); return true; }
+    if (act === "st-prov-toggle") {
+      var cur = (st.providers.providers || []).filter(function (x) { return x.id === el.dataset.id; })[0];
+      if (cur) jsonPut("providers", { id: cur.id, template: cur.provider, name: cur.name, type: cur.type, model: cur.model, url: cur.url, enabled: cur.enabled === false }).then(refreshAll);
+      return true;
+    }
+    if (act === "st-prov-del") { jsonPut("providers", { action: "delete", id: el.dataset.id }).then(refreshAll); return true; }
+    if (act === "st-save-routing") {
+      var routing = {};
+      document.querySelectorAll(".st-route").forEach(function (sel) { routing[sel.dataset.wf] = sel.value; });
+      jsonPut("providers", { action: "routing", workflow_routing: routing }).then(function () {
+        window.HireframeCtx.toast(txt("Workflow routing saved.", "Asignación guardada."));
+        refreshAll();
+      });
+      return true;
+    }
+    if (act === "st-auto-lvl") {
+      jsonPut("automation", { level: +el.dataset.v, apply_level_defaults: true }).then(refreshAll);
+      return true;
+    }
+    if (act === "st-pause-all") {
+      jsonPut("automation", { paused: !(st.automation && st.automation.paused) }).then(refreshAll);
+      return true;
+    }
+    if (act === "st-save-auto") {
+      var perms = {};
+      document.querySelectorAll(".st-perm").forEach(function (sel) { perms[sel.dataset.perm] = sel.value; });
+      var constraints = {
+        daily_time: document.getElementById("stAutoTime").value,
+        min_score_threshold: +document.getElementById("stAutoMinScore").value,
+        max_daily_applications: +document.getElementById("stAutoMaxApps").value,
+      };
+      jsonPut("automation", { permissions: perms, constraints: constraints }).then(function () {
+        window.HireframeCtx.toast(txt("Automation settings saved.", "Ajustes de automatización guardados."));
+        refreshAll();
+      });
+      return true;
+    }
+    if (act === "st-sched-install" || act === "st-sched-remove") {
+      jsonPut("automation", { schedule_action: act === "st-sched-install" ? "install" : "remove" }).then(function (r) {
+        window.HireframeCtx.toast(r.schedule_result || txt("Schedule updated.", "Programación actualizada."));
+        refreshAll();
+      });
+      return true;
+    }
+    if (act === "st-save-limits") {
+      var usd = document.getElementById("stLimUsd").value;
+      var warn = document.getElementById("stLimWarn").value;
+      jsonPut("usage/limits", { monthly_limit_usd: usd === "" ? null : +usd, warning_threshold_pct: +warn }).then(function () {
+        window.HireframeCtx.toast(txt("Limits saved.", "Límites guardados."));
+        refreshAll();
+      });
+      return true;
+    }
+    if (act === "st-save-privacy") {
+      var mode = document.getElementById("stPrivMode").value;
+      jsonPut("privacy", { privacy: mode }).then(function () {
+        window.HireframeCtx.toast(txt("Privacy mode saved.", "Privacidad guardada."));
+        refreshAll();
+      });
+      return true;
+    }
+    if (act === "st-disable-ext") {
+      jsonPut("privacy", { disable_external: true }).then(function () {
+        window.HireframeCtx.toast(txt("All external integrations disabled.", "Integraciones externas desactivadas."));
+        refreshAll();
+      });
+      return true;
+    }
+    return false;
+  }
+
+  window.HireframeSettings = {
+    view: view,
+    handleAction: handleAction,
+    refresh: refreshAll,
+  };
+})();

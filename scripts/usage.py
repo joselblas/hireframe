@@ -1,0 +1,302 @@
+#!/usr/bin/env python3
+"""Execution telemetry, usage tracking, and optional budget limits.
+Standard library only, Python 3.8+.
+
+Never invents cost information:
+- External APIs with known per-million-token rates -> cost_basis='estimated_from_tokens'
+- External APIs with unknown models or missing tokens -> cost_basis='unavailable'
+- Local models -> cost_basis='local_hardware' (uses local hardware & electricity)
+- CLI agents -> cost_basis='unavailable' unless tokens are reported
+"""
+import json
+import os
+import tempfile
+from datetime import date, datetime
+from pathlib import Path
+
+import hfcore
+
+# Approximate public USD per 1M tokens: (input_per_1m, output_per_1m)
+# Used ONLY for clearly labeled estimates when provider reports token counts.
+REFERENCE_RATES = {
+    "gpt-4o": (2.50, 10.00),
+    "gpt-4o-mini": (0.15, 0.60),
+    "gpt-4.1": (2.00, 8.00),
+    "gpt-4.1-mini": (0.40, 1.60),
+    "o3-mini": (1.10, 4.40),
+    "claude-sonnet-4": (3.00, 15.00),
+    "claude-3-5-sonnet": (3.00, 15.00),
+    "claude-3-5-haiku": (0.80, 4.00),
+    "claude-3-7-sonnet": (3.00, 15.00),
+    "gemini-2.5-flash": (0.15, 0.60),
+    "gemini-2.5-pro": (1.25, 10.00),
+    "gemini-2.0-flash": (0.10, 0.40),
+}
+
+
+def _write_atomic(path, text):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix=".hf-use-", suffix=".tmp", dir=str(path.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
+def estimate_cost(integration_type, model, input_tokens, output_tokens):
+    if integration_type == "local":
+        return None, "local_hardware"
+    if input_tokens is None and output_tokens is None:
+        return None, "unavailable"
+    m = (model or "").lower()
+    rate = None
+    for prefix, r in REFERENCE_RATES.items():
+        if prefix in m:
+            rate = r
+            break
+    if not rate:
+        return None, "unavailable"
+    in_tok = input_tokens or 0
+    out_tok = output_tokens or 0
+    cost = (in_tok / 1_000_000.0) * rate[0] + (out_tok / 1_000_000.0) * rate[1]
+    return round(cost, 6), "estimated_from_tokens"
+
+
+def record_execution(data_dir, rec):
+    data_dir = Path(data_dir)
+    data_dir.mkdir(parents=True, exist_ok=True)
+    now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    itype = rec.get("integration_type") or "none"
+    model = rec.get("model") or ""
+    in_tok = rec.get("input_tokens")
+    out_tok = rec.get("output_tokens")
+    est_cost, basis = estimate_cost(itype, model, in_tok, out_tok)
+    row = {
+        "id": rec.get("id") or ("exec-" + datetime.now().strftime("%Y%m%d%H%M%S%f")[:18]),
+        "started_at": rec.get("started_at") or now,
+        "completed_at": rec.get("completed_at") or now,
+        "duration_ms": int(rec.get("duration_ms") or 0),
+        "task": rec.get("task") or "",
+        "workflow": rec.get("workflow") or "",
+        "provider_id": rec.get("provider_id") or "",
+        "provider_name": rec.get("provider_name") or "none",
+        "integration_type": itype,
+        "model": model,
+        "status": rec.get("status") or "ok",
+        "input_tokens": in_tok,
+        "output_tokens": out_tok,
+        "cached_tokens": rec.get("cached_tokens"),
+        "usage_source": rec.get("usage_source") or ("provider" if (in_tok is not None or out_tok is not None) else "unavailable"),
+        "estimated_cost_usd": est_cost,
+        "cost_basis": basis,
+        "files_affected": list(rec.get("files_affected") or []),
+        "error": rec.get("error") or "",
+        "summary": rec.get("summary") or "",
+    }
+    p = data_dir / "executions.jsonl"
+    try:
+        with open(p, "a", encoding="utf-8") as f:
+            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+    except OSError:
+        pass
+    actor = row["provider_name"] if row["provider_name"] != "none" else "hireframe"
+    detail = row["summary"] or row["error"] or row["status"]
+    files = ", ".join(row["files_affected"][:3])
+    hfcore.log(data_dir, actor, row["task"] or row["workflow"], detail, files)
+    return row
+
+
+def list_executions(data_dir, limit=200):
+    p = Path(data_dir) / "executions.jsonl"
+    if not p.exists():
+        return []
+    rows = []
+    try:
+        for line in p.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                rows.append(json.loads(line))
+            except ValueError:
+                continue
+    except OSError:
+        return []
+    rows.reverse()
+    return rows[:limit]
+
+
+def load_limits(data_dir):
+    p = Path(data_dir) / "usage-limits.json"
+    default = {"monthly_limit_usd": None, "warning_threshold_pct": 80, "block_on_limit": False}
+    if not p.exists():
+        return default
+    try:
+        raw = json.loads(p.read_text(encoding="utf-8"))
+        if isinstance(raw, dict):
+            default.update(raw)
+    except (OSError, ValueError):
+        pass
+    return default
+
+
+def save_limits(data_dir, payload):
+    cur = load_limits(data_dir)
+    if "monthly_limit_usd" in payload:
+        v = payload["monthly_limit_usd"]
+        cur["monthly_limit_usd"] = float(v) if v not in (None, "", 0, "0") else None
+    if "warning_threshold_pct" in payload:
+        try:
+            cur["warning_threshold_pct"] = max(1, min(100, int(payload["warning_threshold_pct"])))
+        except (TypeError, ValueError):
+            pass
+    if "block_on_limit" in payload:
+        cur["block_on_limit"] = bool(payload["block_on_limit"])
+    _write_atomic(Path(data_dir) / "usage-limits.json", json.dumps(cur, indent=2) + "\n")
+    return cur
+
+
+def summarize_usage(data_dir):
+    rows = list_executions(data_dir, limit=5000)
+    today_str = date.today().isoformat()
+    month_str = today_str[:7]
+    limits = load_limits(data_dir)
+
+    ext_requests = 0
+    ext_in = 0
+    ext_out = 0
+    ext_cached = 0
+    ext_cost_month = 0.0
+    ext_cost_today = 0.0
+    ext_cost_all = 0.0
+    has_estimated_cost = False
+    has_unavailable_cost = False
+
+    local_execs = 0
+    local_ms = 0
+    cli_execs = 0
+    cli_ms = 0
+
+    by_provider = {}
+    by_workflow = {}
+
+    for r in rows:
+        itype = r.get("integration_type") or "none"
+        started = str(r.get("started_at") or "")
+        is_today = started.startswith(today_str)
+        is_month = started.startswith(month_str)
+        dur = int(r.get("duration_ms") or 0)
+        in_t = r.get("input_tokens") or 0
+        out_t = r.get("output_tokens") or 0
+        cac_t = r.get("cached_tokens") or 0
+        cost = r.get("estimated_cost_usd")
+
+        if itype == "api":
+            ext_requests += 1
+            ext_in += in_t
+            ext_out += out_t
+            ext_cached += cac_t
+            if cost is not None:
+                has_estimated_cost = True
+                ext_cost_all += cost
+                if is_month:
+                    ext_cost_month += cost
+                if is_today:
+                    ext_cost_today += cost
+            else:
+                has_unavailable_cost = True
+        elif itype == "local":
+            local_execs += 1
+            local_ms += dur
+        elif itype == "cli_agent":
+            cli_execs += 1
+            cli_ms += dur
+
+        pk = "%s|%s|%s" % (r.get("provider_name") or "none", itype, r.get("model") or "-")
+        bp = by_provider.setdefault(pk, {
+            "provider_name": r.get("provider_name") or "none",
+            "integration_type": itype,
+            "model": r.get("model") or "-",
+            "requests": 0,
+            "duration_ms": 0,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cached_tokens": 0,
+            "estimated_cost_usd": 0.0,
+            "has_cost": False,
+        })
+        bp["requests"] += 1
+        bp["duration_ms"] += dur
+        bp["input_tokens"] += in_t
+        bp["output_tokens"] += out_t
+        bp["cached_tokens"] += cac_t
+        if cost is not None:
+            bp["estimated_cost_usd"] += cost
+            bp["has_cost"] = True
+
+        wf = r.get("workflow") or r.get("task") or "other"
+        bw = by_workflow.setdefault(wf, {"workflow": wf, "requests": 0, "duration_ms": 0, "estimated_cost_usd": 0.0, "has_cost": False})
+        bw["requests"] += 1
+        bw["duration_ms"] += dur
+        if cost is not None:
+            bw["estimated_cost_usd"] += cost
+            bw["has_cost"] = True
+
+    mlim = limits.get("monthly_limit_usd")
+    warn_pct = limits.get("warning_threshold_pct") or 80
+    budget_status = "none"
+    if mlim:
+        pct_used = (ext_cost_month / mlim) * 100.0
+        if pct_used >= 100.0:
+            budget_status = "exceeded"
+        elif pct_used >= warn_pct:
+            budget_status = "warning"
+        else:
+            budget_status = "ok"
+
+    return {
+        "external": {
+            "requests": ext_requests,
+            "input_tokens": ext_in,
+            "output_tokens": ext_out,
+            "cached_tokens": ext_cached,
+            "estimated_cost_today_usd": round(ext_cost_today, 4),
+            "estimated_cost_month_usd": round(ext_cost_month, 4),
+            "estimated_cost_total_usd": round(ext_cost_all, 4),
+            "has_estimated_cost": has_estimated_cost,
+            "has_unavailable_cost": has_unavailable_cost,
+        },
+        "local": {
+            "executions": local_execs,
+            "duration_ms": local_ms,
+            "note": "Local inference uses your own hardware and electricity.",
+        },
+        "cli_agents": {
+            "executions": cli_execs,
+            "duration_ms": cli_ms,
+            "note": "CLI agents do not consistently expose token or cost metrics.",
+        },
+        "by_provider": sorted(by_provider.values(), key=lambda x: -x["requests"]),
+        "by_workflow": sorted(by_workflow.values(), key=lambda x: -x["requests"]),
+        "limits": limits,
+        "budget_status": budget_status,
+    }
+
+
+def check_budget(data_dir, provider_obj):
+    if not provider_obj or not provider_obj.get("is_paid"):
+        return True, ""
+    summary = summarize_usage(data_dir)
+    limits = summary["limits"]
+    if limits.get("block_on_limit") and summary["budget_status"] == "exceeded":
+        return False, "Monthly external API spending limit reached ($%.2f)." % (limits.get("monthly_limit_usd") or 0)
+    return True, ""

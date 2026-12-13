@@ -44,14 +44,21 @@ from urllib.parse import parse_qs, unquote, urlsplit
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import automation  # noqa: E402
 import chatpack  # noqa: E402
 import hfcore  # noqa: E402
+import hireframe  # noqa: E402
+import profile_store  # noqa: E402
+import providers  # noqa: E402
+import secrets_store  # noqa: E402
+import usage  # noqa: E402
 CONFIG = Path.home() / ".config" / "hireframe" / "config"
 DEFAULT_DATA = Path.home() / "Documents" / "hireframe-private"
 DEFAULT_PORT = 8765
 
 READABLE = ("tracker.csv", "proposals.csv", "fit-proposals.csv", "career-vault.md", "hooks.csv",
-            "today.json", "activity.csv", "shortlist.csv", "candidates.csv", "settings.json", "dreams.csv")
+            "today.json", "activity.csv", "shortlist.csv", "candidates.csv", "settings.json", "dreams.csv",
+            "automation.json", "usage-limits.json")
 WRITABLE = ("tracker.csv", "settings.json", "dreams.csv")
 BACKUP = re.compile(r"^tracker\.before-dashboard-\d{4}-\d{2}-\d{2}\.csv$")
 STATIC = {"/app/": REPO / "app", "/design/": REPO / "design", "/story/": REPO / "story"}
@@ -163,6 +170,9 @@ class Handler(BaseHTTPRequestHandler):
         self.route("PUT")
 
     def do_POST(self):
+        path = urlsplit(self.path).path
+        if path.startswith("/api/"):
+            return self.route("POST")
         self.send(405, "Method not allowed")
 
     do_DELETE = do_PATCH = do_OPTIONS = do_POST
@@ -258,10 +268,255 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(200, {"row": row, "added": added})
         return self.send(404, "Not found")
 
+    def _load_settings_json(self):
+        p = self.data_dir / "settings.json"
+        if p.exists():
+            try:
+                return json.loads(p.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                pass
+        return {}
+
+    def _save_settings_json(self, s):
+        p = self.data_dir / "settings.json"
+        write_atomic(p, (json.dumps(s, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
+
+    def system_api(self, method, rest):
+        data = self.data_dir
+        if rest == "system/status" and method in ("GET", "HEAD"):
+            cfg = hfcore.settings(data, hfcore.read_config())
+            sjson = self._load_settings_json()
+            auto = automation.load_automation(data)
+            prov = providers.list_providers()
+            dp = next((p for p in prov["providers"] if p["id"] == prov.get("default_provider_id")), None)
+            return self.send_json(200, {
+                "version": "0.3.0",
+                "data_dir": str(data),
+                "onboarding_completed": bool(sjson.get("onboarding_completed", False)),
+                "profile_configured": profile_store.is_profile_configured(data),
+                "privacy": cfg.get("PRIVACY", "local-only"),
+                "lang": cfg.get("LANG", "en"),
+                "daily_time": cfg.get("DAILY_TIME", "08:30"),
+                "top_n": int(cfg.get("TOP_N", "5") or 5),
+                "notify": cfg.get("NOTIFY", "on"),
+                "automation_level": auto["level"],
+                "paused": auto["paused"],
+                "active_tasks_count": automation.TASKS.active_count(),
+                "scheduler_status": hireframe.schedule_status(),
+                "secret_storage": secrets_store.storage_info(),
+                "browsers": hireframe.browsers(),
+                "default_provider": dp,
+            }, head=(method == "HEAD"))
+
+        if rest == "profile":
+            if method == "GET":
+                return self.send_json(200, profile_store.load_profile(data))
+            if method == "PUT":
+                body = self.read_json()
+                if body is None:
+                    return self.send(400, "Bad body")
+                prof = profile_store.save_profile(data, body)
+                if body.get("mark_onboarding_completed"):
+                    sjson = self._load_settings_json()
+                    sjson["onboarding_completed"] = True
+                    self._save_settings_json(sjson)
+                return self.send_json(200, prof)
+            return self.send(405, "Method not allowed")
+
+        if rest == "providers":
+            if method == "GET":
+                res = providers.list_providers()
+                res["discovery"] = providers.discover_environment()
+                res["workflows"] = list(providers.WORKFLOWS)
+                res["capabilities"] = list(providers.CAPABILITIES)
+                return self.send_json(200, res)
+            if method == "PUT":
+                body = self.read_json()
+                if body is None:
+                    return self.send(400, "Bad body")
+                action = body.get("action") or "upsert"
+                if action == "delete":
+                    return self.send_json(200, providers.delete_provider(str(body.get("id") or "")))
+                if action == "set_default":
+                    return self.send_json(200, providers.set_default(str(body.get("id") or "")))
+                if action == "routing":
+                    return self.send_json(200, providers.set_workflow_routing(body.get("workflow_routing") or {}))
+                p = providers.upsert_provider(body)
+                return self.send_json(200, {"provider": p, "registry": providers.list_providers()})
+            return self.send(405, "Method not allowed")
+
+        if rest == "providers/secret" and method == "PUT":
+            body = self.read_json()
+            if body is None:
+                return self.send(400, "Bad body")
+            sname = str(body.get("secret_name") or "").strip()
+            if not sname:
+                return self.send(400, "secret_name required")
+            res = secrets_store.set_secret(sname, str(body.get("value") or ""))
+            res["status"] = secrets_store.secret_status(sname)
+            return self.send_json(200, res)
+
+        if rest == "providers/test" and method == "PUT":
+            body = self.read_json()
+            if body is None:
+                return self.send(400, "Bad body")
+            try:
+                return self.send_json(200, providers.test_provider(str(body.get("id") or "")))
+            except ValueError as e:
+                return self.send(404, str(e))
+
+        if rest == "automation":
+            if method == "GET":
+                out = automation.load_automation(data)
+                out["levels"] = automation.AUTOMATION_LEVELS
+                out["configurable_actions"] = list(automation.CONFIGURABLE_ACTIONS)
+                out["locked_actions"] = list(automation.LOCKED_APPROVAL_ACTIONS)
+                out["scheduler_status"] = hireframe.schedule_status()
+                return self.send_json(200, out)
+            if method == "PUT":
+                body = self.read_json()
+                if body is None:
+                    return self.send(400, "Bad body")
+                out = automation.save_automation(data, body)
+                if "schedule_action" in body:
+                    cfg = hfcore.read_config()
+                    if out["constraints"].get("daily_time"):
+                        cfg["DAILY_TIME"] = out["constraints"]["daily_time"]
+                        hfcore.write_config(cfg)
+                    if body["schedule_action"] == "install":
+                        out["schedule_result"] = hireframe.schedule_install(cfg, data)
+                    elif body["schedule_action"] == "remove":
+                        out["schedule_result"] = hireframe.schedule_remove()
+                out["scheduler_status"] = hireframe.schedule_status()
+                return self.send_json(200, out)
+            return self.send(405, "Method not allowed")
+
+        if rest == "browser-agents" and method == "GET":
+            disc = providers.discover_environment()
+            auto = automation.load_automation(data)
+            return self.send_json(200, {
+                "browsers": hireframe.browsers(),
+                "cli_agents": disc["cli_agents"],
+                "paused": auto["paused"],
+                "active_tasks": [t for t in automation.TASKS.list_tasks() if t["status"] == "running"],
+                "supported_workflows": [
+                    {"id": "daily_scout", "name": "Job discovery & scoring", "requires_browser": False},
+                    {"id": "analyze_job", "name": "Job description analysis", "requires_browser": False},
+                    {"id": "prepare_application", "name": "Application draft & form prep (pauses before Submit)", "requires_browser": False},
+                ],
+                "safety_rules": [
+                    "Hireframe never stores job-board passwords.",
+                    "Hireframe never bypasses CAPTCHA, MFA, or anti-bot checks.",
+                    "You authenticate directly on external websites.",
+                    "Submitting applications and sending messages always require your explicit approval.",
+                ],
+            })
+
+        if rest == "usage" and method == "GET":
+            return self.send_json(200, usage.summarize_usage(data))
+
+        if rest == "usage/limits" and method == "PUT":
+            body = self.read_json()
+            if body is None:
+                return self.send(400, "Bad body")
+            return self.send_json(200, usage.save_limits(data, body))
+
+        if rest == "executions" and method == "GET":
+            return self.send_json(200, {
+                "active": automation.TASKS.list_tasks(),
+                "history": usage.list_executions(data, limit=200),
+            })
+
+        if rest == "tasks/run" and method == "POST":
+            body = self.read_json()
+            if body is None:
+                return self.send(400, "Bad body")
+            try:
+                task = automation.TASKS.start_task(data, str(body.get("workflow") or ""), body.get("params") or {})
+                return self.send_json(200, task)
+            except RuntimeError as e:
+                return self.send(409, str(e))
+
+        if rest == "tasks/cancel" and method == "POST":
+            body = self.read_json()
+            if body is None:
+                return self.send(400, "Bad body")
+            ok = automation.TASKS.cancel_task(str(body.get("id") or ""))
+            return self.send_json(200, {"cancelled": ok})
+
+        if rest == "privacy":
+            if method == "GET":
+                cfg = hfcore.read_config()
+                reg = providers.list_providers()
+                ext = [p for p in reg["providers"] if p.get("enabled") and not p.get("is_local")]
+                return self.send_json(200, {
+                    "privacy": cfg.get("PRIVACY", "local-only"),
+                    "data_dir": str(data),
+                    "secret_storage": secrets_store.storage_info(),
+                    "external_providers": [{"id": p["id"], "name": p["name"], "type": p["type"], "model": p.get("model", "")} for p in ext],
+                })
+            if method == "PUT":
+                body = self.read_json()
+                if body is None:
+                    return self.send(400, "Bad body")
+                cfg = hfcore.read_config()
+                if body.get("privacy") in ("local-only", "cloud-ok"):
+                    cfg["PRIVACY"] = body["privacy"]
+                    hfcore.write_config(cfg)
+                    hfcore.log(data, "dashboard", "privacy updated", cfg["PRIVACY"])
+                if body.get("disable_external"):
+                    reg = providers.load_registry()
+                    for p in reg["providers"]:
+                        if not p.get("is_local"):
+                            p["enabled"] = False
+                    providers.save_registry(reg)
+                    hfcore.log(data, "dashboard", "external providers disabled", "all external providers disabled")
+                if body.get("reset_onboarding"):
+                    sjson = self._load_settings_json()
+                    sjson["onboarding_completed"] = False
+                    self._save_settings_json(sjson)
+                return self.send_json(200, {"ok": True, "privacy": cfg.get("PRIVACY", "local-only")})
+            return self.send(405, "Method not allowed")
+
+        if rest == "general" and method == "PUT":
+            body = self.read_json()
+            if body is None:
+                return self.send(400, "Bad body")
+            cfg = hfcore.read_config()
+            sjson = self._load_settings_json()
+            if body.get("lang") in ("en", "es"):
+                cfg["LANG"] = body["lang"]
+                sjson["lang"] = body["lang"]
+            if body.get("notify") in ("on", "off"):
+                cfg["NOTIFY"] = body["notify"]
+                sjson["notify"] = body["notify"]
+            if "top_n" in body:
+                try:
+                    n = max(1, min(20, int(body["top_n"])))
+                    cfg["TOP_N"] = str(n)
+                    sjson["top_n"] = n
+                except (TypeError, ValueError):
+                    pass
+            if body.get("daily_time"):
+                cfg["DAILY_TIME"] = str(body["daily_time"])[:5]
+            if body.get("philosophy"):
+                cfg["PHILOSOPHY"] = str(body["philosophy"])
+                sjson["philosophy"] = str(body["philosophy"])
+            if "onboarding_completed" in body:
+                sjson["onboarding_completed"] = bool(body["onboarding_completed"])
+            hfcore.write_config(cfg)
+            self._save_settings_json(sjson)
+            return self.send_json(200, {"ok": True})
+
+        return None
+
     def api(self, method, rest):
         head = method == "HEAD"
         if rest.startswith("chat/") or rest.startswith("sources/"):
             return self.chat_api(method, rest, urlsplit(self.path).query)
+        sys_res = self.system_api(method, rest)
+        if sys_res is not None:
+            return sys_res
         if rest == "ping" and method in ("GET", "HEAD"):
             return self.send_json(200, {"ok": True, "name": self.data_dir.name}, head=head)
         if rest.startswith("file/"):

@@ -1,0 +1,415 @@
+#!/usr/bin/env python3
+"""Automation levels, granular permissions, and task orchestration.
+Standard library only, Python 3.8+.
+
+Non-negotiable approval rules:
+The following actions are ALWAYS 'explicit_approval' regardless of automation level:
+  submit_application, send_message, create_account, enter_password,
+  make_payment, accept_legal_declarations, submit_unverified_info
+"""
+import json
+import os
+import tempfile
+import threading
+import time
+import uuid
+from datetime import datetime
+from pathlib import Path
+
+import cv_factcheck
+import hfcore
+import llm
+import profile_store
+import providers
+import scout_feeds
+import usage
+
+AUTOMATION_LEVELS = {
+    1: {"id": "manual", "name": "Manual", "description": "You control the entire process. Local tools and manual execution only."},
+    2: {"id": "assisted", "name": "AI Assisted", "description": "AI helps with individual tasks on demand: job analysis, CV tailoring, and answer drafts."},
+    3: {"id": "agentic", "name": "Agentic", "description": "Agents run multi-step workflows and prepare application drafts, pausing at missing info or approval checkpoints."},
+    4: {"id": "maximum", "name": "Maximum automation", "description": "Scheduled discovery, screening, research, and draft preparation within your constraints and budgets."},
+}
+
+CONFIGURABLE_ACTIONS = (
+    "search_jobs",
+    "analyze_jobs",
+    "score_opportunities",
+    "research_companies",
+    "generate_cv_drafts",
+    "prepare_cover_letters",
+    "draft_answers",
+    "fill_application_forms",
+    "save_application_draft",
+    "scheduled_discovery",
+)
+
+LOCKED_APPROVAL_ACTIONS = (
+    "submit_application",
+    "send_message",
+    "create_account",
+    "enter_password",
+    "make_payment",
+    "accept_legal_declarations",
+    "submit_unverified_info",
+)
+
+DEFAULT_PERMISSIONS_BY_LEVEL = {
+    1: {a: "ask" for a in CONFIGURABLE_ACTIONS},
+    2: {
+        "search_jobs": "ask",
+        "analyze_jobs": "ask",
+        "score_opportunities": "ask",
+        "research_companies": "ask",
+        "generate_cv_drafts": "ask",
+        "prepare_cover_letters": "ask",
+        "draft_answers": "ask",
+        "fill_application_forms": "disabled",
+        "save_application_draft": "ask",
+        "scheduled_discovery": "disabled",
+    },
+    3: {
+        "search_jobs": "automatic",
+        "analyze_jobs": "automatic",
+        "score_opportunities": "automatic",
+        "research_companies": "automatic",
+        "generate_cv_drafts": "automatic",
+        "prepare_cover_letters": "automatic",
+        "draft_answers": "automatic",
+        "fill_application_forms": "ask",
+        "save_application_draft": "automatic",
+        "scheduled_discovery": "ask",
+    },
+    4: {a: "automatic" for a in CONFIGURABLE_ACTIONS},
+}
+
+
+def _write_atomic(path, text):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix=".hf-auto-", suffix=".tmp", dir=str(path.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
+def _default_automation():
+    perms = dict(DEFAULT_PERMISSIONS_BY_LEVEL[2])
+    for a in LOCKED_APPROVAL_ACTIONS:
+        perms[a] = "explicit_approval"
+    return {
+        "level": 2,
+        "paused": False,
+        "permissions": perms,
+        "constraints": {
+            "search_frequency": "daily",
+            "daily_time": "08:30",
+            "min_score_threshold": 3.5,
+            "max_daily_applications": 5,
+        },
+    }
+
+
+def load_automation(data_dir):
+    p = Path(data_dir) / "automation.json"
+    base = _default_automation()
+    if p.exists():
+        try:
+            raw = json.loads(p.read_text(encoding="utf-8"))
+            if isinstance(raw, dict):
+                lvl = int(raw.get("level", base["level"]))
+                base["level"] = lvl if lvl in AUTOMATION_LEVELS else 2
+                base["paused"] = bool(raw.get("paused", False))
+                if isinstance(raw.get("permissions"), dict):
+                    for k in CONFIGURABLE_ACTIONS:
+                        v = raw["permissions"].get(k)
+                        if v in ("automatic", "ask", "disabled"):
+                            base["permissions"][k] = v
+                if isinstance(raw.get("constraints"), dict):
+                    base["constraints"].update(raw["constraints"])
+        except (OSError, ValueError, TypeError):
+            pass
+    for a in LOCKED_APPROVAL_ACTIONS:
+        base["permissions"][a] = "explicit_approval"
+    return base
+
+
+def save_automation(data_dir, payload):
+    cur = load_automation(data_dir)
+    if "level" in payload:
+        try:
+            lvl = int(payload["level"])
+            if lvl in AUTOMATION_LEVELS:
+                cur["level"] = lvl
+                if payload.get("apply_level_defaults"):
+                    for k, v in DEFAULT_PERMISSIONS_BY_LEVEL[lvl].items():
+                        cur["permissions"][k] = v
+        except (TypeError, ValueError):
+            pass
+    if "paused" in payload:
+        cur["paused"] = bool(payload["paused"])
+    if isinstance(payload.get("permissions"), dict):
+        for k in CONFIGURABLE_ACTIONS:
+            if k in payload["permissions"]:
+                v = payload["permissions"][k]
+                if v in ("automatic", "ask", "disabled"):
+                    cur["permissions"][k] = v
+    # Enforce non-negotiable approval rules regardless of input
+    for a in LOCKED_APPROVAL_ACTIONS:
+        cur["permissions"][a] = "explicit_approval"
+    if isinstance(payload.get("constraints"), dict):
+        c = payload["constraints"]
+        if c.get("search_frequency") in ("daily", "weekdays", "manual"):
+            cur["constraints"]["search_frequency"] = c["search_frequency"]
+        if c.get("daily_time"):
+            cur["constraints"]["daily_time"] = str(c["daily_time"])[:5]
+        if "min_score_threshold" in c:
+            try:
+                cur["constraints"]["min_score_threshold"] = max(1.0, min(5.0, float(c["min_score_threshold"])))
+            except (TypeError, ValueError):
+                pass
+        if "max_daily_applications" in c:
+            try:
+                cur["constraints"]["max_daily_applications"] = max(1, min(50, int(c["max_daily_applications"])))
+            except (TypeError, ValueError):
+                pass
+    _write_atomic(Path(data_dir) / "automation.json", json.dumps(cur, indent=2) + "\n")
+    hfcore.log(data_dir, "dashboard", "automation updated", "level=%d paused=%s" % (cur["level"], cur["paused"]), "automation.json")
+    return cur
+
+
+def _slug(s):
+    import re
+    return re.sub(r"[^a-z0-9]+", "-", (s or "").lower()).strip("-") or "job"
+
+
+class TaskManager:
+    """Thread-safe background task runner for hireframe workflows."""
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._tasks = {}
+        self._cancels = {}
+
+    def list_tasks(self):
+        with self._lock:
+            return sorted(self._tasks.values(), key=lambda t: t["started_at"], reverse=True)[:50]
+
+    def active_count(self):
+        with self._lock:
+            return sum(1 for t in self._tasks.values() if t["status"] == "running")
+
+    def cancel_task(self, task_id):
+        with self._lock:
+            ev = self._cancels.get(task_id)
+            if ev:
+                ev.set()
+            t = self._tasks.get(task_id)
+            if t and t["status"] == "running":
+                t["status"] = "cancelled"
+                t["completed_at"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+                return True
+        return False
+
+    def _update(self, task_id, **kw):
+        with self._lock:
+            if task_id in self._tasks:
+                self._tasks[task_id].update(kw)
+
+    def start_task(self, data_dir, workflow, params=None):
+        data_dir = Path(data_dir)
+        auto = load_automation(data_dir)
+        if auto.get("paused"):
+            raise RuntimeError("All agents are currently paused. Resume agents in Automation settings first.")
+        tid = "task-" + uuid.uuid4().hex[:10]
+        cancel_ev = threading.Event()
+        rec = {
+            "id": tid,
+            "workflow": workflow,
+            "status": "running",
+            "started_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            "completed_at": "",
+            "provider_name": "",
+            "model": "",
+            "result": None,
+            "error": "",
+        }
+        with self._lock:
+            self._tasks[tid] = rec
+            self._cancels[tid] = cancel_ev
+
+        t = threading.Thread(target=self._run, args=(tid, data_dir, workflow, params or {}, cancel_ev), daemon=True)
+        t.start()
+        return dict(rec)
+
+    def _run(self, tid, data_dir, workflow, params, cancel_ev):
+        t0 = time.monotonic()
+        cfg = hfcore.settings(data_dir, hfcore.read_config())
+        privacy = cfg.get("PRIVACY") or "local-only"
+        prov, reason = providers.select_provider(workflow, privacy=privacy)
+        pname = prov["name"] if prov else "none"
+        ptype = prov["type"] if prov else "none"
+        pmodel = prov.get("model", "") if prov else ""
+        pid = prov["id"] if prov else ""
+        self._update(tid, provider_name=pname, model=pmodel)
+
+        try:
+            if cancel_ev.is_set():
+                return
+            ok_budget, bmsg = usage.check_budget(data_dir, prov)
+            if not ok_budget:
+                raise RuntimeError(bmsg)
+
+            if workflow == "daily_scout":
+                import hireframe
+                res = scout_feeds.run(data_dir, cfg)
+                if res.get("error"):
+                    res = {"new": 0, "candidates": [], "errors": [res["error"]], "scorer": "-"}
+                hireframe.daily(type("Args", (), {"data": str(data_dir), "quick": True, "lite": True})())
+                dur = int((time.monotonic() - t0) * 1000)
+                self._update(tid, status="completed", completed_at=datetime.now().strftime("%Y-%m-%d %H:%M:%S"), result=res)
+                usage.record_execution(data_dir, {
+                    "task": "Daily job discovery",
+                    "workflow": workflow,
+                    "provider_id": pid,
+                    "provider_name": pname,
+                    "integration_type": ptype,
+                    "model": pmodel,
+                    "status": "ok",
+                    "duration_ms": dur,
+                    "files_affected": ["tracker.csv", "candidates.csv", "today.json"],
+                    "summary": "Found %d new listings, %d passed/unclear" % (res.get("new", 0), len(res.get("candidates", []))),
+                })
+                return
+
+            if workflow == "analyze_job":
+                company = params.get("company") or ""
+                role = params.get("role") or ""
+                text = params.get("text") or ""
+                facts = (data_dir / "career-context.md").read_text(encoding="utf-8") if (data_dir / "career-context.md").exists() else ""
+                prof = profile_store.load_profile(data_dir)
+                if prov:
+                    prompt = (
+                        "Analyze this job against the candidate's confirmed facts. Never invent facts.\n"
+                        "FACTS:\n%s\n\nTARGET ROLES: %s\nJOB: %s at %s\n%s\n\n"
+                        "Return JSON: {\"summary\": \"...\", \"strengths\": [\"...\"], \"gaps\": [\"...\"], \"questions_to_check\": [\"...\"]}"
+                        % (facts[:6000], ", ".join(prof.get("target_roles") or []), role, company, text[:4000])
+                    )
+                    raw, u = llm.ask_with_usage(prompt, cfg=cfg, max_tokens=600, json_mode=True, provider_obj=prov)
+                    try:
+                        s, e = raw.find("{"), raw.rfind("}")
+                        parsed = json.loads(raw[s:e + 1]) if s >= 0 and e > s else {"summary": raw}
+                    except ValueError:
+                        parsed = {"summary": raw}
+                    self._update(tid, status="completed", completed_at=datetime.now().strftime("%Y-%m-%d %H:%M:%S"), result=parsed)
+                    usage.record_execution(data_dir, {
+                        "task": "Analyze job: %s (%s)" % (role, company),
+                        "workflow": workflow,
+                        "provider_id": pid,
+                        "provider_name": pname,
+                        "integration_type": ptype,
+                        "model": pmodel,
+                        "status": "ok",
+                        "duration_ms": u.get("duration_ms", 0),
+                        "input_tokens": u.get("input_tokens"),
+                        "output_tokens": u.get("output_tokens"),
+                        "cached_tokens": u.get("cached_tokens"),
+                        "usage_source": u.get("usage_source", "unavailable"),
+                        "summary": "Analyzed %s at %s" % (role, company),
+                    })
+                else:
+                    s, who, match, gap, miss = scout_feeds.score({"company": company, "role": role, "text": text}, facts, cfg, False)
+                    res = {"summary": "Rough keyword analysis (no AI provider configured: %s)." % reason, "score": s, "match": match, "gaps": miss}
+                    self._update(tid, status="completed", completed_at=datetime.now().strftime("%Y-%m-%d %H:%M:%S"), result=res)
+                    usage.record_execution(data_dir, {
+                        "task": "Analyze job: %s (%s)" % (role, company),
+                        "workflow": workflow,
+                        "provider_name": "none",
+                        "integration_type": "none",
+                        "status": "ok",
+                        "duration_ms": int((time.monotonic() - t0) * 1000),
+                        "summary": "Rough keyword analysis (no AI provider)",
+                    })
+                return
+
+            if workflow == "prepare_application":
+                company = params.get("company") or "Company"
+                role = params.get("role") or "Role"
+                text = params.get("text") or ""
+                facts = (data_dir / "career-context.md").read_text(encoding="utf-8") if (data_dir / "career-context.md").exists() else ""
+                prof = profile_store.load_profile(data_dir)
+                missing_fields = [k for k in ("name", "email", "location") if not prof.get(k)]
+                cv_dir = data_dir / "cv"
+                cv_dir.mkdir(parents=True, exist_ok=True)
+                slug = _slug(company + "-" + role)
+                draft_path = cv_dir / ("%s-draft.md" % slug)
+                u = {}
+                if prov:
+                    prompt = (
+                        "Draft a concise tailored CV headline, 3-sentence summary, and a short cover note for %s at %s.\n"
+                        "Use ONLY the confirmed facts below. Never invent numbers, dates, or skills.\nFACTS:\n%s\n\nJOB:\n%s"
+                        % (role, company, facts[:6000], text[:3000])
+                    )
+                    draft_txt, u = llm.ask_with_usage(prompt, cfg=cfg, max_tokens=700, provider_obj=prov)
+                else:
+                    draft_txt = "# Application draft: %s — %s\n\nName: %s\nEmail: %s\nLocation: %s\nHeadline: %s\n\n(No AI provider configured; edit this draft manually from career-context.md.)\n" % (
+                        company, role, prof.get("name") or "[missing]", prof.get("email") or "[missing]", prof.get("location") or "[missing]", prof.get("headline") or ""
+                    )
+                draft_path.write_text(draft_txt, encoding="utf-8")
+                fact_warnings = cv_factcheck.check(draft_txt, facts) if hasattr(cv_factcheck, "check") and facts else []
+                res = {
+                    "checkpoint": "explicit_approval_required",
+                    "action_blocked": "submit_application",
+                    "draft_file": str(draft_path.relative_to(data_dir)),
+                    "missing_fields": missing_fields,
+                    "fact_warnings": fact_warnings,
+                    "preview": draft_txt[:1200],
+                    "message": "Draft saved. Review everything and submit manually in your browser.",
+                }
+                self._update(tid, status="paused_for_approval", completed_at=datetime.now().strftime("%Y-%m-%d %H:%M:%S"), result=res)
+                usage.record_execution(data_dir, {
+                    "task": "Prepare application: %s (%s)" % (role, company),
+                    "workflow": workflow,
+                    "provider_id": pid,
+                    "provider_name": pname,
+                    "integration_type": ptype,
+                    "model": pmodel,
+                    "status": "paused_for_approval",
+                    "duration_ms": u.get("duration_ms") or int((time.monotonic() - t0) * 1000),
+                    "input_tokens": u.get("input_tokens"),
+                    "output_tokens": u.get("output_tokens"),
+                    "cached_tokens": u.get("cached_tokens"),
+                    "usage_source": u.get("usage_source", "unavailable"),
+                    "files_affected": [str(draft_path.relative_to(data_dir))],
+                    "summary": "Draft ready; paused before submit for explicit user approval",
+                })
+                return
+
+            raise ValueError("Unknown workflow: " + workflow)
+        except Exception as e:
+            dur = int((time.monotonic() - t0) * 1000)
+            self._update(tid, status="error", completed_at=datetime.now().strftime("%Y-%m-%d %H:%M:%S"), error=str(e))
+            usage.record_execution(data_dir, {
+                "task": workflow,
+                "workflow": workflow,
+                "provider_id": pid,
+                "provider_name": pname,
+                "integration_type": ptype,
+                "model": pmodel,
+                "status": "error",
+                "duration_ms": dur,
+                "error": str(e)[:240],
+                "summary": "Failed: " + str(e)[:120],
+            })
+
+
+TASKS = TaskManager()

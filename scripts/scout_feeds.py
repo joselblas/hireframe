@@ -281,17 +281,40 @@ def rough_score(job, facts_low):
     return round(min(4.0, s), 1), ", ".join(have[:4]), ("missing: " + ", ".join(miss[:3])) if miss else "", miss
 
 
-def score(job, facts, cfg, use_model):
+def score(job, facts, cfg, use_model, data_dir=None):
     if use_model and facts:
         try:
-            j = llm.ask_json(
+            import providers
+            import usage
+            privacy = cfg.get("PRIVACY") or "local-only"
+            prov_obj, _ = providers.select_provider("job_scoring", privacy=privacy)
+            prompt = (
                 "FACTS ABOUT THE PERSON (the only source):\n%s\n\nLISTING: %s at %s (%s)\n%s"
-                % (facts[:12000], job["role"], job["company"], job.get("location", ""), job.get("text", "")[:6000]),
-                SCORE_SYSTEM, cfg, max_tokens=400)
+                % (facts[:12000], job["role"], job["company"], job.get("location", ""), job.get("text", "")[:6000])
+            )
+            text, u = llm.ask_with_usage(prompt, SCORE_SYSTEM, cfg, max_tokens=400, json_mode=True, provider_obj=prov_obj)
+            st, en = text.find("{"), text.rfind("}")
+            j = json.loads(text[st:en + 1]) if st >= 0 and en > st else {}
+            if data_dir:
+                usage.record_execution(data_dir, {
+                    "task": "Score job: %s (%s)" % (job.get("role", ""), job.get("company", "")),
+                    "workflow": "job_scoring",
+                    "provider_id": (prov_obj or {}).get("id", ""),
+                    "provider_name": (prov_obj or {}).get("name") or cfg.get("MODEL_PROVIDER") or "model",
+                    "integration_type": (prov_obj or {}).get("type") or ("local" if llm.is_local(llm.endpoint(cfg)[1]) else "api"),
+                    "model": u.get("model") or cfg.get("MODEL") or "",
+                    "status": "ok",
+                    "duration_ms": u.get("duration_ms", 0),
+                    "input_tokens": u.get("input_tokens"),
+                    "output_tokens": u.get("output_tokens"),
+                    "cached_tokens": u.get("cached_tokens"),
+                    "usage_source": u.get("usage_source", "unavailable"),
+                    "summary": "Scored %s at %s" % (job.get("role", ""), job.get("company", "")),
+                })
             s = float(j.get("score", 0))
             if 1 <= s <= 5:
                 return round(s, 1), "model", str(j.get("match", ""))[:120], str(j.get("gap", ""))[:120], [str(x).lower() for x in j.get("skills_missing", [])][:8]
-        except (llm.ModelError, ValueError, TypeError):
+        except (llm.ModelError, ValueError, TypeError, ImportError):
             pass
     s, m, g, miss = rough_score(job, facts.lower())
     return s, "rough", m, g, miss

@@ -25,13 +25,19 @@ from urllib.parse import urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import hfcore  # noqa: E402
+import secrets_store  # noqa: E402
 
 LOCAL_URLS = {
     "ollama": "http://127.0.0.1:11434/v1",
     "lmstudio": "http://127.0.0.1:1234/v1",
     "llamacpp": "http://127.0.0.1:8080/v1",
+    "local_openai": "http://127.0.0.1:8000/v1",
 }
-CLOUD_URLS = {"openai": "https://api.openai.com/v1", "anthropic": "https://api.anthropic.com/v1"}
+CLOUD_URLS = {
+    "openai": "https://api.openai.com/v1",
+    "anthropic": "https://api.anthropic.com/v1",
+    "gemini": "https://generativelanguage.googleapis.com/v1beta",
+}
 LOOPBACK = {"127.0.0.1", "localhost", "::1", "[::1]"}
 
 
@@ -40,16 +46,7 @@ class ModelError(Exception):
 
 
 def secret(name):
-    if os.environ.get(name):
-        return os.environ[name]
-    p = hfcore.CONFIG_DIR / "secrets"
-    try:
-        for line in p.read_text(encoding="utf-8").splitlines():
-            if line.startswith(name + "="):
-                return line.split("=", 1)[1].strip()
-    except OSError:
-        pass
-    return ""
+    return secrets_store.get_secret(name)
 
 
 def endpoint(cfg):
@@ -92,8 +89,58 @@ def _post(url, body, headers, timeout):
         raise ModelError("The model returned something that is not JSON.")
 
 
-def ask(prompt, system="", cfg=None, max_tokens=800, timeout=180, json_mode=False):
-    cfg = cfg or hfcore.read_config()
+def _extract_usage(prov, model, out, duration_ms):
+    u = {
+        "input_tokens": None,
+        "output_tokens": None,
+        "cached_tokens": None,
+        "usage_source": "unavailable",
+        "duration_ms": duration_ms,
+        "provider": prov,
+        "model": model,
+    }
+    if not isinstance(out, dict):
+        return u
+    if prov == "anthropic":
+        raw = out.get("usage")
+        if isinstance(raw, dict):
+            u["input_tokens"] = raw.get("input_tokens")
+            u["output_tokens"] = raw.get("output_tokens")
+            u["cached_tokens"] = raw.get("cache_read_input_tokens")
+            if u["input_tokens"] is not None or u["output_tokens"] is not None:
+                u["usage_source"] = "provider"
+    elif prov == "gemini":
+        raw = out.get("usageMetadata")
+        if isinstance(raw, dict):
+            u["input_tokens"] = raw.get("promptTokenCount")
+            u["output_tokens"] = raw.get("candidatesTokenCount")
+            u["cached_tokens"] = raw.get("cachedContentTokenCount")
+            if u["input_tokens"] is not None or u["output_tokens"] is not None:
+                u["usage_source"] = "provider"
+    else:
+        raw = out.get("usage")
+        if isinstance(raw, dict):
+            u["input_tokens"] = raw.get("prompt_tokens")
+            u["output_tokens"] = raw.get("completion_tokens")
+            details = raw.get("prompt_tokens_details")
+            if isinstance(details, dict) and "cached_tokens" in details:
+                u["cached_tokens"] = details.get("cached_tokens")
+            if u["input_tokens"] is not None or u["output_tokens"] is not None:
+                u["usage_source"] = "provider"
+    return u
+
+
+def ask_with_usage(prompt, system="", cfg=None, max_tokens=800, timeout=180, json_mode=False, provider_obj=None):
+    import time
+    t0 = time.monotonic()
+    if provider_obj:
+        cfg = dict(cfg or hfcore.read_config())
+        cfg["MODEL_PROVIDER"] = provider_obj.get("provider") or provider_obj.get("id") or "none"
+        cfg["MODEL"] = provider_obj.get("model") or ""
+        if provider_obj.get("url"):
+            cfg["MODEL_URL"] = provider_obj["url"]
+    else:
+        cfg = cfg or hfcore.read_config()
     check_privacy(cfg)
     prov, url = endpoint(cfg)
     if prov == "none":
@@ -101,17 +148,46 @@ def ask(prompt, system="", cfg=None, max_tokens=800, timeout=180, json_mode=Fals
     model = cfg.get("MODEL") or ""
     if not model:
         raise ModelError("No MODEL set in your config.")
+    secret_name = (provider_obj or {}).get("secret_name") or ""
     if prov == "anthropic":
-        key = secret("ANTHROPIC_API_KEY")
+        key = secret(secret_name or "ANTHROPIC_API_KEY")
         if not key:
             raise ModelError("ANTHROPIC_API_KEY is not set.")
         body = {"model": model, "max_tokens": max_tokens, "messages": [{"role": "user", "content": prompt}]}
         if system:
             body["system"] = system
         out = _post(url + "/messages", body, {"x-api-key": key, "anthropic-version": "2023-06-01"}, timeout)
-        return "".join(b.get("text", "") for b in out.get("content", []) if b.get("type") == "text")
+        txt = "".join(b.get("text", "") for b in out.get("content", []) if b.get("type") == "text")
+        return txt, _extract_usage(prov, model, out, int((time.monotonic() - t0) * 1000))
+    if prov == "gemini":
+        key = secret(secret_name or "GEMINI_API_KEY")
+        if not key:
+            raise ModelError("GEMINI_API_KEY is not set.")
+        gen_cfg = {"maxOutputTokens": max_tokens, "temperature": 0.1}
+        if json_mode:
+            gen_cfg["responseMimeType"] = "application/json"
+        body = {
+            "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+            "generationConfig": gen_cfg,
+        }
+        if system:
+            body["systemInstruction"] = {"parts": [{"text": system}]}
+        out = _post("%s/models/%s:generateContent" % (url, model), body, {"x-goog-api-key": key}, timeout)
+        try:
+            parts = out["candidates"][0]["content"]["parts"]
+            txt = "".join(p.get("text", "") for p in parts if "text" in p)
+        except (KeyError, IndexError, TypeError):
+            raise ModelError("Unexpected answer from Gemini.")
+        return txt, _extract_usage(prov, model, out, int((time.monotonic() - t0) * 1000))
     headers = {}
-    key = secret("OPENAI_API_KEY") if prov == "openai" else ""
+    if secret_name:
+        key = secret(secret_name)
+    elif prov == "openai":
+        key = secret("OPENAI_API_KEY")
+    elif prov == "custom_api":
+        key = secret("CUSTOM_API_KEY")
+    else:
+        key = ""
     if key:
         headers["Authorization"] = "Bearer " + key
     msgs = ([{"role": "system", "content": system}] if system else []) + [{"role": "user", "content": prompt}]
@@ -126,9 +202,15 @@ def ask(prompt, system="", cfg=None, max_tokens=800, timeout=180, json_mode=Fals
         body.pop("response_format", None)
         out = _post(url + "/chat/completions", body, headers, timeout)
     try:
-        return out["choices"][0]["message"]["content"] or ""
+        txt = out["choices"][0]["message"]["content"] or ""
     except (KeyError, IndexError):
         raise ModelError("Unexpected answer from the model.")
+    return txt, _extract_usage(prov, model, out, int((time.monotonic() - t0) * 1000))
+
+
+def ask(prompt, system="", cfg=None, max_tokens=800, timeout=180, json_mode=False):
+    txt, _ = ask_with_usage(prompt, system=system, cfg=cfg, max_tokens=max_tokens, timeout=timeout, json_mode=json_mode)
+    return txt
 
 
 def ask_json(prompt, system="", cfg=None, **kw):

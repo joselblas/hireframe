@@ -1,0 +1,539 @@
+#!/usr/bin/env python3
+"""Multi-provider AI registry, capability discovery, and safe routing.
+Standard library only, Python 3.8+.
+
+Separates:
+1. Local inference providers (Ollama, LM Studio, llama.cpp, local OpenAI-compatible)
+2. External API providers (OpenAI, Anthropic, Google Gemini, custom OpenAI-compatible)
+3. Installed CLI agents (Claude Code, Codex, Gemini CLI, OpenCode, Goose, Aider)
+
+Registry is stored at ~/.config/hireframe/providers.json without any raw secrets.
+"""
+import json
+import os
+import platform
+import shutil
+import subprocess
+import tempfile
+import urllib.error
+import urllib.request
+from datetime import datetime
+from pathlib import Path
+
+import hfcore
+import llm
+import secrets_store
+
+WORKFLOWS = (
+    "job_scoring",
+    "job_analysis",
+    "cv_tailoring",
+    "company_research",
+    "application_prep",
+    "daily_scout",
+)
+
+CAPABILITIES = (
+    "text_generation",
+    "structured_output",
+    "reasoning",
+    "embeddings",
+    "web_research",
+    "file_processing",
+    "browser_navigation",
+    "browser_interaction",
+)
+
+PROVIDER_TEMPLATES = {
+    "ollama": {
+        "name": "Ollama",
+        "type": "local",
+        "provider": "ollama",
+        "url": "http://127.0.0.1:11434/v1",
+        "is_local": True,
+        "is_paid": False,
+        "capabilities": ["text_generation", "structured_output", "reasoning", "embeddings"],
+        "secret_name": "",
+    },
+    "lmstudio": {
+        "name": "LM Studio",
+        "type": "local",
+        "provider": "lmstudio",
+        "url": "http://127.0.0.1:1234/v1",
+        "is_local": True,
+        "is_paid": False,
+        "capabilities": ["text_generation", "structured_output", "reasoning", "embeddings"],
+        "secret_name": "",
+    },
+    "llamacpp": {
+        "name": "llama.cpp",
+        "type": "local",
+        "provider": "llamacpp",
+        "url": "http://127.0.0.1:8080/v1",
+        "is_local": True,
+        "is_paid": False,
+        "capabilities": ["text_generation", "structured_output", "reasoning"],
+        "secret_name": "",
+    },
+    "local_openai": {
+        "name": "Local OpenAI-compatible",
+        "type": "local",
+        "provider": "local_openai",
+        "url": "http://127.0.0.1:8000/v1",
+        "is_local": True,
+        "is_paid": False,
+        "capabilities": ["text_generation", "structured_output", "reasoning"],
+        "secret_name": "",
+    },
+    "openai": {
+        "name": "OpenAI",
+        "type": "api",
+        "provider": "openai",
+        "url": "https://api.openai.com/v1",
+        "is_local": False,
+        "is_paid": True,
+        "capabilities": ["text_generation", "structured_output", "reasoning", "embeddings"],
+        "secret_name": "OPENAI_API_KEY",
+    },
+    "anthropic": {
+        "name": "Anthropic",
+        "type": "api",
+        "provider": "anthropic",
+        "url": "https://api.anthropic.com/v1",
+        "is_local": False,
+        "is_paid": True,
+        "capabilities": ["text_generation", "structured_output", "reasoning"],
+        "secret_name": "ANTHROPIC_API_KEY",
+    },
+    "gemini": {
+        "name": "Google Gemini",
+        "type": "api",
+        "provider": "gemini",
+        "url": "https://generativelanguage.googleapis.com/v1beta",
+        "is_local": False,
+        "is_paid": True,
+        "capabilities": ["text_generation", "structured_output", "reasoning", "embeddings"],
+        "secret_name": "GEMINI_API_KEY",
+    },
+    "custom_api": {
+        "name": "Custom External API",
+        "type": "api",
+        "provider": "custom_api",
+        "url": "",
+        "is_local": False,
+        "is_paid": True,
+        "capabilities": ["text_generation", "structured_output", "reasoning"],
+        "secret_name": "CUSTOM_API_KEY",
+    },
+    "claude": {
+        "name": "Claude Code",
+        "type": "cli_agent",
+        "provider": "claude",
+        "executable": "claude",
+        "is_local": False,
+        "is_paid": True,
+        "capabilities": ["text_generation", "reasoning", "file_processing", "web_research", "browser_navigation", "browser_interaction"],
+        "auth_note": "Uses your Claude Code CLI login / subscription.",
+    },
+    "codex": {
+        "name": "Codex CLI",
+        "type": "cli_agent",
+        "provider": "codex",
+        "executable": "codex",
+        "is_local": False,
+        "is_paid": True,
+        "capabilities": ["text_generation", "reasoning", "file_processing", "web_research"],
+        "auth_note": "Uses your OpenAI Codex CLI login / API key.",
+    },
+    "gemini_cli": {
+        "name": "Gemini CLI",
+        "type": "cli_agent",
+        "provider": "gemini",
+        "executable": "gemini",
+        "is_local": False,
+        "is_paid": False,
+        "capabilities": ["text_generation", "reasoning", "file_processing", "web_research"],
+        "auth_note": "Uses your Google account login (free tier available with daily limits).",
+    },
+    "opencode": {
+        "name": "OpenCode",
+        "type": "cli_agent",
+        "provider": "opencode",
+        "executable": "opencode",
+        "is_local": True,
+        "is_paid": False,
+        "capabilities": ["text_generation", "reasoning", "file_processing"],
+        "auth_note": "Configured in OpenCode; can point to local Ollama/LM Studio.",
+    },
+    "goose": {
+        "name": "Goose",
+        "type": "cli_agent",
+        "provider": "goose",
+        "executable": "goose",
+        "is_local": True,
+        "is_paid": False,
+        "capabilities": ["text_generation", "reasoning", "file_processing"],
+        "auth_note": "Configured in Goose; can point to local Ollama/LM Studio.",
+    },
+    "aider": {
+        "name": "Aider",
+        "type": "cli_agent",
+        "provider": "aider",
+        "executable": "aider",
+        "is_local": True,
+        "is_paid": False,
+        "capabilities": ["text_generation", "reasoning", "file_processing"],
+        "auth_note": "Configured in Aider; can point to local Ollama/LM Studio.",
+    },
+}
+
+
+def _registry_path():
+    return hfcore.CONFIG_DIR / "providers.json"
+
+
+def _write_atomic(path, data_dict):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    raw = (json.dumps(data_dict, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+    fd, tmp = tempfile.mkstemp(prefix=".hf-prov-", suffix=".tmp", dir=str(path.parent))
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(raw)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
+def _default_registry():
+    return {
+        "version": 1,
+        "default_provider_id": "",
+        "default_agent_id": "",
+        "workflow_routing": {w: "default" for w in WORKFLOWS},
+        "providers": [],
+    }
+
+
+def _migrate_from_config(reg):
+    cfg = hfcore.read_config()
+    mp = (cfg.get("MODEL_PROVIDER") or "none").lower()
+    if mp != "none" and mp in PROVIDER_TEMPLATES:
+        tpl = PROVIDER_TEMPLATES[mp]
+        pid = mp + "-default"
+        reg["providers"].append({
+            "id": pid,
+            "name": tpl["name"],
+            "type": tpl["type"],
+            "provider": tpl["provider"],
+            "model": cfg.get("MODEL") or "",
+            "url": cfg.get("MODEL_URL") or tpl.get("url", ""),
+            "executable": "",
+            "secret_name": tpl.get("secret_name", ""),
+            "is_local": tpl["is_local"],
+            "is_paid": tpl["is_paid"],
+            "capabilities": list(tpl["capabilities"]),
+            "enabled": True,
+            "last_tested": "",
+            "last_status": "unknown",
+            "last_error": "",
+        })
+        reg["default_provider_id"] = pid
+    ag = (cfg.get("AGENT") or "none").lower()
+    if ag != "none":
+        tkey = "gemini_cli" if ag == "gemini" else ag
+        if tkey in PROVIDER_TEMPLATES:
+            tpl = PROVIDER_TEMPLATES[tkey]
+            aid = "agent-" + ag
+            reg["providers"].append({
+                "id": aid,
+                "name": tpl["name"],
+                "type": "cli_agent",
+                "provider": tpl["provider"],
+                "model": "",
+                "url": "",
+                "executable": tpl.get("executable", ag),
+                "secret_name": "",
+                "is_local": tpl["is_local"],
+                "is_paid": tpl["is_paid"],
+                "capabilities": list(tpl["capabilities"]),
+                "enabled": True,
+                "last_tested": "",
+                "last_status": "unknown",
+                "last_error": "",
+                "auth_note": tpl.get("auth_note", ""),
+            })
+            reg["default_agent_id"] = aid
+    return reg
+
+
+def load_registry():
+    p = _registry_path()
+    if p.exists():
+        try:
+            reg = json.loads(p.read_text(encoding="utf-8"))
+            if isinstance(reg, dict) and "providers" in reg:
+                reg.setdefault("workflow_routing", {w: "default" for w in WORKFLOWS})
+                return reg
+        except (OSError, ValueError):
+            pass
+    reg = _migrate_from_config(_default_registry())
+    save_registry(reg, sync_config=False)
+    return reg
+
+
+def _sync_to_config(reg):
+    cfg = hfcore.read_config()
+    dp = next((x for x in reg["providers"] if x["id"] == reg.get("default_provider_id") and x.get("enabled", True)), None)
+    if dp:
+        cfg["MODEL_PROVIDER"] = dp.get("provider", "none")
+        cfg["MODEL"] = dp.get("model", "")
+        cfg["MODEL_URL"] = dp.get("url", "")
+    else:
+        cfg["MODEL_PROVIDER"] = "none"
+        cfg["MODEL"] = ""
+        cfg["MODEL_URL"] = ""
+    da = next((x for x in reg["providers"] if x["id"] == reg.get("default_agent_id") and x.get("enabled", True)), None)
+    cfg["AGENT"] = da.get("provider", "none") if da else "none"
+    hfcore.write_config(cfg)
+
+
+def save_registry(reg, sync_config=True):
+    _write_atomic(_registry_path(), reg)
+    if sync_config:
+        _sync_to_config(reg)
+    return reg
+
+
+def _public_provider(p):
+    out = dict(p)
+    sname = out.get("secret_name") or ""
+    out["secret_status"] = secrets_store.secret_status(sname) if sname else {"configured": False, "source": "none", "hint": ""}
+    if out.get("type") == "cli_agent":
+        exe = out.get("executable") or out.get("provider") or ""
+        out["installed"] = bool(shutil.which(exe)) if exe else False
+    return out
+
+
+def list_providers():
+    reg = load_registry()
+    return {
+        "default_provider_id": reg.get("default_provider_id", ""),
+        "default_agent_id": reg.get("default_agent_id", ""),
+        "workflow_routing": reg.get("workflow_routing", {}),
+        "providers": [_public_provider(p) for p in reg.get("providers", [])],
+    }
+
+
+def upsert_provider(entry):
+    reg = load_registry()
+    tkey = entry.get("template") or entry.get("provider") or ""
+    tpl = PROVIDER_TEMPLATES.get(tkey, {})
+    pid = (entry.get("id") or "").strip()
+    if not pid:
+        base = (entry.get("provider") or tpl.get("provider") or "provider").lower()
+        pid = "%s-%d" % (base, len(reg["providers"]) + 1)
+    ptype = entry.get("type") or tpl.get("type") or "local"
+    is_local = bool(entry["is_local"]) if "is_local" in entry else bool(tpl.get("is_local", ptype == "local"))
+    is_paid = bool(entry["is_paid"]) if "is_paid" in entry else bool(tpl.get("is_paid", ptype == "api"))
+    obj = {
+        "id": pid,
+        "name": (entry.get("name") or tpl.get("name") or pid).strip(),
+        "type": ptype,
+        "provider": (entry.get("provider") or tpl.get("provider") or "local_openai").strip(),
+        "model": (entry.get("model") or "").strip(),
+        "url": (entry.get("url") if entry.get("url") is not None else tpl.get("url", "")).strip(),
+        "executable": (entry.get("executable") if entry.get("executable") is not None else tpl.get("executable", "")).strip(),
+        "secret_name": (entry.get("secret_name") if entry.get("secret_name") is not None else tpl.get("secret_name", "")).strip(),
+        "is_local": is_local,
+        "is_paid": is_paid,
+        "capabilities": list(entry.get("capabilities") or tpl.get("capabilities") or ["text_generation"]),
+        "enabled": bool(entry.get("enabled", True)),
+        "last_tested": entry.get("last_tested", ""),
+        "last_status": entry.get("last_status", "unknown"),
+        "last_error": entry.get("last_error", ""),
+        "auth_note": entry.get("auth_note") or tpl.get("auth_note", ""),
+    }
+    idx = next((i for i, x in enumerate(reg["providers"]) if x["id"] == pid), None)
+    if idx is not None:
+        for k in ("last_tested", "last_status", "last_error"):
+            if not obj[k] and reg["providers"][idx].get(k):
+                obj[k] = reg["providers"][idx][k]
+        reg["providers"][idx] = obj
+    else:
+        reg["providers"].append(obj)
+    if entry.get("make_default"):
+        if ptype == "cli_agent":
+            reg["default_agent_id"] = pid
+        else:
+            reg["default_provider_id"] = pid
+    save_registry(reg)
+    return _public_provider(obj)
+
+
+def delete_provider(pid):
+    reg = load_registry()
+    reg["providers"] = [p for p in reg["providers"] if p["id"] != pid]
+    if reg.get("default_provider_id") == pid:
+        reg["default_provider_id"] = ""
+    if reg.get("default_agent_id") == pid:
+        reg["default_agent_id"] = ""
+    for w, v in list(reg.get("workflow_routing", {}).items()):
+        if v == pid:
+            reg["workflow_routing"][w] = "default"
+    save_registry(reg)
+    return list_providers()
+
+
+def set_default(pid):
+    reg = load_registry()
+    p = next((x for x in reg["providers"] if x["id"] == pid), None)
+    if not p:
+        raise ValueError("Provider not found: " + pid)
+    if p.get("type") == "cli_agent":
+        reg["default_agent_id"] = pid
+    else:
+        reg["default_provider_id"] = pid
+    save_registry(reg)
+    return list_providers()
+
+
+def set_workflow_routing(routing):
+    reg = load_registry()
+    wr = reg.setdefault("workflow_routing", {})
+    for w in WORKFLOWS:
+        if w in routing:
+            wr[w] = str(routing[w] or "default")
+    save_registry(reg)
+    return list_providers()
+
+
+def discover_environment():
+    local = llm.local_models()
+    cli_agents = []
+    for tkey in ("claude", "codex", "gemini_cli", "opencode", "goose", "aider"):
+        tpl = PROVIDER_TEMPLATES[tkey]
+        exe = tpl["executable"]
+        path = shutil.which(exe)
+        cli_agents.append({
+            "template": tkey,
+            "name": tpl["name"],
+            "provider": tpl["provider"],
+            "executable": exe,
+            "installed": bool(path),
+            "path": path or "",
+            "is_local": tpl["is_local"],
+            "is_paid": tpl["is_paid"],
+            "capabilities": tpl["capabilities"],
+            "auth_note": tpl.get("auth_note", ""),
+        })
+    return {
+        "local_models": local,
+        "ollama_installed": bool(shutil.which("ollama")),
+        "lmstudio_installed": bool(shutil.which("lms")) or Path("/Applications/LM Studio.app").exists(),
+        "cli_agents": cli_agents,
+        "secret_storage": secrets_store.storage_info(),
+        "api_keys": {
+            "OPENAI_API_KEY": secrets_store.secret_status("OPENAI_API_KEY"),
+            "ANTHROPIC_API_KEY": secrets_store.secret_status("ANTHROPIC_API_KEY"),
+            "GEMINI_API_KEY": secrets_store.secret_status("GEMINI_API_KEY"),
+            "CUSTOM_API_KEY": secrets_store.secret_status("CUSTOM_API_KEY"),
+        },
+        "os": platform.system(),
+    }
+
+
+def test_provider(pid):
+    reg = load_registry()
+    p = next((x for x in reg["providers"] if x["id"] == pid), None)
+    if not p:
+        raise ValueError("Provider not found: " + pid)
+    now = datetime.now().strftime("%Y-%m-%d %H:%M")
+    status = "error"
+    err = ""
+    models = []
+    try:
+        if p["type"] == "cli_agent":
+            exe = p.get("executable") or p.get("provider")
+            if not shutil.which(exe):
+                raise RuntimeError("Executable '%s' not found on PATH." % exe)
+            r = subprocess.run([exe, "--version"], capture_output=True, text=True, timeout=5)
+            ver = (r.stdout or r.stderr or "").strip().splitlines()[0] if (r.stdout or r.stderr) else "installed"
+            status = "ok"
+            models = [ver[:80]]
+        elif p["type"] == "local":
+            url = (p.get("url") or "").rstrip("/")
+            if not url:
+                raise RuntimeError("No URL configured.")
+            if p.get("provider") == "ollama":
+                tags_url = url.replace("/v1", "") + "/api/tags"
+                with urllib.request.urlopen(tags_url, timeout=3) as r:
+                    j = json.loads(r.read().decode("utf-8"))
+                models = [m.get("name") for m in j.get("models", []) if m.get("name")]
+            else:
+                with urllib.request.urlopen(url + "/models", timeout=3) as r:
+                    j = json.loads(r.read().decode("utf-8"))
+                models = [m.get("id") for m in j.get("data", []) if m.get("id")]
+            status = "ok"
+        else:
+            sname = p.get("secret_name") or ""
+            key = secrets_store.get_secret(sname) if sname else ""
+            if sname and not key:
+                raise RuntimeError("API key (%s) is not configured." % sname)
+            if not p.get("model"):
+                raise RuntimeError("No model name configured.")
+            # Lightweight ping with explicit cloud-ok for user-initiated test
+            cfg = {"MODEL_PROVIDER": p["provider"], "MODEL": p["model"], "MODEL_URL": p.get("url", ""), "PRIVACY": "cloud-ok"}
+            txt, _ = llm.ask_with_usage("Reply with one word: ok", cfg=cfg, max_tokens=8, timeout=15, provider_obj=p)
+            if txt is not None:
+                status = "ok"
+    except Exception as e:
+        status = "error"
+        err = str(e)[:240]
+    p["last_tested"] = now
+    p["last_status"] = status
+    p["last_error"] = err
+    save_registry(reg)
+    return {"ok": status == "ok", "status": status, "error": err, "models": models, "provider": _public_provider(p)}
+
+
+def select_provider(workflow, required_capabilities=None, privacy="local-only"):
+    """Select an enabled provider for a workflow.
+
+    Never silently falls back to a paid external provider.
+    If privacy == 'local-only', strictly refuses non-local providers.
+    """
+    reg = load_registry()
+    req_caps = set(required_capabilities or [])
+    by_id = {p["id"]: p for p in reg.get("providers", [])}
+    routed_id = (reg.get("workflow_routing") or {}).get(workflow, "default")
+
+    candidates = []
+    if routed_id and routed_id != "default" and routed_id in by_id:
+        candidates.append(by_id[routed_id])
+    elif reg.get("default_provider_id") and reg["default_provider_id"] in by_id:
+        candidates.append(by_id[reg["default_provider_id"]])
+
+    # Only consider free/local providers as automatic fallback (never paid external APIs)
+    for p in reg.get("providers", []):
+        if p not in candidates and not p.get("is_paid", False) and p.get("is_local", False):
+            candidates.append(p)
+
+    for p in candidates:
+        if not p.get("enabled", True):
+            continue
+        if p.get("type") == "cli_agent":
+            continue
+        if privacy == "local-only" and not p.get("is_local", False):
+            continue
+        if req_caps and not req_caps.issubset(set(p.get("capabilities") or [])):
+            continue
+        return p, "selected"
+
+    return None, "no compatible provider available under current privacy/routing settings"
