@@ -164,6 +164,16 @@ def load_automation(data_dir):
 def save_automation(data_dir, payload):
     ap = Path(data_dir) / "automation.json"
     with hfcore.locked_file(ap):
+        existing_ws_daily_time = None
+        if ap.exists():
+            try:
+                raw_disk = json.loads(ap.read_text(encoding="utf-8"))
+                if isinstance(raw_disk, dict) and isinstance(raw_disk.get("constraints"), dict):
+                    if raw_disk["constraints"].get("daily_time"):
+                        existing_ws_daily_time = str(raw_disk["constraints"]["daily_time"])[:5]
+            except (OSError, ValueError, TypeError):
+                pass
+
         cur = load_automation(data_dir)
         if "level" in payload:
             try:
@@ -186,14 +196,14 @@ def save_automation(data_dir, payload):
         # Enforce non-negotiable approval rules regardless of input
         for a in LOCKED_APPROVAL_ACTIONS:
             cur["permissions"][a] = "explicit_approval"
+        explicit_daily_time = None
         if isinstance(payload.get("constraints"), dict):
             c = payload["constraints"]
             if c.get("search_frequency") in ("daily", "weekdays", "manual"):
                 cur["constraints"]["search_frequency"] = c["search_frequency"]
             if c.get("daily_time"):
-                cur["constraints"]["daily_time"] = str(c["daily_time"])[:5]
-                cur["schedule_time_source"] = "workspace"
-                cur["effective_daily_time"] = cur["constraints"]["daily_time"]
+                explicit_daily_time = str(c["daily_time"])[:5]
+                cur["constraints"]["daily_time"] = explicit_daily_time
             if "min_score_threshold" in c:
                 try:
                     cur["constraints"]["min_score_threshold"] = max(1.0, min(5.0, float(c["min_score_threshold"])))
@@ -204,10 +214,19 @@ def save_automation(data_dir, payload):
                     cur["constraints"]["max_daily_applications"] = max(1, min(50, int(c["max_daily_applications"])))
                 except (TypeError, ValueError):
                     pass
-        _write_atomic(ap, json.dumps(cur, indent=2) + "\n")
-        cur["explicitly_configured"] = True
+
+        to_persist = {k: v for k, v in cur.items() if k not in ("schedule_time_source", "effective_daily_time", "explicitly_configured")}
+        to_persist["constraints"] = dict(cur["constraints"])
+        if explicit_daily_time:
+            to_persist["constraints"]["daily_time"] = explicit_daily_time
+        elif existing_ws_daily_time:
+            to_persist["constraints"]["daily_time"] = existing_ws_daily_time
+        else:
+            to_persist["constraints"].pop("daily_time", None)
+
+        _write_atomic(ap, json.dumps(to_persist, indent=2) + "\n")
         hfcore.log(data_dir, "dashboard", "automation updated", "level=%d paused=%s" % (cur["level"], cur["paused"]), "automation.json")
-        return cur
+        return load_automation(data_dir)
 
 
 def _slug(s):

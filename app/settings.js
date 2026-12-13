@@ -115,7 +115,7 @@
       '<div class="st-form">' +
         '<div class="grid">' +
           '<label><span>' + esc(txt("Full name", "Nombre completo")) + '</span><input id="stPName" type="text" value="' + esc(p.name || "") + '"></label>' +
-          '<label><span>' + esc(txt("Headline", "Titular")) + '</span><input id="stPHeadline" type="text" value="' + esc(p.headline || "") + '"></label>' +
+          '<label class="span2"><span>' + esc(txt("Headline", "Titular")) + '</span><input id="stPHeadline" type="text" value="' + esc(p.headline || "") + '"></label>' +
           '<label><span>' + esc(txt("Current role", "Puesto actual")) + '</span><input id="stPCurRole" type="text" value="' + esc(p.current_role || "") + '"></label>' +
           '<label><span>' + esc(txt("Years of experience", "Años de experiencia")) + '</span><input id="stPYears" type="text" value="' + esc(p.years_experience || "") + '"></label>' +
           '<label><span>' + esc(txt("Email", "Correo")) + '</span><input id="stPEmail" type="email" value="' + esc(p.email || "") + '"></label>' +

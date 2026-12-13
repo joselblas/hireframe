@@ -273,7 +273,7 @@ def _migrate_from_config(reg):
     return reg
 
 
-def load_registry():
+def _load_registry_unlocked():
     p = _registry_path()
     if p.exists():
         try:
@@ -284,28 +284,35 @@ def load_registry():
         except (OSError, ValueError):
             pass
     reg = _migrate_from_config(_default_registry())
-    save_registry(reg, sync_config=False)
+    _write_atomic(p, reg)
     return reg
 
 
+def load_registry():
+    with hfcore.locked_file(_registry_path()):
+        return _load_registry_unlocked()
+
+
 def _sync_to_config(reg):
-    cfg = hfcore.read_config()
-    dp = next((x for x in reg["providers"] if x["id"] == reg.get("default_provider_id") and x.get("enabled", True)), None)
-    if dp:
-        cfg["MODEL_PROVIDER"] = dp.get("provider", "none")
-        cfg["MODEL"] = dp.get("model", "")
-        cfg["MODEL_URL"] = dp.get("url", "")
-    else:
-        cfg["MODEL_PROVIDER"] = "none"
-        cfg["MODEL"] = ""
-        cfg["MODEL_URL"] = ""
-    da = next((x for x in reg["providers"] if x["id"] == reg.get("default_agent_id") and x.get("enabled", True)), None)
-    cfg["AGENT"] = da.get("provider", "none") if da else "none"
-    hfcore.write_config(cfg)
+    with hfcore.locked_file(hfcore.CONFIG):
+        cfg = hfcore.read_config()
+        dp = next((x for x in reg["providers"] if x["id"] == reg.get("default_provider_id") and x.get("enabled", True)), None)
+        if dp:
+            cfg["MODEL_PROVIDER"] = dp.get("provider", "none")
+            cfg["MODEL"] = dp.get("model", "")
+            cfg["MODEL_URL"] = dp.get("url", "")
+        else:
+            cfg["MODEL_PROVIDER"] = "none"
+            cfg["MODEL"] = ""
+            cfg["MODEL_URL"] = ""
+        da = next((x for x in reg["providers"] if x["id"] == reg.get("default_agent_id") and x.get("enabled", True)), None)
+        cfg["AGENT"] = da.get("provider", "none") if da else "none"
+        hfcore.write_config(cfg)
 
 
 def save_registry(reg, sync_config=True):
-    _write_atomic(_registry_path(), reg)
+    with hfcore.locked_file(_registry_path()):
+        _write_atomic(_registry_path(), reg)
     if sync_config:
         _sync_to_config(reg)
     return reg
@@ -366,86 +373,96 @@ def list_providers():
     }
 
 
-def upsert_provider(entry):
-    reg = load_registry()
-    tkey = entry.get("template") or entry.get("provider") or ""
-    tpl = PROVIDER_TEMPLATES.get(tkey, {})
-    pid = (entry.get("id") or "").strip()
-    if not pid:
-        base = (entry.get("provider") or tpl.get("provider") or "provider").lower()
-        pid = "%s-%d" % (base, len(reg["providers"]) + 1)
-    ptype = entry.get("type") or tpl.get("type") or "local"
-    is_local = bool(entry["is_local"]) if "is_local" in entry else bool(tpl.get("is_local", ptype == "local"))
-    is_paid = bool(entry["is_paid"]) if "is_paid" in entry else bool(tpl.get("is_paid", ptype == "api"))
-    obj = {
-        "id": pid,
-        "name": (entry.get("name") or tpl.get("name") or pid).strip(),
-        "type": ptype,
-        "provider": (entry.get("provider") or tpl.get("provider") or "local_openai").strip(),
-        "model": (entry.get("model") or "").strip(),
-        "url": (entry.get("url") if entry.get("url") is not None else tpl.get("url", "")).strip(),
-        "executable": (entry.get("executable") if entry.get("executable") is not None else tpl.get("executable", "")).strip(),
-        "secret_name": (entry.get("secret_name") if entry.get("secret_name") is not None else tpl.get("secret_name", "")).strip(),
-        "is_local": is_local,
-        "is_paid": is_paid,
-        "capabilities": list(entry.get("capabilities") or tpl.get("capabilities") or ["text_generation"]),
-        "enabled": bool(entry.get("enabled", True)),
-        "last_tested": entry.get("last_tested", ""),
-        "last_status": entry.get("last_status", "unknown"),
-        "last_error": entry.get("last_error", ""),
-        "auth_note": entry.get("auth_note") or tpl.get("auth_note", ""),
-    }
-    idx = next((i for i, x in enumerate(reg["providers"]) if x["id"] == pid), None)
-    if idx is not None:
-        for k in ("last_tested", "last_status", "last_error"):
-            if not obj[k] and reg["providers"][idx].get(k):
-                obj[k] = reg["providers"][idx][k]
-        reg["providers"][idx] = obj
-    else:
-        reg["providers"].append(obj)
-    if entry.get("make_default"):
-        if ptype == "cli_agent":
-            reg["default_agent_id"] = pid
+def upsert_provider(entry, sync_config=True):
+    with hfcore.locked_file(_registry_path()):
+        reg = _load_registry_unlocked()
+        tkey = entry.get("template") or entry.get("provider") or ""
+        tpl = PROVIDER_TEMPLATES.get(tkey, {})
+        pid = (entry.get("id") or "").strip()
+        if not pid:
+            base = (entry.get("provider") or tpl.get("provider") or "provider").lower()
+            pid = "%s-%d" % (base, len(reg["providers"]) + 1)
+        ptype = entry.get("type") or tpl.get("type") or "local"
+        is_local = bool(entry["is_local"]) if "is_local" in entry else bool(tpl.get("is_local", ptype == "local"))
+        is_paid = bool(entry["is_paid"]) if "is_paid" in entry else bool(tpl.get("is_paid", ptype == "api"))
+        obj = {
+            "id": pid,
+            "name": (entry.get("name") or tpl.get("name") or pid).strip(),
+            "type": ptype,
+            "provider": (entry.get("provider") or tpl.get("provider") or "local_openai").strip(),
+            "model": (entry.get("model") or "").strip(),
+            "url": (entry.get("url") if entry.get("url") is not None else tpl.get("url", "")).strip(),
+            "executable": (entry.get("executable") if entry.get("executable") is not None else tpl.get("executable", "")).strip(),
+            "secret_name": (entry.get("secret_name") if entry.get("secret_name") is not None else tpl.get("secret_name", "")).strip(),
+            "is_local": is_local,
+            "is_paid": is_paid,
+            "capabilities": list(entry.get("capabilities") or tpl.get("capabilities") or ["text_generation"]),
+            "enabled": bool(entry.get("enabled", True)),
+            "last_tested": entry.get("last_tested", ""),
+            "last_status": entry.get("last_status", "unknown"),
+            "last_error": entry.get("last_error", ""),
+            "auth_note": entry.get("auth_note") or tpl.get("auth_note", ""),
+        }
+        idx = next((i for i, x in enumerate(reg["providers"]) if x["id"] == pid), None)
+        if idx is not None:
+            for k in ("last_tested", "last_status", "last_error"):
+                if not obj[k] and reg["providers"][idx].get(k):
+                    obj[k] = reg["providers"][idx][k]
+            reg["providers"][idx] = obj
         else:
-            reg["default_provider_id"] = pid
-    save_registry(reg)
+            reg["providers"].append(obj)
+        if entry.get("make_default"):
+            if ptype == "cli_agent":
+                reg["default_agent_id"] = pid
+            else:
+                reg["default_provider_id"] = pid
+        _write_atomic(_registry_path(), reg)
+    if sync_config:
+        _sync_to_config(reg)
     return _public_provider(obj)
 
 
-def delete_provider(pid):
-    reg = load_registry()
-    reg["providers"] = [p for p in reg["providers"] if p["id"] != pid]
-    if reg.get("default_provider_id") == pid:
-        reg["default_provider_id"] = ""
-    if reg.get("default_agent_id") == pid:
-        reg["default_agent_id"] = ""
-    for w, v in list(reg.get("workflow_routing", {}).items()):
-        if v == pid:
-            reg["workflow_routing"][w] = "default"
-    save_registry(reg)
+def delete_provider(pid, sync_config=True):
+    with hfcore.locked_file(_registry_path()):
+        reg = _load_registry_unlocked()
+        reg["providers"] = [p for p in reg["providers"] if p["id"] != pid]
+        if reg.get("default_provider_id") == pid:
+            reg["default_provider_id"] = ""
+        if reg.get("default_agent_id") == pid:
+            reg["default_agent_id"] = ""
+        for w, v in list(reg.get("workflow_routing", {}).items()):
+            if v == pid:
+                reg["workflow_routing"][w] = "default"
+        _write_atomic(_registry_path(), reg)
+    if sync_config:
+        _sync_to_config(reg)
     return list_providers()
 
 
-def set_default(pid):
-    reg = load_registry()
-    p = next((x for x in reg["providers"] if x["id"] == pid), None)
-    if not p:
-        raise ValueError("Provider not found: " + pid)
-    if p.get("type") == "cli_agent":
-        reg["default_agent_id"] = pid
-    else:
-        reg["default_provider_id"] = pid
-    save_registry(reg)
+def set_default(pid, sync_config=True):
+    with hfcore.locked_file(_registry_path()):
+        reg = _load_registry_unlocked()
+        p = next((x for x in reg["providers"] if x["id"] == pid), None)
+        if not p:
+            raise ValueError("Provider not found: " + pid)
+        if p.get("type") == "cli_agent":
+            reg["default_agent_id"] = pid
+        else:
+            reg["default_provider_id"] = pid
+        _write_atomic(_registry_path(), reg)
+    if sync_config:
+        _sync_to_config(reg)
     return list_providers()
 
 
 def set_workflow_routing(routing):
-    reg = load_registry()
-    wr = reg.setdefault("workflow_routing", {})
-    for w in WORKFLOWS:
-        if w in routing:
-            wr[w] = str(routing[w] or "default")
-    save_registry(reg)
+    with hfcore.locked_file(_registry_path()):
+        reg = _load_registry_unlocked()
+        wr = reg.setdefault("workflow_routing", {})
+        for w in WORKFLOWS:
+            if w in routing:
+                wr[w] = str(routing[w] or "default")
+        _write_atomic(_registry_path(), reg)
     return list_providers()
 
 
@@ -531,11 +548,14 @@ def test_provider(pid):
     except Exception as e:
         status = "error"
         err = str(e)[:240]
-    p["last_tested"] = now
-    p["last_status"] = status
-    p["last_error"] = err
-    save_registry(reg)
-    return {"ok": status == "ok", "status": status, "error": err, "models": models, "provider": _public_provider(p)}
+    with hfcore.locked_file(_registry_path()):
+        reg2 = _load_registry_unlocked()
+        p2 = next((x for x in reg2["providers"] if x["id"] == pid), None) or p
+        p2["last_tested"] = now
+        p2["last_status"] = status
+        p2["last_error"] = err
+        _write_atomic(_registry_path(), reg2)
+    return {"ok": status == "ok", "status": status, "error": err, "models": models, "provider": _public_provider(p2)}
 
 
 def select_provider(workflow, required_capabilities=None, privacy="local-only"):
