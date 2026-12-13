@@ -2136,24 +2136,30 @@
     else if (act === "task-review") { openTaskDraft(el.getAttribute("data-id") || ""); }
     else if (act === "task-close") { state.openDraft = null; $("#view").innerHTML = viewActivity(); }
     else if (act === "task-approve") {
+      if (el.disabled) return;
+      el.disabled = true;
       var tidA = el.getAttribute("data-id") || "";
       var nInA = $("#taskNoteIn");
       srvApi("tasks/" + encodeURIComponent(tidA) + "/approve", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ note: nInA ? nInA.value : "" }) })
-        .then(function () { state.openDraft = null; toast(tl("act.app.approved")); loadTasks(); })
-        .catch(function (e) { toast(e.message || "Error"); loadTasks(); if (state.openDraft) openTaskDraft(tidA); });
+        .then(function () { el.disabled = false; state.openDraft = null; toast(tl("act.app.approved")); loadTasks(); })
+        .catch(function (e) { el.disabled = false; toast(e.message || "Error"); loadTasks(); if (state.openDraft) openTaskDraft(tidA); });
     }
     else if (act === "task-reject") {
+      if (el.disabled) return;
+      el.disabled = true;
       var tidR = el.getAttribute("data-id") || "";
       var nInR = $("#taskNoteIn");
       srvApi("tasks/" + encodeURIComponent(tidR) + "/reject", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ note: nInR ? nInR.value : "" }) })
-        .then(function () { state.openDraft = null; toast(tl("act.app.rejected")); loadTasks(); })
-        .catch(function (e) { toast(e.message || "Error"); loadTasks(); });
+        .then(function () { el.disabled = false; state.openDraft = null; toast(tl("act.app.rejected")); loadTasks(); })
+        .catch(function (e) { el.disabled = false; toast(e.message || "Error"); loadTasks(); });
     }
     else if (act === "task-resume") {
+      if (el.disabled) return;
+      el.disabled = true;
       var tidS = el.getAttribute("data-id") || "";
       srvApi("tasks/" + encodeURIComponent(tidS) + "/resume", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })
-        .then(function () { loadTasks(); })
-        .catch(function (e) { toast(e.message || "Error"); loadTasks(); });
+        .then(function () { el.disabled = false; loadTasks(); })
+        .catch(function (e) { el.disabled = false; toast(e.message || "Error"); loadTasks(); });
     }
     else if (act === "today-sample") { try { state.today = JSON.parse(window.SAMPLE_TODAY || "null"); state.activity = actObjs(window.SAMPLE_ACTIVITY || ""); } catch (er) { state.today = null; } render(); }
     else if (act === "pv-avoid") { toggleAvoid(el.dataset.m); var pb = document.querySelector('[data-act="pv-avoid"][data-m="' + el.dataset.m + '"]'); if (pb) pb.focus(); }

@@ -294,18 +294,18 @@ def check_draft_freshness(data_dir, task):
         return ("expired", "Draft file is missing.")
     try:
         content = path.read_text(encoding="utf-8")
-    except OSError as e:
-        return ("expired", "Draft file unreadable: %s" % e)
-    stored_sha = app.get("draft_sha256") or ""
-    if stored_sha:
-        cur_sha = hashlib.sha256(content.encode("utf-8")).hexdigest()
-        if cur_sha != stored_sha:
-            return ("expired", "Draft file was modified after preparation.")
-    stored_sig = app.get("profile_sig") or ""
-    if stored_sig:
-        cur_sig = cache_store.profile_signature(data_dir)
-        if cur_sig != stored_sig:
-            return ("expired", "Career profile changed since draft was prepared.")
+    except (OSError, UnicodeDecodeError):
+        return ("expired", "Draft file unreadable.")
+    stored_sha = str(app.get("draft_sha256") or "").strip()
+    stored_sig = str(app.get("profile_sig") or "").strip()
+    if len(stored_sha) != 64 or not stored_sig:
+        return ("expired", "Integrity verification unavailable (missing draft hash or profile signature).")
+    cur_sha = hashlib.sha256(content.encode("utf-8")).hexdigest()
+    if cur_sha != stored_sha:
+        return ("expired", "Draft file was modified after preparation.")
+    cur_sig = cache_store.profile_signature(data_dir)
+    if cur_sig != stored_sig:
+        return ("expired", "Career profile changed since draft was prepared.")
     return ("fresh", "")
 
 
@@ -319,7 +319,10 @@ def read_task_draft(data_dir, task_id):
     path = resolve_safe_draft_path(data_dir, draft_rel)
     if not path.is_file():
         raise TaskNotFoundError("Draft file not found: %s" % draft_rel)
-    content = path.read_text(encoding="utf-8")[:65536]
+    try:
+        content = path.read_text(encoding="utf-8")[:65536]
+    except (OSError, UnicodeDecodeError):
+        raise TaskStoreError("Draft file could not be read as UTF-8 text.")
     freshness, reason = check_draft_freshness(data_dir, t)
     return {
         "ok": True,
@@ -418,6 +421,8 @@ def create_retry_task(data_dir, parent_task_id, new_task_id, trigger_source=None
         orig = next((t for t in data["tasks"] if t.get("id") == parent_task_id), None)
         if not orig:
             raise TaskNotFoundError("Task not found: %s" % parent_task_id)
+        if (orig.get("approval") or {}).get("state") == "rejected":
+            raise TaskIneligibleError("Rejected drafts cannot be retried.")
         if orig.get("status") not in RESUMABLE_STATUSES:
             raise TaskIneligibleError("Task status '%s' cannot be retried." % orig.get("status"))
         tkey = orig.get("target_key") or make_target_key(orig.get("workflow"), orig.get("params"))

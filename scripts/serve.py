@@ -227,7 +227,7 @@ class Handler(BaseHTTPRequestHandler):
             return None
         try:
             return json.loads(self.rfile.read(length).decode("utf-8") or "{}")
-        except ValueError:
+        except (ValueError, UnicodeDecodeError):
             return None
 
     def chat_api(self, method, rest, query):
@@ -510,6 +510,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(404, str(e))
                 except task_store.TaskAccessError as e:
                     return self.send(403, str(e))
+                except task_store.TaskStoreError:
+                    return self.send(500, "Task storage or draft file could not be read.")
             if sub and "/" not in sub:
                 t = automation.TASKS.get_task(data, sub)
                 if not t:
@@ -520,7 +522,9 @@ class Handler(BaseHTTPRequestHandler):
             sub = rest[len("tasks/"):].strip("/")
             if sub.endswith("/approve"):
                 tid = sub[:-len("/approve")].strip("/")
-                body = self.read_json() or {}
+                body = self.read_json()
+                if not isinstance(body, dict):
+                    return self.send(400, "Invalid JSON object")
                 try:
                     t, state_out, reason = task_store.approve_task(data, tid, note=str(body.get("note") or ""))
                     if state_out == "expired":
@@ -532,9 +536,13 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(400, str(e))
                 except task_store.TaskConflictError as e:
                     return self.send(409, str(e))
+                except task_store.TaskStoreError:
+                    return self.send(500, "Task storage could not be read.")
             if sub.endswith("/reject"):
                 tid = sub[:-len("/reject")].strip("/")
-                body = self.read_json() or {}
+                body = self.read_json()
+                if not isinstance(body, dict):
+                    return self.send(400, "Invalid JSON object")
                 try:
                     t = task_store.reject_task(data, tid, note=str(body.get("note") or ""))
                     return self.send_json(200, {"ok": True, "state": "rejected", "task": t})
@@ -544,6 +552,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(400, str(e))
                 except task_store.TaskConflictError as e:
                     return self.send(409, str(e))
+                except task_store.TaskStoreError:
+                    return self.send(500, "Task storage could not be read.")
             if sub.endswith("/resume"):
                 tid = sub[:-len("/resume")].strip("/")
                 try:
@@ -553,6 +563,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(404, str(e))
                 except task_store.TaskIneligibleError as e:
                     return self.send(400, str(e))
+                except task_store.TaskStoreError:
+                    return self.send(500, "Task storage could not be read.")
                 except (task_store.TaskConflictError, RuntimeError) as e:
                     return self.send(409, str(e))
 

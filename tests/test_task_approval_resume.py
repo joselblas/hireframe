@@ -201,6 +201,74 @@ class TaskApprovalResumeTests(unittest.TestCase):
             with urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:{port}/api/tasks/task-http-int/resume", data=b"{}", method="POST", headers=hdr), timeout=5) as r:
                 rs = json.loads(r.read().decode("utf-8"))
             self.assertEqual(rs["task"]["parent_task_id"], "task-http-int")
+
+            # Rejected draft cannot be retried via HTTP (400)
+            with self.assertRaises(urllib.error.HTTPError) as ctx_rej:
+                urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:{port}/api/tasks/task-http-rej/resume", data=b"{}", method="POST", headers=hdr), timeout=5)
+            self.assertEqual(ctx_rej.exception.code, 400)
+
+            # Malformed and non-object JSON on /approve and /reject return 400
+            for ep in ("approve", "reject"):
+                for bad_body in (b"{bad", b'["not-an-object"]'):
+                    with self.assertRaises(urllib.error.HTTPError) as ctx_bad:
+                        urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:{port}/api/tasks/task-http-app/{ep}", data=bad_body, method="POST", headers=hdr), timeout=5)
+                    self.assertEqual(ctx_bad.exception.code, 400)
+        finally:
+            proc.terminate()
+            proc.wait(timeout=5)
+
+    def test_8_missing_integrity_metadata_and_rejected_retry_fail_closed(self):
+        # Missing/empty draft_sha256 or profile_sig fails closed
+        self._seed_pending("task-no-sha", company="NoSha")
+        reg = task_store.load_tasks(self.data)["tasks"]
+        for t in reg:
+            if t["id"] == "task-no-sha":
+                t["approval"]["draft_sha256"] = ""
+        task_store._atomic_write(task_store.tasks_path(self.data), {"version": 1, "tasks": reg})
+        _, st_sha, _ = task_store.approve_task(self.data, "task-no-sha")
+        self.assertEqual(st_sha, "expired")
+
+        self._seed_pending("task-no-sig", company="NoSig")
+        reg2 = task_store.load_tasks(self.data)["tasks"]
+        for t in reg2:
+            if t["id"] == "task-no-sig":
+                t["approval"]["profile_sig"] = ""
+        task_store._atomic_write(task_store.tasks_path(self.data), {"version": 1, "tasks": reg2})
+        _, st_sig, _ = task_store.approve_task(self.data, "task-no-sig")
+        self.assertEqual(st_sig, "expired")
+
+        # Direct backend create_retry_task on rejected draft raises TaskIneligibleError
+        self._seed_pending("task-rej-direct", company="RejCo")
+        task_store.reject_task(self.data, "task-rej-direct", note="no")
+        with self.assertRaises(task_store.TaskIneligibleError):
+            task_store.create_retry_task(self.data, "task-rej-direct", "task-rej-child", trigger_source="user", boot_id="b1")
+
+    def test_9_corrupted_storage_and_non_utf8_draft_return_clean_500(self):
+        rel = self._seed_pending("task-bin", company="BinCo")
+        (self.data / rel).write_bytes(b"\xff\xfe\x00\x80")
+        sub_cfg = self.root / ".config" / "hireframe"
+        sub_cfg.mkdir(parents=True, exist_ok=True)
+        proc = subprocess.Popen(
+            [sys.executable, str(REPO / "scripts" / "serve.py"), "--no-open", "--ready-json", "--data", str(self.data), "--port", "18933"],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            env=dict(os.environ, HOME=str(self.root)),
+        )
+        try:
+            line = proc.stdout.readline().strip()
+            if line.startswith("HIREFRAME_READY "):
+                line = line[len("HIREFRAME_READY "):]
+            ready = json.loads(line)
+            port = ready["port"]
+            tok = ready["url"].split("token=")[1]
+            hdr = {"X-Hireframe-Token": tok}
+            with self.assertRaises(urllib.error.HTTPError) as ctx_bin:
+                urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:{port}/api/tasks/task-bin/draft", headers=hdr), timeout=5)
+            self.assertEqual(ctx_bin.exception.code, 500)
+
+            task_store.tasks_path(self.data).write_text("{corrupt", encoding="utf-8")
+            with self.assertRaises(urllib.error.HTTPError) as ctx_cor:
+                urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:{port}/api/tasks/task-bin/approve", data=b"{}", method="POST", headers=dict(hdr, **{"Origin": f"http://127.0.0.1:{port}"})), timeout=5)
+            self.assertEqual(ctx_cor.exception.code, 500)
         finally:
             proc.terminate()
             proc.wait(timeout=5)
