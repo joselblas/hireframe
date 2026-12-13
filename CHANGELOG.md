@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0 - Efficiency Engine
+
+- **Context engineering:** Task-specific context profiles (`scripts/context_engine.py`) with size budgeting, job text deduplication, and strict preservation of verified facts and `Do not claim` constraints.
+- **Exact caching & URL normalization:** SHA-256 fingerprinted cache (`scripts/cache_store.py`) with automatic invalidation on profile/prompt changes and tracking-parameter stripping.
+- **Intelligent task router:** Policy-driven routing (`scripts/router.py`: `local_first`, `lowest_cost`, `lowest_latency`, `quality_first`, `user_selected`) with deterministic pre-filtering in `scout_feeds.py` and no silent paid fallback.
+- **Prompt caching, retries & observability:** Anthropic ephemeral prompt caching, bounded retries, and efficiency metrics (`cache_hit_rate_pct`, `calls_avoided`, `local_share_pct`, `avg_context_reduction_pct`) surfaced in Settings → Usage & Efficiency.
+
 ## 0.3.0 - Onboarding, Settings & Automation Architecture
 
 - **Progressive onboarding:** 5-step guided setup (`#onboarding`) covering Welcome, Job-search profile, optional AI configuration (local models, external APIs, or CLI agents), Automation preferences, and Review & finish.

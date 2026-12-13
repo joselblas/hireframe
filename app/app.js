@@ -4,7 +4,7 @@
 
   var DIMS = ["domain", "skill", "level", "evidence", "terms"];
   var EXTRA = ["cv_version", "portfolio_lead", "dream", "dream_why"];
-  var APP_META = { version: "0.3.0", date: "2026-12-13" };
+  var APP_META = { version: "0.4.0", date: "2026-12-13" };
   var DIM_KEY = { domain: "dim.domain", skill: "dim.skill", level: "dim.level", evidence: "dim.evidence", terms: "dim.terms" };
   var OUTCOMES = ["", "rejected", "rejected-auto", "interview", "offer", "withdrawn", "no-response"];
   var STATUSES = ["found", "gated", "skipped", "tailored", "applied", "closed"];
