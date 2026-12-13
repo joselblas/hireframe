@@ -178,13 +178,43 @@ def _bounded_read(stream, max_bytes):
 
 
 def _terminate_process_group(proc, grace_sec=2.0):
+    if hasattr(os, "killpg"):
+        try:
+            os.killpg(proc.pid, signal.SIGTERM)
+        except ProcessLookupError:
+            if proc.poll() is None:
+                try:
+                    proc.wait(timeout=1.0)
+                except Exception:
+                    pass
+            return
+        except PermissionError:
+            return
+        deadline = time.monotonic() + grace_sec
+        while time.monotonic() < deadline:
+            try:
+                os.killpg(proc.pid, 0)
+            except ProcessLookupError:
+                break
+            except PermissionError:
+                break
+            time.sleep(0.05)
+        else:
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except (ProcessLookupError, PermissionError):
+                pass
+        if proc.poll() is None:
+            try:
+                proc.wait(timeout=2.0)
+            except Exception:
+                pass
+        return
+
     if proc.poll() is not None:
         return
     try:
-        if hasattr(os, "killpg"):
-            os.killpg(proc.pid, signal.SIGTERM)
-        else:
-            proc.terminate()
+        proc.terminate()
     except OSError:
         pass
     deadline = time.monotonic() + grace_sec
@@ -193,10 +223,7 @@ def _terminate_process_group(proc, grace_sec=2.0):
             return
         time.sleep(0.05)
     try:
-        if hasattr(os, "killpg"):
-            os.killpg(proc.pid, signal.SIGKILL)
-        else:
-            proc.kill()
+        proc.kill()
     except OSError:
         pass
     try:
@@ -237,7 +264,7 @@ def _write_stdin(stream, payload_bytes):
             pass
 
 
-def run_agent_prompt(agent_id, prompt, mode="text_only", timeout=DEFAULT_TIMEOUT_SEC, cancel_event=None, config=None, _executable_override=None):
+def run_agent_prompt(agent_id, prompt, mode="text_only", timeout=DEFAULT_TIMEOUT_SEC, cancel_event=None, config=None):
     """Execute a restricted non-interactive prompt on a supported CLI agent."""
     t0 = time.monotonic()
     if config is not None and not isinstance(config, dict):
@@ -269,7 +296,7 @@ def run_agent_prompt(agent_id, prompt, mode="text_only", timeout=DEFAULT_TIMEOUT
     if cancel_event is not None and cancel_event.is_set():
         return _err(agent_key, mode, "cancelled", "Execution cancelled before launch.")
 
-    exe_name = _executable_override if _executable_override is not None else contract["executable"]
+    exe_name = contract["executable"]
     exe_path = _resolve_executable(exe_name)
     if not exe_path:
         return _err(agent_key, mode, "executable_unavailable", "Executable '%s' not found or not executable." % exe_name)
@@ -350,5 +377,5 @@ def run_agent_prompt(agent_id, prompt, mode="text_only", timeout=DEFAULT_TIMEOUT
             dur = int((time.monotonic() - t0) * 1000)
             return _err(agent_key, mode, "executable_unavailable", str(e), duration_ms=dur)
         finally:
-            if proc is not None and proc.poll() is None:
-                _terminate_process_group(proc)
+            if proc is not None:
+                _terminate_process_group(proc, grace_sec=0.5)

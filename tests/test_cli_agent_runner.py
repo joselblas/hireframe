@@ -29,6 +29,10 @@ class CliAgentRunnerTests(unittest.TestCase):
         p.chmod(p.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
         return str(p)
 
+    def _run_with_exe(self, exe, *args, **kwargs):
+        with mock.patch.object(cli_agent_runner, "_resolve_executable", return_value=exe):
+            return cli_agent_runner.run_agent_prompt(*args, **kwargs)
+
     def test_1_successful_execution_and_restricted_flags(self):
         exe = self._make_fake_exe(
             "fake_claude",
@@ -36,7 +40,7 @@ class CliAgentRunnerTests(unittest.TestCase):
             "prompt = sys.stdin.read()\n"
             "print(json.dumps({'argv': sys.argv[1:], 'prompt': prompt, 'cwd': os.getcwd()}))\n",
         )
-        res = cli_agent_runner.run_agent_prompt("claude", "Analyze this role", _executable_override=exe)
+        res = self._run_with_exe(exe, "claude", "Analyze this role")
         self.assertTrue(res["ok"], res)
         self.assertEqual(res["exit_code"], 0)
         self.assertEqual(res["usage_source"], "unavailable")
@@ -53,7 +57,7 @@ class CliAgentRunnerTests(unittest.TestCase):
         self.assertNotIn("--yes-always", argv)
 
     def test_2_missing_executable(self):
-        res = cli_agent_runner.run_agent_prompt("claude", "Hello", _executable_override=str(self.root / "nonexistent"))
+        res = self._run_with_exe(None, "claude", "Hello")
         self.assertFalse(res["ok"])
         self.assertEqual(res["error_code"], "executable_unavailable")
 
@@ -76,7 +80,7 @@ class CliAgentRunnerTests(unittest.TestCase):
             "sys.stderr.write('auth failed on line 2\\n')\n"
             "sys.exit(42)\n",
         )
-        res = cli_agent_runner.run_agent_prompt("claude", "Hello", _executable_override=exe)
+        res = self._run_with_exe(exe, "claude", "Hello")
         self.assertFalse(res["ok"])
         self.assertEqual(res["error_code"], "nonzero_exit")
         self.assertEqual(res["exit_code"], 42)
@@ -85,7 +89,7 @@ class CliAgentRunnerTests(unittest.TestCase):
 
     def test_6_empty_output(self):
         exe = self._make_fake_exe("fake_empty", "import sys\nsys.stdout.write('   \\n')\n")
-        res = cli_agent_runner.run_agent_prompt("claude", "Hello", _executable_override=exe)
+        res = self._run_with_exe(exe, "claude", "Hello")
         self.assertFalse(res["ok"])
         self.assertEqual(res["error_code"], "empty_output")
 
@@ -93,6 +97,8 @@ class CliAgentRunnerTests(unittest.TestCase):
         self.assertEqual(cli_agent_runner.run_agent_prompt("claude", "")["error_code"], "invalid_config")
         self.assertEqual(cli_agent_runner.run_agent_prompt("claude", "hi", config="bad")["error_code"], "invalid_config")
         self.assertEqual(cli_agent_runner.run_agent_prompt("claude", "hi", config={"executable": "/bin/sh"})["error_code"], "invalid_config")
+        with self.assertRaises(TypeError):
+            cli_agent_runner.run_agent_prompt("claude", "hi", _executable_override="/bin/sh")
         self.assertEqual(cli_agent_runner.run_agent_prompt("claude", "X" * (cli_agent_runner.MAX_PROMPT_BYTES + 1))["error_code"], "invalid_config")
         for bad_t in (True, False, 0, -1, float("nan"), float("inf"), float("-inf"), cli_agent_runner.MAX_TIMEOUT_SEC + 1):
             self.assertEqual(cli_agent_runner.run_agent_prompt("claude", "hi", timeout=bad_t)["error_code"], "invalid_config", repr(bad_t))
@@ -101,7 +107,7 @@ class CliAgentRunnerTests(unittest.TestCase):
 
     def test_8_timeout_terminates_process(self):
         exe = self._make_fake_exe("fake_sleep", "import time\ntime.sleep(10)\n")
-        res = cli_agent_runner.run_agent_prompt("claude", "Hello", timeout=0.25, _executable_override=exe)
+        res = self._run_with_exe(exe, "claude", "Hello", timeout=0.25)
         self.assertFalse(res["ok"])
         self.assertEqual(res["error_code"], "timeout")
 
@@ -109,13 +115,13 @@ class CliAgentRunnerTests(unittest.TestCase):
         exe = self._make_fake_exe("fake_cancel", "import time\ntime.sleep(10)\n")
         ev = threading.Event()
         threading.Timer(0.15, ev.set).start()
-        res = cli_agent_runner.run_agent_prompt("claude", "Hello", timeout=10, cancel_event=ev, _executable_override=exe)
+        res = self._run_with_exe(exe, "claude", "Hello", timeout=10, cancel_event=ev)
         self.assertFalse(res["ok"])
         self.assertEqual(res["error_code"], "cancelled")
 
     def test_10_output_size_limit(self):
         exe = self._make_fake_exe("fake_big", "import sys\nsys.stdout.write('A' * 4096)\n")
-        res = cli_agent_runner.run_agent_prompt("claude", "Hello", config={"max_output_bytes": 128}, _executable_override=exe)
+        res = self._run_with_exe(exe, "claude", "Hello", config={"max_output_bytes": 128})
         self.assertTrue(res["ok"])
         self.assertTrue(res["truncated"])
         self.assertLessEqual(len(res["output"].encode("utf-8")), 128)
@@ -128,7 +134,7 @@ class CliAgentRunnerTests(unittest.TestCase):
             os.environ["ANTHROPIC_API_KEY"] = "sk-ant-secret"
             os.environ["GEMINI_API_KEY"] = "AIza-secret"
             os.environ["HIREFRAME_DATA"] = "/tmp/secret-data"
-            res = cli_agent_runner.run_agent_prompt("claude", "Hello", _executable_override=exe)
+            res = self._run_with_exe(exe, "claude", "Hello")
             self.assertTrue(res["ok"], res)
             keys = set(json.loads(res["output"]))
             for forbidden in ("OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_API_KEY", "HIREFRAME_DATA"):
@@ -147,7 +153,7 @@ class CliAgentRunnerTests(unittest.TestCase):
             "Path('marker.txt').write_text('x')\n"
             "print(os.getcwd())\n",
         )
-        res = cli_agent_runner.run_agent_prompt("claude", "Hello", _executable_override=exe)
+        res = self._run_with_exe(exe, "claude", "Hello")
         self.assertTrue(res["ok"], res)
         used_cwd = Path(res["output"].strip())
         self.assertNotEqual(used_cwd.resolve(), REPO.resolve())
@@ -156,7 +162,6 @@ class CliAgentRunnerTests(unittest.TestCase):
         self.assertFalse(used_cwd.exists())
 
     def test_13_large_stdin_concurrent_streams_and_broken_pipe(self):
-        # 140 KiB prompt (> 64 KiB pipe buffer) + simultaneous stdout & stderr
         exe_echo = self._make_fake_exe(
             "fake_echo_big",
             "import sys\n"
@@ -165,25 +170,23 @@ class CliAgentRunnerTests(unittest.TestCase):
             "sys.stdout.write('len=' + str(len(data)))\n",
         )
         big_prompt = "P" * 140000
-        res = cli_agent_runner.run_agent_prompt("claude", big_prompt, timeout=5, _executable_override=exe_echo)
+        res = self._run_with_exe(exe_echo, "claude", big_prompt, timeout=5)
         self.assertTrue(res["ok"], res)
         self.assertEqual(res["output"], "len=140000")
         self.assertIn("err-before", res["stderr"])
 
-        # Child exits immediately without reading large stdin (broken pipe)
         exe_early = self._make_fake_exe("fake_early", "import sys\nprint('done')\n")
-        res_early = cli_agent_runner.run_agent_prompt("claude", big_prompt, timeout=5, _executable_override=exe_early)
+        res_early = self._run_with_exe(exe_early, "claude", big_prompt, timeout=5)
         self.assertTrue(res_early["ok"], res_early)
         self.assertEqual(res_early["output"], "done")
 
-        # Child ignores stdin and sleeps -> timeout & cancel must not block on stdin
         exe_block = self._make_fake_exe("fake_block_stdin", "import time\ntime.sleep(10)\n")
-        res_to = cli_agent_runner.run_agent_prompt("claude", big_prompt, timeout=0.25, _executable_override=exe_block)
+        res_to = self._run_with_exe(exe_block, "claude", big_prompt, timeout=0.25)
         self.assertEqual(res_to["error_code"], "timeout")
 
         ev = threading.Event()
         threading.Timer(0.15, ev.set).start()
-        res_ca = cli_agent_runner.run_agent_prompt("claude", big_prompt, timeout=10, cancel_event=ev, _executable_override=exe_block)
+        res_ca = self._run_with_exe(exe_block, "claude", big_prompt, timeout=10, cancel_event=ev)
         self.assertEqual(res_ca["error_code"], "cancelled")
 
     def test_14_process_group_kills_grandchild_and_streaming_cancel(self):
@@ -201,7 +204,7 @@ class CliAgentRunnerTests(unittest.TestCase):
         ev = threading.Event()
         threading.Timer(0.25, ev.set).start()
         try:
-            res = cli_agent_runner.run_agent_prompt("claude", "Hello", timeout=10, cancel_event=ev, _executable_override=exe_tree)
+            res = self._run_with_exe(exe_tree, "claude", "Hello", timeout=10, cancel_event=ev)
             self.assertEqual(res["error_code"], "cancelled")
             if pid_file.exists():
                 gc_pid = int(pid_file.read_text().strip())
@@ -228,10 +231,52 @@ class CliAgentRunnerTests(unittest.TestCase):
 
         with mock.patch("cli_agent_runner.tempfile.TemporaryDirectory", SpyTD), \
              mock.patch("cli_agent_runner.subprocess.Popen", side_effect=OSError("launch failed")):
-            res = cli_agent_runner.run_agent_prompt("claude", "Hello", _executable_override=exe)
+            res = self._run_with_exe(exe, "claude", "Hello")
         self.assertEqual(res["error_code"], "executable_unavailable")
         self.assertEqual(len(created_cwds), 1)
         self.assertFalse(created_cwds[0].exists())
+
+    def test_16_grandchild_terminated_after_parent_exit_and_timeout(self):
+        # Case A: Parent spawns grandchild and exits immediately; runner's finally cleanup must kill grandchild
+        pid_a = self.root / "gc_exit.pid"
+        exe_parent_exit = self._make_fake_exe(
+            "fake_parent_exit",
+            f"import subprocess, sys\n"
+            f"p = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(20)'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)\n"
+            f"open({str(pid_a)!r}, 'w').write(str(p.pid))\n"
+            f"print('parent-done')\n"
+            f"sys.exit(0)\n",
+        )
+        # Case B: Parent spawns grandchild and sleeps; timeout must kill both
+        pid_b = self.root / "gc_timeout.pid"
+        exe_parent_sleep = self._make_fake_exe(
+            "fake_parent_timeout",
+            f"import subprocess, sys, time\n"
+            f"p = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(20)'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)\n"
+            f"open({str(pid_b)!r}, 'w').write(str(p.pid))\n"
+            f"time.sleep(10)\n",
+        )
+        try:
+            res_a = self._run_with_exe(exe_parent_exit, "claude", "Hello", timeout=5)
+            self.assertTrue(res_a["ok"], res_a)
+            gc_a = int(pid_a.read_text().strip())
+            time.sleep(0.1)
+            with self.assertRaises(ProcessLookupError):
+                os.kill(gc_a, 0)
+
+            res_b = self._run_with_exe(exe_parent_sleep, "claude", "Hello", timeout=0.3)
+            self.assertEqual(res_b["error_code"], "timeout")
+            gc_b = int(pid_b.read_text().strip())
+            time.sleep(0.1)
+            with self.assertRaises(ProcessLookupError):
+                os.kill(gc_b, 0)
+        finally:
+            for pf in (pid_a, pid_b):
+                if pf.exists():
+                    try:
+                        os.kill(int(pf.read_text().strip()), 9)
+                    except OSError:
+                        pass
 
 
 if __name__ == "__main__":
