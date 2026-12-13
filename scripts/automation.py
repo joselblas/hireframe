@@ -7,6 +7,7 @@ The following actions are ALWAYS 'explicit_approval' regardless of automation le
   submit_application, send_message, create_account, enter_password,
   make_payment, accept_legal_declarations, submit_unverified_info
 """
+import hashlib
 import json
 import os
 import tempfile
@@ -426,8 +427,9 @@ class TaskManager:
                     ckey = {
                         "company": company,
                         "role": role,
+                        "location": (params.get("location") or "").strip().lower(),
                         "url": cache_store.normalize_url(params.get("url") or ""),
-                        "text": text[:3000],
+                        "text_sha256": hashlib.sha256(text.encode("utf-8")).hexdigest(),
                         "provider": pname,
                         "model": pmodel,
                     }
@@ -452,18 +454,28 @@ class TaskManager:
                         company, role, prof.get("name") or "[missing]", prof.get("email") or "[missing]", prof.get("location") or "[missing]", prof.get("headline") or ""
                     )
                 _write_atomic(draft_path, draft_txt)
-                fact_warnings = cv_factcheck.check(draft_txt, facts) if hasattr(cv_factcheck, "check") and facts else []
+                fc = cv_factcheck.check(draft_txt, facts)
+                fact_ok = bool(fc.get("ok"))
+                fact_errors = list(fc.get("errors") or [])
+                fact_warnings = list(fc.get("warnings") or [])
+                task_status = "paused_for_approval" if fact_ok else "fact_check_failed"
                 res = {
-                    "checkpoint": "explicit_approval_required",
+                    "checkpoint": "explicit_approval_required" if fact_ok else "fact_check_failed",
                     "action_blocked": "submit_application",
                     "draft_file": str(draft_path.relative_to(data_dir)),
                     "missing_fields": missing_fields,
+                    "fact_check_ok": fact_ok,
+                    "fact_errors": fact_errors,
                     "fact_warnings": fact_warnings,
                     "cache_hit": cache_hit,
                     "preview": draft_txt[:1200],
-                    "message": "Draft saved. Review everything and submit manually in your browser.",
+                    "message": (
+                        "Draft saved. Review everything and submit manually in your browser."
+                        if fact_ok
+                        else "Draft contains unsupported numbers or dates. Resolve fact-check errors before review/approval."
+                    ),
                 }
-                self._update(tid, status="paused_for_approval", completed_at=datetime.now().strftime("%Y-%m-%d %H:%M:%S"), result=res)
+                self._update(tid, status=task_status, completed_at=datetime.now().strftime("%Y-%m-%d %H:%M:%S"), result=res)
                 usage.record_execution(data_dir, {
                     "task": "Prepare application%s: %s (%s)" % (" (cached)" if cache_hit else "", role, company),
                     "workflow": workflow,
@@ -471,7 +483,7 @@ class TaskManager:
                     "provider_name": "cache" if cache_hit else pname,
                     "integration_type": "none" if cache_hit else ptype,
                     "model": pmodel,
-                    "status": "paused_for_approval",
+                    "status": task_status,
                     "cache_hit": cache_hit,
                     "duration_ms": u.get("duration_ms") or int((time.monotonic() - t0) * 1000),
                     "retries": u.get("retries", 0),
@@ -484,7 +496,7 @@ class TaskManager:
                     "routing_policy": routed.get("policy", ""),
                     "prompt_version": context_engine.PROMPT_VERSION,
                     "files_affected": [str(draft_path.relative_to(data_dir))],
-                    "summary": "Draft ready; paused before submit for explicit user approval",
+                    "summary": "Draft ready; paused before submit for explicit user approval" if fact_ok else "Fact-check failed; blocked from approval",
                 })
                 return
 

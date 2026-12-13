@@ -55,19 +55,11 @@ def norm_num(s):
     return re.sub(r"[\s,]", "", s.lower())
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--facts", required=True)
-    ap.add_argument("--cv", required=True)
-    ap.add_argument("--allow", help="text file with extra allowed tokens, one per line")
-    a = ap.parse_args()
-
-    facts = read_text(a.facts)
-    cv = read_text(a.cv)
-    allow = set()
-    if a.allow:
-        allow = {l.strip().lower() for l in open(a.allow, encoding="utf8") if l.strip()}
-
+def check(cv_text, facts_text, allow=None):
+    """Check cv_text against facts_text. Returns {'ok': bool, 'errors': [str], 'warnings': [str]}."""
+    allow_set = {str(x).strip().lower() for x in (allow or []) if str(x).strip()}
+    facts = str(facts_text or "")
+    cv = str(cv_text or "")
     facts_low = facts.lower()
     facts_nums = {norm_num(m.group()) for m in NUM.finditer(facts)}
     facts_nums |= {n.rstrip("+%kKmM") for n in facts_nums}
@@ -77,11 +69,11 @@ def main():
     for m in MONTH_YEAR.finditer(cv):
         token = f"{int(m.group(1)):02d}/{m.group(2)}"
         alt = f"{int(m.group(1))}/{m.group(2)}"
-        if token not in facts and alt not in facts and m.group().lower() not in allow:
+        if token not in facts and alt not in facts and m.group().lower() not in allow_set:
             problems.append(f"date not in facts: {m.group()}")
 
     for m in YEAR.finditer(cv):
-        if m.group() not in facts and m.group().lower() not in allow:
+        if m.group() not in facts and m.group().lower() not in allow_set:
             problems.append(f"year not in facts: {m.group()}")
 
     cv_nodates = MONTH_YEAR.sub(" ", cv)
@@ -93,7 +85,7 @@ def main():
             continue
         if re.fullmatch(r"(?:19|20)\d{2}", base):
             continue
-        if n in facts_nums or base in facts_nums or raw.lower() in allow:
+        if n in facts_nums or base in facts_nums or raw.lower() in allow_set:
             continue
         if base in {norm_num(x) for x in re.findall(r"\d+", facts)}:
             continue
@@ -110,10 +102,31 @@ def main():
         sentence_start = (not before) or before[-1] in ".\n:;-\u2022*#"
         if sentence_start and len(words) == 1:
             continue
-        if name.lower() not in facts_low and name.lower() not in allow:
+        if name.lower() not in facts_low and name.lower() not in allow_set:
             warnings.append(f"name/term not in facts (review): {name}")
 
-    for p in sorted(set(problems)):
+    errors = sorted(set(problems))
+    return {"ok": len(errors) == 0, "errors": errors, "warnings": warnings}
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--facts", required=True)
+    ap.add_argument("--cv", required=True)
+    ap.add_argument("--allow", help="text file with extra allowed tokens, one per line")
+    a = ap.parse_args()
+
+    facts = read_text(a.facts)
+    cv = read_text(a.cv)
+    allow = set()
+    if a.allow:
+        allow = {l.strip().lower() for l in open(a.allow, encoding="utf8") if l.strip()}
+
+    res = check(cv, facts, allow=allow)
+    problems = res["errors"]
+    warnings = res["warnings"]
+
+    for p in problems:
         print("ERROR  ", p)
     for w in warnings:
         print("REVIEW ", w)
@@ -122,7 +135,7 @@ def main():
     elif not problems:
         print("No unsupported numbers or dates. Review the names above.")
     print("\nThis check cannot catch rewording. Read the CV before sending.")
-    sys.exit(1 if problems else 0)
+    sys.exit(1 if not res["ok"] else 0)
 
 
 if __name__ == "__main__":

@@ -81,7 +81,12 @@ def run_benchmark():
         job_a = {"company": "Northstar", "role": "Staff Product Designer", "url": "https://example.com/a?utm_source=x", "location": "Remote", "text": "Design Systems, Figma, Accessibility.\n" * 15}
         job_b = {"company": "Cedar", "role": "Design Lead", "url": "https://example.com/b", "location": "Remote", "text": "Design Systems, Prototyping.\n" * 15}
 
-        naive_cv_chars = len(plain_cc[:6000]) + len(job_a["text"][:3000])
+        naive_prompt = (
+            "Draft a concise tailored CV headline, 3-sentence summary, and a short cover note for %s at %s.\n"
+            "Use ONLY the confirmed facts below. Never invent numbers, dates, or skills.\nFACTS:\n%s\n\nJOB:\n%s"
+            % (job_a["role"], job_a["company"], plain_cc[:6000], job_a["text"][:3000])
+        )
+        naive_cv_chars = len(naive_prompt)
         ctx_cv = context_engine.build_context("cv_adaptation", data, job=job_a)
         m = ctx_cv["metrics"]
         has_dnc = "Never claim Kubernetes or Rust" in ctx_cv["user"]

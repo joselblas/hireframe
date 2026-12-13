@@ -155,7 +155,7 @@ class EfficiencyTests(unittest.TestCase):
 
         tm = automation.TaskManager()
         with mock.patch.object(llm, "ask_with_usage", side_effect=fake_ask), \
-             mock.patch.object(cv_factcheck, "check", return_value=["flag: check date"], create=True) as mock_fc:
+             mock.patch.object(cv_factcheck, "check", wraps=cv_factcheck.check) as mock_fc:
             # 1. Cache miss
             t1 = tm.start_task(self.data, "prepare_application", {"company": "Alpha", "role": "Designer", "url": "https://example.com/j1?utm_source=x", "text": "Figma role."})
             for _ in range(50):
@@ -215,7 +215,96 @@ class EfficiencyTests(unittest.TestCase):
                 threading.Event().wait(0.02)
             self.assertEqual(st5["status"], "error")
             cs = cache_store.CacheStore(self.data)
-            self.assertIsNone(cs.get("cv_adaptation", {"company": "Gamma", "role": "PM", "url": "https://example.com/j3", "text": "PM role.", "provider": "Ollama", "model": "qwen3:14b"}, config_sig=cache_store.profile_signature(self.data)))
+            self.assertIsNone(cs.get("cv_adaptation", {"company": "Gamma", "role": "PM", "location": "", "url": "https://example.com/j3", "text_sha256": "x", "provider": "Ollama", "model": "qwen3:14b"}, config_sig=cache_store.profile_signature(self.data)))
+
+    def test_prepare_application_cache_collisions_and_factcheck_blocking(self):
+        import threading
+        from unittest import mock
+        import automation, cv_factcheck, llm
+
+        (self.data / "career-context.md").write_text(
+            "Basics\nName: Alex Rivera\nLocation: Madrid\n\nSkills\n- Figma\n\nEmployment history\nAcme (2022-2025)\n\nDo not claim\n- Rust\n",
+            encoding="utf-8",
+        )
+        (self.data / "profile.yml").write_text("target_roles:\n  - Designer\n", encoding="utf-8")
+        providers.upsert_provider({"id": "ollama-1", "template": "ollama", "provider": "ollama", "type": "local", "model": "qwen3:14b", "make_default": True, "enabled": True}, sync_config=False)
+
+        prefix = "Boilerplate line.\n" * 200  # > 3000 chars
+        jd1 = prefix + "Must know Figma."
+        jd2 = prefix + "Must know Python."
+        calls = []
+
+        def fake_clean(user, system="", **kw):
+            calls.append(user)
+            return "Alex Rivera — Figma designer.", {"duration_ms": 5, "usage_source": "provider_reported"}
+
+        tm = automation.TaskManager()
+        with mock.patch.object(llm, "ask_with_usage", side_effect=fake_clean):
+            for params in (
+                {"company": "Acme", "role": "Designer", "location": "Madrid", "text": jd1},
+                {"company": "Acme", "role": "Designer", "location": "Madrid", "text": jd2},
+                {"company": "Acme", "role": "Designer", "location": "Berlin", "text": jd1},
+            ):
+                t = tm.start_task(self.data, "prepare_application", params)
+                for _ in range(50):
+                    st = next(x for x in tm.list_tasks() if x["id"] == t["id"])
+                    if st["status"] != "running":
+                        break
+                    threading.Event().wait(0.02)
+                self.assertEqual(st["status"], "paused_for_approval")
+                self.assertFalse(st["result"]["cache_hit"])
+        self.assertEqual(len(calls), 3)
+
+        # Unsupported number in draft must block approval (fact_check_failed)
+        with mock.patch.object(llm, "ask_with_usage", return_value=("Led 999% growth in 2019.", {"duration_ms": 5})):
+            t_bad = tm.start_task(self.data, "prepare_application", {"company": "BadCo", "role": "PM", "text": "PM"})
+            for _ in range(50):
+                st_bad = next(x for x in tm.list_tasks() if x["id"] == t_bad["id"])
+                if st_bad["status"] != "running":
+                    break
+                threading.Event().wait(0.02)
+            self.assertEqual(st_bad["status"], "fact_check_failed")
+            self.assertFalse(st_bad["result"]["fact_check_ok"])
+            self.assertTrue(st_bad["result"]["fact_errors"])
+
+        # Exception in cv_factcheck.check must fail safely (status == error)
+        with mock.patch.object(llm, "ask_with_usage", return_value=("Clean draft", {"duration_ms": 5})), \
+             mock.patch.object(cv_factcheck, "check", side_effect=RuntimeError("factcheck crashed")):
+            t_err = tm.start_task(self.data, "prepare_application", {"company": "ErrCo", "role": "PM", "text": "PM"})
+            for _ in range(50):
+                st_err = next(x for x in tm.list_tasks() if x["id"] == t_err["id"])
+                if st_err["status"] != "running":
+                    break
+                threading.Event().wait(0.02)
+            self.assertEqual(st_err["status"], "error")
+
+    def test_career_parser_false_positive_sublabels_and_mixed_formats(self):
+        import career_parser
+        md_with_sublabels = (
+            "## Basics\nName: Alex\n\n"
+            "## Employment history\n"
+            "Acme Corp — Staff Designer\n"
+            "Summary\n"
+            "Led 4 squads across Europe.\n"
+            "**Tools**\n"
+            "Figma, Storybook.\n\n"
+            "## Do not claim\n- Rust\n"
+        )
+        secs = career_parser.parse_career_sections(md_with_sublabels)
+        self.assertIn("Led 4 squads across Europe.", secs["employment history"])
+        self.assertIn("Figma, Storybook.", secs["employment history"])
+        self.assertNotIn("profile summary", secs)
+        self.assertNotIn("skills", secs)
+
+        mixed = (
+            "## Basics\nName: Alex\n\n"
+            "Professional summary\n"
+            "10 years in product design.\n\n"
+            "## Custom Notes\nKeep me.\n"
+        )
+        secs_mixed = career_parser.parse_career_sections(mixed)
+        self.assertIn("10 years in product design.", secs_mixed["profile summary"])
+        self.assertIn("Keep me.", secs_mixed["custom notes"])
 
 
 if __name__ == "__main__":

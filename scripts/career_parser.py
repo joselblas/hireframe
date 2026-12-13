@@ -67,13 +67,16 @@ SECTION_ALIASES = {
 }
 
 
+SUBLABEL_AMBIGUOUS = {"summary", "tools", "resumen", "herramientas"}
+
+
 def _norm_heading(raw):
     s = re.sub(r"[*_`]+", "", str(raw or "")).strip()
     s = re.sub(r"\s+", " ", s)
     return s.lower(), s
 
 
-def match_heading(line):
+def match_heading(line, has_md_h2=False, inside_section=False, prev_blank=True):
     """Return (canonical_key, raw_title, is_known) if `line` is a section heading, else None."""
     s = str(line or "").strip()
     if not s:
@@ -97,12 +100,18 @@ def match_heading(line):
     if m_bold:
         norm, clean = _norm_heading(m_bold.group(1))
         if norm in SECTION_ALIASES:
+            if has_md_h2 and inside_section and norm in SUBLABEL_AMBIGUOUS:
+                return None
             return SECTION_ALIASES[norm], clean, True
         return None
 
     if not s.startswith(("#", "-", "*")) and ":" not in s and len(s) <= 60:
         norm, clean = _norm_heading(s)
         if norm in SECTION_ALIASES:
+            if has_md_h2 and inside_section and (not prev_blank or norm in SUBLABEL_AMBIGUOUS):
+                return None
+            if not has_md_h2 and inside_section and not prev_blank and norm in SUBLABEL_AMBIGUOUS:
+                return None
             return SECTION_ALIASES[norm], clean, True
 
     return None
@@ -110,9 +119,12 @@ def match_heading(line):
 
 def parse_career_sections(text):
     """Parse career-context.md into canonical sections, merging multi-block aliases."""
+    raw_text = str(text or "")
+    has_md_h2 = bool(re.search(r"(?m)^##\s+", raw_text))
     sections = {}
     cur = "_header"
     buf = []
+    prev_blank = True
 
     def _flush():
         chunk = "\n".join(buf).strip()
@@ -123,13 +135,19 @@ def parse_career_sections(text):
         else:
             sections[cur] = chunk
 
-    for line in str(text or "").splitlines():
-        m = match_heading(line)
+    for line in raw_text.splitlines():
+        m = match_heading(
+            line,
+            has_md_h2=has_md_h2,
+            inside_section=(cur != "_header"),
+            prev_blank=prev_blank,
+        )
         if m:
             _flush()
             cur = m[0]
             buf = [line]
         else:
             buf.append(line)
+        prev_blank = (not line.strip())
     _flush()
     return sections
