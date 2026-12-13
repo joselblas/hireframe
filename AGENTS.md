@@ -27,7 +27,12 @@ Agents started by hireframe run inside the private folder, which has its own sho
 | `proposals.csv`, `fit-proposals.csv` | Proposed tracker changes for the person to accept | Email sweep, fit helper |
 | `cv/`, `logs/`, `reports/`, `stories/`, `mail-inbox/` | Outputs and mail exports | You and the person |
 
-`$DATA_DIR/tracker.csv` is the **single canonical tracker** shared by Hireframe and Claude routines. Do not introduce a second canonical tracker. Derived files (`shortlist.csv`, `candidates.csv`, `today.json`) are derived outputs, not competing sources of truth. Concurrent writes to shared files must use conflict detection (expected file fingerprint) and atomic writes.
+`$DATA_DIR/tracker.csv` is the **single canonical tracker** shared by Hireframe and Claude routines. Do not introduce a second canonical tracker. Derived files (`shortlist.csv`, `candidates.csv`, `today.json`) are derived outputs, not competing sources of truth.
+
+**Concurrency & write rules for agents:**
+- Read-only inspection of `$DATA_DIR/tracker.csv` is always allowed.
+- Never edit `$DATA_DIR/tracker.csv` directly with shell/file tools. Use `python3 scripts/hireframe.py tracker add|update|fingerprint` so writes share the `fcntl.flock` lock, preserve existing columns/history, and detect conflicts (`exit 2`) or ambiguous matches (`exit 3`).
+- Do not directly overwrite other shared files (`hooks.csv`, `career-context.md`, `profile.yml`, `settings.json`) while the Hireframe app or another session may be running unless using a locked script/API.
 
 If `career-context.md` or `profile.yml` is missing, or the person says "start", run `playbooks/onboarding.md` before anything else.
 

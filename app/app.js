@@ -1891,7 +1891,7 @@
       kind: "file", name: name,
       getFile: function () {
         if (stat) { var s = stat; stat = null; return Promise.resolve(asFile(s)); }
-        return srvApi(p, { method: "HEAD" }).then(recordFp).then(function (r) { return asFile(Number(r.headers.get("X-Mtime")) || 0); });
+        return srvApi(p, { method: "HEAD" }).then(function (r) { return asFile(Number(r.headers.get("X-Mtime")) || 0); });
       },
       createWritable: function () {
         var buf = "";

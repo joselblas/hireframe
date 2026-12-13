@@ -335,66 +335,67 @@ def save_profile(data_dir, payload):
     prof_path = data_dir / "profile.yml"
     cc_path = data_dir / "career-context.md"
 
-    exp_fps = payload.get("expected_fingerprints")
-    if isinstance(exp_fps, dict):
-        hfcore.check_fingerprint(prof_path, exp_fps.get("profile.yml"))
-        hfcore.check_fingerprint(cc_path, exp_fps.get("career-context.md"))
+    with hfcore.locked_files([prof_path, cc_path]):
+        exp_fps = payload.get("expected_fingerprints")
+        if isinstance(exp_fps, dict):
+            hfcore.check_fingerprint(prof_path, exp_fps.get("profile.yml"))
+            hfcore.check_fingerprint(cc_path, exp_fps.get("career-context.md"))
 
-    existing_prof = hfcore.load_yaml(prof_path) or {}
-    if "target_roles" in payload:
-        existing_prof["target_roles"] = _parse_list(payload.get("target_roles"))
-    if "preferred_industries" in payload:
-        existing_prof["preferred_industries"] = _parse_list(payload.get("preferred_industries"))
-    if "work_mode" in payload:
-        existing_prof["work_mode"] = str(payload.get("work_mode") or "remote_only")
-    if any(k in payload for k in ("based_in", "location", "eligible_regions", "need_explicit_country_list")):
-        cur_geo = existing_prof.get("geography") if isinstance(existing_prof.get("geography"), dict) else {}
-        existing_prof["geography"] = {
-            "based_in": str(payload.get("based_in") if "based_in" in payload else (payload.get("location") if "location" in payload else cur_geo.get("based_in", "")) or ""),
-            "eligible_regions": _parse_list(payload.get("eligible_regions")) if "eligible_regions" in payload else _parse_list(cur_geo.get("eligible_regions")),
-            "need_explicit_country_list": bool(payload.get("need_explicit_country_list")) if "need_explicit_country_list" in payload else bool(cur_geo.get("need_explicit_country_list", True)),
-        }
-    if "languages" in payload:
-        langs = []
-        for l in (payload.get("languages") or []):
-            if isinstance(l, dict) and str(l.get("lang") or "").strip():
-                langs.append({"lang": str(l["lang"]).strip(), "level": str(l.get("level") or "professional").strip()})
-        existing_prof["languages"] = langs
-    if "work_authorization" in payload:
-        existing_prof["work_authorization"] = str(payload.get("work_authorization") or "")
-    if "salary_expectation" in payload:
-        existing_prof["salary_expectation"] = str(payload.get("salary_expectation") or "")
-    if "seniority_band" in payload:
-        existing_prof["seniority_band"] = _parse_list(payload.get("seniority_band"))
-    if "apply_threshold" in payload:
-        try:
-            existing_prof["apply_threshold"] = float(payload.get("apply_threshold") or 4.0)
-        except (TypeError, ValueError):
-            existing_prof["apply_threshold"] = 4.0
-    if "never_apply" in payload:
-        existing_prof["never_apply"] = _parse_list(payload.get("never_apply"))
-    if "perspective" not in existing_prof:
-        existing_prof["perspective"] = {"mode": "ask", "like": [], "avoid": []}
-    if "rules" not in existing_prof:
-        existing_prof["rules"] = {"submit": "manual", "send_messages": "manual"}
+        existing_prof = hfcore.load_yaml(prof_path) or {}
+        if "target_roles" in payload:
+            existing_prof["target_roles"] = _parse_list(payload.get("target_roles"))
+        if "preferred_industries" in payload:
+            existing_prof["preferred_industries"] = _parse_list(payload.get("preferred_industries"))
+        if "work_mode" in payload:
+            existing_prof["work_mode"] = str(payload.get("work_mode") or "remote_only")
+        if any(k in payload for k in ("based_in", "location", "eligible_regions", "need_explicit_country_list")):
+            cur_geo = existing_prof.get("geography") if isinstance(existing_prof.get("geography"), dict) else {}
+            existing_prof["geography"] = {
+                "based_in": str(payload.get("based_in") if "based_in" in payload else (payload.get("location") if "location" in payload else cur_geo.get("based_in", "")) or ""),
+                "eligible_regions": _parse_list(payload.get("eligible_regions")) if "eligible_regions" in payload else _parse_list(cur_geo.get("eligible_regions")),
+                "need_explicit_country_list": bool(payload.get("need_explicit_country_list")) if "need_explicit_country_list" in payload else bool(cur_geo.get("need_explicit_country_list", True)),
+            }
+        if "languages" in payload:
+            langs = []
+            for l in (payload.get("languages") or []):
+                if isinstance(l, dict) and str(l.get("lang") or "").strip():
+                    langs.append({"lang": str(l["lang"]).strip(), "level": str(l.get("level") or "professional").strip()})
+            existing_prof["languages"] = langs
+        if "work_authorization" in payload:
+            existing_prof["work_authorization"] = str(payload.get("work_authorization") or "")
+        if "salary_expectation" in payload:
+            existing_prof["salary_expectation"] = str(payload.get("salary_expectation") or "")
+        if "seniority_band" in payload:
+            existing_prof["seniority_band"] = _parse_list(payload.get("seniority_band"))
+        if "apply_threshold" in payload:
+            try:
+                existing_prof["apply_threshold"] = float(payload.get("apply_threshold") or 4.0)
+            except (TypeError, ValueError):
+                existing_prof["apply_threshold"] = 4.0
+        if "never_apply" in payload:
+            existing_prof["never_apply"] = _parse_list(payload.get("never_apply"))
+        if "perspective" not in existing_prof:
+            existing_prof["perspective"] = {"mode": "ask", "like": [], "avoid": []}
+        if "rules" not in existing_prof:
+            existing_prof["rules"] = {"submit": "manual", "send_messages": "manual"}
 
-    _backup(prof_path, "profile")
-    yaml_text = "# Hireframe profile & hard gates. Edit here or in Settings.\n" + _dump_yaml(existing_prof) + "\n"
-    _write_atomic(prof_path, yaml_text)
+        _backup(prof_path, "profile")
+        yaml_text = "# Hireframe profile & hard gates. Edit here or in Settings.\n" + _dump_yaml(existing_prof) + "\n"
+        _write_atomic(prof_path, yaml_text)
 
-    _backup(cc_path, "profile")
-    old_cc = _read_career_context(data_dir)
-    cc_text = _update_career_context(old_cc, payload)
-    # Verify existing non-managed ## headings are retained
-    managed = {"basics", "languages", "skills", "profile summary", "education summary"}
-    for m in re.finditer(r"(?m)^##\s+(.+)$", old_cc):
-        h = m.group(1).strip()
-        if h.lower() not in managed and ("## " + h) not in cc_text:
-            raise RuntimeError("Write safety check failed: section '## %s' would be lost." % h)
-    _write_atomic(cc_path, cc_text)
+        _backup(cc_path, "profile")
+        old_cc = _read_career_context(data_dir)
+        cc_text = _update_career_context(old_cc, payload)
+        # Verify existing non-managed ## headings are retained
+        managed = {"basics", "languages", "skills", "profile summary", "education summary"}
+        for m in re.finditer(r"(?m)^##\s+(.+)$", old_cc):
+            h = m.group(1).strip()
+            if h.lower() not in managed and ("## " + h) not in cc_text:
+                raise RuntimeError("Write safety check failed: section '## %s' would be lost." % h)
+        _write_atomic(cc_path, cc_text)
 
-    hfcore.log(data_dir, "dashboard", "profile updated", "target_roles=%d" % len(existing_prof.get("target_roles") or []), "profile.yml")
-    return load_profile(data_dir)
+        hfcore.log(data_dir, "dashboard", "profile updated", "target_roles=%d" % len(existing_prof.get("target_roles") or []), "profile.yml")
+        return load_profile(data_dir)
 
 
 def is_profile_configured(data_dir):

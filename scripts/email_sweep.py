@@ -238,10 +238,8 @@ def main():
     props.extend(new.values())
 
     cols = ["kind", "company", "role", "outcome", "date", "evidence", "source", "confidence"]
-    with open(out, "w", encoding="utf-8", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=cols, lineterminator="\n")
-        w.writeheader()
-        w.writerows(props)
+    with hfcore.locked_file(out):
+        hfcore.write_csv(out, props, cols)
     print("Read %d messages since %s." % (seen, since))
     print("%d proposals written to %s (%d already in the tracker, skipped)." % (len(props), out, skipped_same))
     print("Review them in the dashboard under Proposed updates. The tracker was not changed.")

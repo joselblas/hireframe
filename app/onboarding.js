@@ -80,6 +80,7 @@
     ]).then(function (res) {
       var p = res[0], prov = res[1], auto = res[2];
       if (p) {
+        ob.profileFingerprints = p.fingerprints || null;
         ob.data.name = p.name || "";
         ob.data.current_role = p.current_role || "";
         ob.data.years_experience = p.years_experience || "";
@@ -316,6 +317,7 @@
       languages: parseLangs(d.languages),
       never_apply: d.never_apply,
       mark_onboarding_completed: true,
+      expected_fingerprints: ob.profileFingerprints || null,
     };
 
     var tasks = [
@@ -391,7 +393,14 @@
       location.hash = "#today";
     }).catch(function (e) {
       ob.saving = false;
-      window.HireframeCtx.toast((e && e.message) || "Error saving setup");
+      if (e && e.name === "ConflictError") {
+        window.HireframeCtx.toast(txt(
+          "Your profile changed on disk in another session. Review or reload before saving again.",
+          "Tu perfil cambió en disco en otra sesión. Revisa o recarga antes de guardar de nuevo."
+        ));
+      } else {
+        window.HireframeCtx.toast((e && e.message) || "Error saving setup");
+      }
       window.HireframeCtx.render();
     });
   }

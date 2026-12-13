@@ -312,15 +312,16 @@ def merge_sources(data, new_rows, tag="chat"):
 def save_onboarding(data, blocks):
     data = Path(data)
     out = {"written": [], "backups": [], "sources_added": 0, "problems": check_onboarding(blocks)}
-    for f in ("career-context.md", "profile.yml"):
-        txt = (blocks.get(f) or "").strip()
-        if not txt:
-            continue
-        b = _backup(data / f, "chat")
-        if b:
-            out["backups"].append(b)
-        (data / f).write_text(txt + "\n", encoding="utf-8")
-        out["written"].append(f)
+    with hfcore.locked_files([data / "career-context.md", data / "profile.yml"]):
+        for f in ("career-context.md", "profile.yml"):
+            txt = (blocks.get(f) or "").strip()
+            if not txt:
+                continue
+            b = _backup(data / f, "chat")
+            if b:
+                out["backups"].append(b)
+            hfcore.write_text_atomic(data / f, txt + "\n")
+            out["written"].append(f)
     if blocks.get("sources.csv"):
         rows = list(csv.DictReader(io.StringIO(blocks["sources.csv"])))
         out["sources_added"] = merge_sources(data, rows)
@@ -363,15 +364,16 @@ def save_job(data, job, blocks):
     ok, lines = factcheck(data, blocks.get("headline", "") + "\n" + blocks.get("summary", "") + "\n" + (blocks.get("answers.md") or ""))
     if used:
         hp = data / "hooks.csv"
-        rows = hfcore.read_csv(hp)
-        if rows:
-            head = list(rows[0].keys())
-            for r in rows:
-                if r.get("id") in used:
-                    r["placed_in"] = "; ".join(x for x in [r.get("placed_in", ""), cv_name] if x)
-                    r["status"] = "placed"
-            _backup(hp, "chat")
-            hfcore.write_csv(hp, rows, head)
+        with hfcore.locked_file(hp):
+            rows = hfcore.read_csv(hp)
+            if rows:
+                head = list(rows[0].keys())
+                for r in rows:
+                    if r.get("id") in used:
+                        r["placed_in"] = "; ".join(x for x in [r.get("placed_in", ""), cv_name] if x)
+                        r["status"] = "placed"
+                _backup(hp, "chat")
+                hfcore.write_csv(hp, rows, head)
     hfcore.log(data, "chat", "CV text and answers saved", "%s, %s; hooks %s; fact check %s" % (
         job.get("company"), job.get("role"), ", ".join(used) or "none", "ok" if ok else "flagged"), "cv/" + cv_name)
     return {"cv": "cv/" + cv_name, "answers": "cv/" + ans_name, "hooks": used, "factcheck_ok": ok, "factcheck": lines}

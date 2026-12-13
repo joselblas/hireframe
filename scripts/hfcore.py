@@ -4,6 +4,7 @@ Config lives in ~/.config/hireframe/config as KEY=VALUE lines (same file on
 macOS, Linux and Windows). settings.json in the private folder overrides a few
 keys that the dashboard can change (philosophy mode, language, top_n).
 """
+import contextlib
 import csv
 import hashlib
 import io
@@ -11,8 +12,14 @@ import json
 import os
 import re
 import sys
+import tempfile
 from datetime import date, datetime
 from pathlib import Path
+
+try:
+    import fcntl
+except ImportError:  # Windows fallback: advisory lock unavailable
+    fcntl = None
 
 REPO = Path(__file__).resolve().parent.parent
 CONFIG_DIR = Path.home() / ".config" / "hireframe"
@@ -129,6 +136,108 @@ def check_fingerprint(path, expected):
         raise ConflictError("%s changed on disk since it was read. Reload before saving." % Path(path).name)
 
 
+def _lock_path(path):
+    p = Path(path)
+    return p.parent / (".%s.lock" % p.name)
+
+
+@contextlib.contextmanager
+def locked_file(path):
+    """Acquire an exclusive cross-process advisory lock for `path`.
+
+    Uses a sibling `.<name>.lock` file that is never deleted after use so all
+    processes lock the same inode. Releases safely on exit or exception.
+    """
+    lp = _lock_path(path)
+    lp.parent.mkdir(parents=True, exist_ok=True)
+    f = open(lp, "a+", encoding="utf-8")
+    try:
+        if fcntl is not None:
+            fcntl.flock(f.fileno(), fcntl.LOCK_EX)
+        yield
+    finally:
+        try:
+            if fcntl is not None:
+                fcntl.flock(f.fileno(), fcntl.LOCK_UN)
+        finally:
+            f.close()
+
+
+@contextlib.contextmanager
+def locked_files(paths):
+    """Acquire locks for multiple files in deterministic sorted path order."""
+    seen = {}
+    for p in paths:
+        rp = str(Path(p).resolve())
+        if rp not in seen:
+            seen[rp] = Path(p)
+    ordered = [seen[k] for k in sorted(seen.keys())]
+    with contextlib.ExitStack() as stack:
+        for p in ordered:
+            stack.enter_context(locked_file(p))
+        yield
+
+
+def write_bytes_atomic(path, data):
+    """Atomically replace `path` with `data` (bytes) using mkstemp + fsync + os.replace."""
+    p = Path(path)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix=".hf-tmp-", suffix=".tmp", dir=str(p.parent))
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        if p.exists():
+            os.chmod(tmp, os.stat(p).st_mode & 0o777)
+        os.replace(tmp, p)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
+def write_text_atomic(path, text):
+    write_bytes_atomic(path, text.encode("utf-8"))
+
+
+def atomic_update_bytes(path, data, expected_fp=None, expected_mtime_ms=None):
+    """Lock `path`, verify expected fingerprint/mtime, and atomically write `data`."""
+    p = Path(path)
+    with locked_file(p):
+        if expected_fp:
+            check_fingerprint(p, expected_fp)
+        if expected_mtime_ms and p.is_file():
+            cur_mt = str(int(p.stat().st_mtime * 1000))
+            if cur_mt != str(expected_mtime_ms):
+                raise ConflictError("%s changed on disk since it was read. Reload before saving." % p.name)
+        write_bytes_atomic(p, data)
+        return file_fingerprint(p)
+
+
+def locked_csv_transaction(path, mutate_fn, default_head=None, backup_tag=None):
+    """Run a locked read-modify-write CSV transaction preserving existing columns."""
+    p = Path(path)
+    with locked_file(p):
+        rows = read_csv(p)
+        try:
+            with open(p, newline="", encoding="utf-8-sig") as f:
+                existing_head = next(csv.reader(f), [])
+        except OSError:
+            existing_head = []
+        head = existing_head or list(default_head or [])
+        new_rows, new_head, changed, meta = mutate_fn(rows, head)
+        if changed:
+            if backup_tag and p.is_file():
+                dst = p.parent / ("%s.before-%s-%s%s" % (p.stem, backup_tag, date.today().isoformat(), p.suffix))
+                if not dst.exists():
+                    dst.write_bytes(p.read_bytes())
+            write_csv(p, new_rows, new_head or head)
+        return meta, file_fingerprint(p)
+
+
 def read_csv(path):
     try:
         with open(path, newline="", encoding="utf-8-sig") as f:
@@ -143,9 +252,7 @@ def write_csv(path, rows, head):
     w.writeheader()
     for r in rows:
         w.writerow({k: r.get(k, "") for k in head})
-    tmp = Path(str(path) + ".tmp")
-    tmp.write_text(buf.getvalue(), encoding="utf-8")
-    os.replace(tmp, path)
+    write_text_atomic(path, buf.getvalue())
 
 
 def tracker_head(path):

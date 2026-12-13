@@ -445,10 +445,20 @@
         never_apply: document.getElementById("stPNever").value,
         experience_summary: document.getElementById("stPExp").value,
         education_summary: document.getElementById("stPEdu").value,
+        expected_fingerprints: (st.profile && st.profile.fingerprints) || null,
       };
       jsonPut("profile", payload).then(function () {
         window.HireframeCtx.toast(txt("Profile saved.", "Perfil guardado."));
         refreshAll();
+      }).catch(function (e) {
+        if (e && e.name === "ConflictError") {
+          window.HireframeCtx.toast(txt(
+            "Profile changed on disk by another session. Review and reload before saving again.",
+            "El perfil cambió en disco desde otra sesión. Revisa y recarga antes de guardar de nuevo."
+          ));
+          return;
+        }
+        window.HireframeCtx.toast((e && e.message) || txt("Could not save profile.", "No se pudo guardar el perfil."));
       });
       return true;
     }

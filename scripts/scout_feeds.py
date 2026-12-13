@@ -449,10 +449,21 @@ def run(data, cfg, dry=False, max_score=40):
                               "text": (job.get("text") or "")[:5000]})
             new_rows.append(row)
     if not dry and new_rows:
-        hfcore.backup_tracker(data, "scout")
-        head = hfcore.tracker_head(tracker_p)
-        hfcore.write_csv(tracker_p, rows + new_rows, head)
-        hfcore.write_csv(data / "candidates.csv", cands, CAND_HEAD)
+        with hfcore.locked_file(tracker_p):
+            latest_rows = hfcore.read_csv(tracker_p)
+            latest_seen = {(hfcore.norm(r.get("company")), hfcore.norm(r.get("role"))) for r in latest_rows}
+            latest_urls = {(r.get("url") or "").strip() for r in latest_rows if r.get("url")}
+            truly_new = [
+                r for r in new_rows
+                if (hfcore.norm(r.get("company")), hfcore.norm(r.get("role"))) not in latest_seen
+                and not (r.get("url") and (r.get("url") or "").strip() in latest_urls)
+            ]
+            if truly_new:
+                hfcore.backup_tracker(data, "scout")
+                head = hfcore.tracker_head(tracker_p)
+                hfcore.write_csv(tracker_p, latest_rows + truly_new, head)
+        with hfcore.locked_file(data / "candidates.csv"):
+            hfcore.write_csv(data / "candidates.csv", cands, CAND_HEAD)
         hfcore.log(data, "scout", "listings logged", "%d new, %d passed or unclear, %d stopped at a gate" % (
             len(new_rows), len(cands), sum(1 for r in new_rows if r["status"] == "gated")), "tracker.csv")
     for e in errors:

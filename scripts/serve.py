@@ -282,7 +282,21 @@ class Handler(BaseHTTPRequestHandler):
 
     def _save_settings_json(self, s):
         p = self.data_dir / "settings.json"
-        write_atomic(p, (json.dumps(s, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
+        with hfcore.locked_file(p):
+            hfcore.write_text_atomic(p, json.dumps(s, indent=2, ensure_ascii=False) + "\n")
+
+    def _update_settings_json(self, mutate_fn):
+        p = self.data_dir / "settings.json"
+        with hfcore.locked_file(p):
+            s = {}
+            if p.exists():
+                try:
+                    s = json.loads(p.read_text(encoding="utf-8")) or {}
+                except (OSError, ValueError):
+                    s = {}
+            mutate_fn(s)
+            hfcore.write_text_atomic(p, json.dumps(s, indent=2, ensure_ascii=False) + "\n")
+            return s
 
     def system_api(self, method, rest):
         data = self.data_dir
@@ -326,9 +340,7 @@ class Handler(BaseHTTPRequestHandler):
                 except hfcore.ConflictError as e:
                     return self.send_json(409, {"error": str(e), "conflict": True})
                 if body.get("mark_onboarding_completed"):
-                    sjson = self._load_settings_json()
-                    sjson["onboarding_completed"] = True
-                    self._save_settings_json(sjson)
+                    self._update_settings_json(lambda s: s.__setitem__("onboarding_completed", True))
                 return self.send_json(200, prof)
             return self.send(405, "Method not allowed")
 
@@ -581,15 +593,14 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(413, "Too large or no length")
                 data = self.rfile.read(length)
                 expected_fp = self.headers.get("X-Expected-Fingerprint")
-                if expected_fp and target.is_file() and hfcore.file_fingerprint(target) != expected_fp:
-                    return self.send(409, "Conflict: %s changed on disk by another writer. Reload before saving." % name)
                 expected = self.headers.get("X-Expected-Mtime")
-                if expected and target.is_file() and str(mtime_ms(target)) != expected:
-                    return self.send(409, "Changed on disk")
-                write_atomic(target, data)
+                try:
+                    new_fp = hfcore.atomic_update_bytes(target, data, expected_fp=expected_fp, expected_mtime_ms=expected)
+                except hfcore.ConflictError as e:
+                    return self.send(409, str(e))
                 return self.send(200, "", extra={
                     "X-Mtime": str(mtime_ms(target)),
-                    "X-File-Fingerprint": hfcore.file_fingerprint(target),
+                    "X-File-Fingerprint": new_fp,
                 })
         return self.send(404, "Not found", head=head)
 

@@ -449,14 +449,16 @@ def build_shortlist(data, cfg, agent_ran=False):
     pool.sort(key=lambda x: (-x[0], 0 if x[1].get("gate_result") == "pass" else 1))
     picked = [r for _, r in pool[:top_n]]
     keys = {(hfcore.norm(r.get("company")), hfcore.norm(r.get("role"))) for r in picked}
-    changed = False
-    for r in rows:
-        if (hfcore.norm(r.get("company")), hfcore.norm(r.get("role"))) in keys and r.get("status") == "new":
-            r["status"] = "shortlisted"
-            changed = True
-    if changed:
-        hfcore.backup_tracker(data, "shortlist")
-        hfcore.write_csv(tp, rows, hfcore.tracker_head(tp))
+    with hfcore.locked_file(tp):
+        latest_rows = hfcore.read_csv(tp)
+        changed = False
+        for r in latest_rows:
+            if (hfcore.norm(r.get("company")), hfcore.norm(r.get("role"))) in keys and r.get("status") == "new":
+                r["status"] = "shortlisted"
+                changed = True
+        if changed:
+            hfcore.backup_tracker(data, "shortlist")
+            hfcore.write_csv(tp, latest_rows, hfcore.tracker_head(tp))
     out = []
     for r in picked:
         c = cands.get((hfcore.norm(r.get("company")), hfcore.norm(r.get("role"))), {})
@@ -863,6 +865,11 @@ def cmd_log(a):
     return 0
 
 
+def cmd_tracker(a):
+    import tracker_cli
+    return tracker_cli.main(a.tracker_args)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="hireframe", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd")
@@ -900,9 +907,11 @@ def main(argv=None):
     p.add_argument("--actor", default="agent")
     p.add_argument("--file")
     p.add_argument("--data")
+    p = sub.add_parser("tracker", help="safe locked tracker operations (fingerprint, add, update)")
+    p.add_argument("tracker_args", nargs=argparse.REMAINDER)
     a = ap.parse_args(argv)
     fn = {"install": cmd_install, "doctor": cmd_doctor, "start": cmd_start, "daily": daily, "apply": cmd_apply,
-          "remind": cmd_remind, "chat": cmd_chat, "serve": cmd_serve, "schedule": cmd_schedule, "model": cmd_model, "log": cmd_log}.get(a.cmd)
+          "remind": cmd_remind, "chat": cmd_chat, "serve": cmd_serve, "schedule": cmd_schedule, "model": cmd_model, "log": cmd_log, "tracker": cmd_tracker}.get(a.cmd)
     if not fn:
         ap.print_help()
         return 0
