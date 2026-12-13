@@ -27,6 +27,7 @@ import profile_store
 import providers
 import router
 import scout_feeds
+import task_store
 import usage
 
 AUTOMATION_LEVELS = {
@@ -245,62 +246,104 @@ def _slug(s):
 
 
 class TaskManager:
-    """Thread-safe background task runner for hireframe workflows."""
+    """Thread-safe persistent background task runner for hireframe workflows."""
 
     def __init__(self):
         self._lock = threading.Lock()
         self._tasks = {}
         self._cancels = {}
+        self._data_dirs = {}
+        self._boot_id = "boot-" + uuid.uuid4().hex[:10]
+        self._reconciled = set()
 
-    def list_tasks(self):
+    def _ensure_reconciled(self, data_dir):
+        if not data_dir:
+            return
+        key = str(Path(data_dir).resolve())
+        with self._lock:
+            if key in self._reconciled:
+                return
+            self._reconciled.add(key)
+        try:
+            task_store.reconcile_boot(data_dir, self._boot_id)
+        except task_store.TaskStoreError:
+            pass
+
+    def list_tasks(self, data_dir=None):
+        if data_dir is not None:
+            self._ensure_reconciled(data_dir)
+            res = task_store.load_tasks(data_dir)
+            if not res["corrupted"]:
+                return res["tasks"][:50]
         with self._lock:
             return sorted(self._tasks.values(), key=lambda t: t["started_at"], reverse=True)[:50]
+
+    def get_task(self, data_dir, task_id):
+        self._ensure_reconciled(data_dir)
+        return task_store.get_task(data_dir, task_id)
 
     def active_count(self):
         with self._lock:
             return sum(1 for t in self._tasks.values() if t["status"] == "running")
 
-    def cancel_task(self, task_id):
+    def cancel_task(self, task_id, data_dir=None):
         with self._lock:
             ev = self._cancels.get(task_id)
             if ev:
                 ev.set()
+            dd = data_dir or self._data_dirs.get(task_id)
             t = self._tasks.get(task_id)
             if t and t["status"] == "running":
                 t["status"] = "cancelled"
                 t["completed_at"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+                if dd:
+                    try:
+                        task_store.update_task(dd, task_id, status="cancelled", completed_at=t["completed_at"], summary="Cancelled by user")
+                    except task_store.TaskStoreError:
+                        pass
                 return True
+        if dd:
+            try:
+                cur = task_store.get_task(dd, task_id)
+                if cur and cur.get("status") in task_store.ACTIVE_STATUSES:
+                    task_store.update_task(dd, task_id, status="cancelled", completed_at=datetime.now().strftime("%Y-%m-%d %H:%M:%S"), summary="Cancelled by user")
+                    return True
+            except task_store.TaskStoreError:
+                pass
         return False
 
-    def _update(self, task_id, **kw):
+    def _update(self, task_id, data_dir=None, **kw):
         with self._lock:
+            dd = data_dir or self._data_dirs.get(task_id)
             if task_id in self._tasks:
                 self._tasks[task_id].update(kw)
+        if dd:
+            try:
+                task_store.update_task(dd, task_id, **kw)
+            except task_store.TaskStoreError:
+                pass
 
-    def start_task(self, data_dir, workflow, params=None, trigger_source=None):
+    def start_task(self, data_dir, workflow, params=None, trigger_source=None, parent_task_id=""):
         data_dir = Path(data_dir)
+        self._ensure_reconciled(data_dir)
         auto = load_automation(data_dir)
         if auto.get("paused"):
             raise RuntimeError("All agents are currently paused. Resume agents in Automation settings first.")
         tid = "task-" + uuid.uuid4().hex[:10]
         cancel_ev = threading.Event()
-        rec = {
-            "id": tid,
-            "workflow": workflow,
-            "status": "running",
-            "started_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-            "completed_at": "",
-            "provider_name": "",
-            "model": "",
-            "result": None,
-            "error": "",
-        }
+        rec = task_store.create_task(
+            data_dir,
+            tid,
+            workflow,
+            params=params or {},
+            trigger_source=trigger_source,
+            boot_id=self._boot_id,
+            parent_task_id=parent_task_id,
+        )
         with self._lock:
-            for existing in self._tasks.values():
-                if existing["status"] == "running" and existing["workflow"] == workflow:
-                    raise RuntimeError("Task '%s' is already running." % workflow)
-            self._tasks[tid] = rec
+            self._tasks[tid] = dict(rec)
             self._cancels[tid] = cancel_ev
+            self._data_dirs[tid] = data_dir
 
         t = threading.Thread(target=self._run, args=(tid, data_dir, workflow, params or {}, cancel_ev, trigger_source), daemon=True)
         t.start()
@@ -323,7 +366,7 @@ class TaskManager:
         ptype = prov["type"] if prov else "none"
         pmodel = prov.get("model", "") if prov else ""
         pid = prov["id"] if prov else ""
-        self._update(tid, provider_name=pname, model=pmodel)
+        self._update(tid, data_dir=data_dir, provider_id=pid, provider_name=pname, integration_type=ptype, model=pmodel)
 
         try:
             if routed.get("mode") == "error":
@@ -343,6 +386,7 @@ class TaskManager:
                 dur = int((time.monotonic() - t0) * 1000)
                 self._update(tid, status="completed", completed_at=datetime.now().strftime("%Y-%m-%d %H:%M:%S"), result=res)
                 usage.record_execution(data_dir, {
+                    "task_id": tid,
                     "task": "Daily job discovery",
                     "workflow": workflow,
                     "provider_id": pid,
@@ -384,6 +428,7 @@ class TaskManager:
                         parsed = {"summary": raw}
                     self._update(tid, status="completed", completed_at=datetime.now().strftime("%Y-%m-%d %H:%M:%S"), result=parsed)
                     usage.record_execution(data_dir, {
+                        "task_id": tid,
                         "task": "Analyze job: %s (%s)" % (role, company),
                         "workflow": workflow, "provider_id": pid, "provider_name": pname,
                         "integration_type": "cli_agent", "model": pmodel, "status": "ok",
@@ -425,6 +470,7 @@ class TaskManager:
                     cs.put("job_analysis", ckey, parsed, config_sig=sig, provider=pname, model=pmodel)
                     self._update(tid, status="completed", completed_at=datetime.now().strftime("%Y-%m-%d %H:%M:%S"), result=parsed)
                     usage.record_execution(data_dir, {
+                        "task_id": tid,
                         "task": "Analyze job: %s (%s)" % (role, company),
                         "workflow": workflow,
                         "provider_id": pid,
@@ -449,6 +495,7 @@ class TaskManager:
                     res = {"summary": "Rough keyword analysis (%s)." % routed.get("reason", "no AI"), "score": s, "match": match, "gaps": miss}
                     self._update(tid, status="completed", completed_at=datetime.now().strftime("%Y-%m-%d %H:%M:%S"), result=res)
                     usage.record_execution(data_dir, {
+                        "task_id": tid,
                         "task": "Analyze job: %s (%s)" % (role, company),
                         "workflow": workflow,
                         "provider_name": "none",
@@ -550,8 +597,22 @@ class TaskManager:
                         else "Draft contains unsupported numbers or dates. Resolve fact-check errors before review/approval."
                     ),
                 }
-                self._update(tid, status=task_status, completed_at=datetime.now().strftime("%Y-%m-%d %H:%M:%S"), result=res)
+                approval_meta = {
+                    "required": True,
+                    "action_blocked": "submit_application",
+                    "state": "pending",
+                    "draft_file": str(draft_path.relative_to(data_dir)),
+                    "draft_sha256": hashlib.sha256(draft_txt.encode("utf-8")).hexdigest(),
+                    "profile_sig": cache_store.profile_signature(data_dir),
+                } if fact_ok else None
+                summary_txt = (
+                    "Draft ready; paused before submit for explicit user approval"
+                    if fact_ok
+                    else "Fact-check failed; blocked from approval"
+                )
+                self._update(tid, status=task_status, completed_at=datetime.now().strftime("%Y-%m-%d %H:%M:%S"), result=res, approval=approval_meta, summary=summary_txt)
                 usage.record_execution(data_dir, {
+                    "task_id": tid,
                     "task": "Prepare application%s: %s (%s)" % (" (cached)" if cache_hit else "", role, company),
                     "workflow": workflow,
                     "provider_id": pid,
@@ -578,8 +639,8 @@ class TaskManager:
             raise ValueError("Unknown workflow: " + workflow)
         except Exception as e:
             dur = int((time.monotonic() - t0) * 1000)
-            self._update(tid, status="error", completed_at=datetime.now().strftime("%Y-%m-%d %H:%M:%S"), error=str(e))
             usage.record_execution(data_dir, {
+                "task_id": tid,
                 "task": workflow,
                 "workflow": workflow,
                 "provider_id": pid,
@@ -591,6 +652,7 @@ class TaskManager:
                 "error": str(e)[:240],
                 "summary": "Failed: " + str(e)[:120],
             })
+            self._update(tid, status="error", completed_at=datetime.now().strftime("%Y-%m-%d %H:%M:%S"), error=str(e))
 
 
 TASKS = TaskManager()

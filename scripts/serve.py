@@ -54,6 +54,7 @@ import profile_store  # noqa: E402
 import providers  # noqa: E402
 import router  # noqa: E402
 import secrets_store  # noqa: E402
+import task_store  # noqa: E402
 import usage  # noqa: E402
 import workspace_state  # noqa: E402
 CONFIG = Path.home() / ".config" / "hireframe" / "config"
@@ -481,9 +482,35 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(400, "Bad body")
             return self.send_json(200, usage.save_limits(data, body))
 
+        if rest == "tasks" and method == "GET":
+            automation.TASKS._ensure_reconciled(data)
+            res = task_store.load_tasks(data)
+            tasks = res["tasks"]
+            qs = parse_qs(urlsplit(self.path).query)
+            st_filter = (qs.get("status") or [""])[0].strip()
+            if st_filter:
+                tasks = [t for t in tasks if t.get("status") == st_filter]
+            elif (qs.get("attention") or [""])[0] == "1":
+                tasks = [t for t in tasks if t.get("status") in task_store.ATTENTION_STATUSES]
+            return self.send_json(200, {
+                "tasks": tasks,
+                "attention_count": task_store.attention_count(res["tasks"]),
+                "running_count": sum(1 for t in res["tasks"] if t.get("status") in task_store.ACTIVE_STATUSES),
+                "corrupted": res["corrupted"],
+                "error": res["error"],
+            })
+
+        if rest.startswith("tasks/") and method == "GET":
+            tid = rest[len("tasks/"):].strip("/")
+            if tid and "/" not in tid:
+                t = automation.TASKS.get_task(data, tid)
+                if not t:
+                    return self.send(404, "Task not found")
+                return self.send_json(200, t)
+
         if rest == "executions" and method == "GET":
             return self.send_json(200, {
-                "active": automation.TASKS.list_tasks(),
+                "active": automation.TASKS.list_tasks(data),
                 "history": usage.list_executions(data, limit=200),
             })
 
@@ -501,7 +528,7 @@ class Handler(BaseHTTPRequestHandler):
             body = self.read_json()
             if body is None:
                 return self.send(400, "Bad body")
-            ok = automation.TASKS.cancel_task(str(body.get("id") or ""))
+            ok = automation.TASKS.cancel_task(str(body.get("id") or ""), data_dir=data)
             return self.send_json(200, {"cancelled": ok})
 
         if rest == "privacy":

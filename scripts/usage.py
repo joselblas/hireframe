@@ -82,6 +82,7 @@ def record_execution(data_dir, rec):
     est_cost, basis = estimate_cost(itype, model, in_tok, out_tok)
     row = {
         "id": rec.get("id") or ("exec-" + datetime.now().strftime("%Y%m%d%H%M%S%f")[:18]),
+        "task_id": rec.get("task_id") or "",
         "started_at": rec.get("started_at") or now,
         "completed_at": rec.get("completed_at") or now,
         "duration_ms": int(rec.get("duration_ms") or 0),
@@ -112,8 +113,9 @@ def record_execution(data_dir, rec):
     }
     p = data_dir / "executions.jsonl"
     try:
-        with open(p, "a", encoding="utf-8") as f:
-            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+        with hfcore.locked_file(p):
+            with open(p, "a", encoding="utf-8") as f:
+                f.write(json.dumps(row, ensure_ascii=False) + "\n")
     except OSError:
         pass
     actor = row["provider_name"] if row["provider_name"] != "none" else "hireframe"

@@ -261,6 +261,20 @@
     "pm.critical": ["Check the evidence", "Comprobar los datos"], "pm.balance": ["Pace and rest", "Ritmo y descanso"], "pm.socratic": ["Question assumptions", "Cuestionar suposiciones"],
     "pm.pragmatist": ["Small experiments", "Pequeños experimentos"], "pm.epicurean": ["Simple and calm", "Calma y sencillez"], "pm.taoist": ["Easy things first", "Lo fácil primero"], "pm.existentialist": ["Own your next move", "Tu próximo paso"], "pm.ubuntu": ["Through people", "A través de personas"],
     "act.none": ["No activity yet. Every action by hireframe, your agent and the dashboard is written to activity.csv in your folder and shows here.", "Aún no hay actividad. Cada acción de hireframe, tu agente y el panel se escribe en activity.csv en tu carpeta y aparece aquí."],
+    "act.tasks.h": ["Tasks & work history", "Tareas e historial de trabajo"],
+    "act.tasks.none": ["No tasks recorded yet. Tasks you run appear here and survive restarts.", "Aún no hay tareas registradas. Las tareas que ejecutes aparecen aquí y persisten al reiniciar."],
+    "act.tasks.attn": ["{n} task(s) need your attention", "{n} tarea(s) requieren tu atención"],
+    "act.tasks.corrupt": ["tasks.json could not be parsed; existing file was preserved without overwriting.", "No se pudo leer tasks.json; el archivo se ha conservado sin sobrescribir."],
+    "act.audit.h": ["Audit log", "Registro de actividad"],
+    "act.cancel": ["Cancel", "Cancelar"],
+    "act.st.running": ["Running", "En curso"],
+    "act.st.queued": ["Queued", "En cola"],
+    "act.st.paused_for_approval": ["Waiting for approval", "Esperando aprobación"],
+    "act.st.fact_check_failed": ["Fact-check failed", "Fallo de verificación"],
+    "act.st.interrupted": ["Interrupted", "Interrumpida"],
+    "act.st.completed": ["Completed", "Completada"],
+    "act.st.cancelled": ["Cancelled", "Cancelada"],
+    "act.st.error": ["Failed", "Error"],
     "act.th.t": ["When", "Cuándo"], "act.th.a": ["Who", "Quién"], "act.th.x": ["What", "Qué"], "act.th.d": ["Detail", "Detalle"], "act.th.f": ["File", "Archivo"],
     "act.all": ["Everyone", "Todos"], "act.count": ["{n} entries", "{n} entradas"],
     "fd.title": ["Your folder", "Tu carpeta"],
@@ -331,7 +345,8 @@
     rows: [], head: [], handle: null, dirty: false, editing: null, selected: null,
     filter: "all", q: "", sortKey: "date_found", sortDir: -1, ref: new Date(), label: "",
     view: "overview", lang: "en", theme: "light", limit: 3, wiz: null, props: [], rev: null, craft: { by: "cv_version", pick: -1 }, fu: { open: -1, lang: "", tone: "", text: "", edited: false }, fb: null, proof: { hooks: null, vault: null, hl: "", vl: "" },
-    today: null, activity: [], settings: null, lines: null, actWho: "all", dreams: [], dreamForm: false, dreamsCleared: false
+    today: null, activity: [], settings: null, lines: null, actWho: "all", dreams: [], dreamForm: false, dreamsCleared: false,
+    tasks: [], tasksAttention: 0, tasksCorrupted: false, tasksError: ""
   };
 
   state.dir = null; state.dirName = ""; state.dirState = "none"; state.fstat = {}; state.stale = false; state.trackerMtime = 0; state.backed = ""; state.lastScan = 0; state.scanning = false;
@@ -460,7 +475,7 @@
     NAV.forEach(function (g) {
       h += '<p class="label nav-group">' + esc(tl(g[0])) + "</p>";
       g[1].forEach(function (it) {
-        var pend = it[0] === "inbox" ? state.props.filter(function (p) { return p.status === "pending"; }).length : it[0] === "followups" ? followList().length : 0;
+        var pend = it[0] === "inbox" ? state.props.filter(function (p) { return p.status === "pending"; }).length : it[0] === "followups" ? followList().length : it[0] === "activity" ? (state.tasksAttention || 0) : 0;
         var tag = pend ? '<span class="tag accent">' + pend + "</span>" : it[1] === "soon" ? '<span class="tag">' + esc(tl("tag.soon")) + "</span>" : it[1] === "preview" ? '<span class="tag calm">' + esc(tl("tag.preview")) + "</span>" : "";
         h += '<a href="#' + it[0] + '"' + (state.view === it[0] ? ' aria-current="page"' : "") + ">" + esc(tl("nav." + it[0])) + tag + "</a>";
       });
@@ -546,7 +561,7 @@
     if (v === "today") box.innerHTML = viewToday();
     else if (v === "onboarding") box.innerHTML = window.HireframeOnboarding ? window.HireframeOnboarding.view() : "";
     else if (v === "settings") box.innerHTML = window.HireframeSettings ? window.HireframeSettings.view() : "";
-    else if (v === "activity") box.innerHTML = viewActivity();
+    else if (v === "activity") { loadTasks(); box.innerHTML = viewActivity(); }
     else if (v === "overview") box.innerHTML = viewOverview();
     else if (v === "tracker") { box.innerHTML = viewTracker(); renderTableBody(); }
     else if (v === "log") { box.innerHTML = viewLog(); }
@@ -1529,17 +1544,59 @@
   }
 
   /* ---------- Activity ---------- */
+  var _tasksPoll = null;
+  function loadTasks() {
+    if (!(state.dir && state.dir.server)) return;
+    srvApi("tasks").then(function (d) {
+      state.tasks = Array.isArray(d.tasks) ? d.tasks : [];
+      state.tasksAttention = Number(d.attention_count || 0);
+      state.tasksCorrupted = !!d.corrupted;
+      state.tasksError = d.error || "";
+      renderNav();
+      if (state.view === "activity") {
+        $("#view").innerHTML = viewActivity();
+        if (d.running_count > 0 && !_tasksPoll) {
+          _tasksPoll = setTimeout(function () { _tasksPoll = null; if (state.view === "activity") loadTasks(); }, 3000);
+        }
+      }
+    }).catch(function () {});
+  }
+  function taskStatusTag(st) {
+    var cls = st === "running" ? "accent" : (st === "paused_for_approval" || st === "interrupted" || st === "fact_check_failed" || st === "error") ? "warn" : st === "completed" ? "calm" : "";
+    var label = tl("act.st." + st);
+    return '<span class="tag ' + cls + '">' + esc(label === "act.st." + st ? st : label) + "</span>";
+  }
+  function renderTasksCard() {
+    var head = '<div class="card-head"><h2>' + esc(tl("act.tasks.h")) + '</h2>' +
+      (state.tasksAttention > 0 ? '<span class="tag warn">' + esc(t("act.tasks.attn", { n: state.tasksAttention })) + '</span>' : '') + '</div>';
+    if (state.tasksCorrupted) {
+      return '<section class="card c12">' + head + '<p class="muted">' + esc(tl("act.tasks.corrupt")) + '</p></section>';
+    }
+    var tasks = state.tasks || [];
+    if (!tasks.length) {
+      return '<section class="card c12">' + head + '<p class="muted">' + esc(tl("act.tasks.none")) + '</p></section>';
+    }
+    var rows = tasks.slice(0, 50).map(function (tk) {
+      var detail = tk.summary || tk.error || (tk.result && tk.result.message) || "";
+      var draft = (tk.result && tk.result.draft_file) ? ' · <code>' + esc(tk.result.draft_file) + '</code>' : "";
+      var prov = (tk.provider_name && tk.provider_name !== "none") ? '<span class="tag">' + esc(tk.provider_name) + '</span>' : "";
+      var cancelBtn = tk.status === "running" ? '<button type="button" class="btn ghost small" data-act="task-cancel" data-id="' + esc(tk.id) + '">' + esc(tl("act.cancel")) + '</button>' : "";
+      return '<tr><td>' + taskStatusTag(tk.status) + '</td><td><strong>' + esc(tk.target_label || tk.workflow) + '</strong><br><span class="muted small">' + esc(tk.workflow) + ' ' + prov + '</span></td><td>' + esc(detail) + draft + '</td><td class="muted small">' + esc(tk.updated_at || tk.started_at || "") + '</td><td>' + cancelBtn + '</td></tr>';
+    }).join("");
+    return '<section class="card c12">' + head + '<div class="table-wrap"><table class="craft-table"><tbody>' + rows + '</tbody></table></div></section>';
+  }
   function actObjs(text) { return parseCSV(text).map(function (r) { var o = {}; Object.keys(r).forEach(function (k) { o[k.trim()] = String(r[k] || "").trim(); }); return o; }).filter(function (o) { return o.time || o.action; }); }
   function viewActivity() {
     if (!state.activity.length && state.isSample && state.dirState !== "ready" && window.SAMPLE_ACTIVITY) state.activity = actObjs(window.SAMPLE_ACTIVITY);
+    var tasksHtml = (state.dir && state.dir.server) ? renderTasksCard() : "";
     var rows = (state.activity || []).slice().reverse();
-    if (!rows.length) return '<div class="grid12"><section class="card c12"><p class="muted">' + esc(tl("act.none")) + "</p></section></div>";
+    if (!rows.length) return '<div class="grid12">' + tasksHtml + '<section class="card c12"><p class="muted">' + esc(tl("act.none")) + "</p></section></div>";
     var who = {}; rows.forEach(function (r) { who[r.actor || "-"] = 1; });
     var list = state.actWho === "all" ? rows : rows.filter(function (r) { return (r.actor || "-") === state.actWho; });
     var chips = '<div class="chips" role="group" aria-label="' + esc(tl("act.th.a")) + '">' + ["all"].concat(Object.keys(who)).map(function (w) { return '<button type="button" class="chip" data-act="act-who" data-w="' + esc(w) + '" aria-pressed="' + (state.actWho === w) + '">' + esc(w === "all" ? tl("act.all") : w) + "</button>"; }).join("") + "</div>";
     var tb = '<div class="table-wrap"><table class="craft-table"><caption class="sr">' + esc(tl("title.activity")) + "</caption><thead><tr><th>" + ["act.th.t", "act.th.a", "act.th.x", "act.th.d", "act.th.f"].map(function (k) { return esc(tl(k)); }).join("</th><th>") + "</th></tr></thead><tbody>" +
       list.slice(0, 300).map(function (r) { return "<tr><td>" + esc(r.time) + "</td><td>" + esc(r.actor) + "</td><td>" + esc(r.action) + "</td><td>" + esc(r.detail) + "</td><td>" + esc(r.file) + "</td></tr>"; }).join("") + "</tbody></table></div>";
-    return '<div class="grid12"><section class="card c12">' + chips + '<p class="muted small" style="margin:12px 0">' + esc(t("act.count", { n: list.length })) + "</p>" + tb + "</section></div>";
+    return '<div class="grid12">' + tasksHtml + '<section class="card c12"><div class="card-head"><h2>' + esc(tl("act.audit.h")) + '</h2></div>' + chips + '<p class="muted small" style="margin:12px 0">' + esc(t("act.count", { n: list.length })) + "</p>" + tb + "</section></div>";
   }
 
   /* ---------- Soon ---------- */
@@ -1934,7 +1991,7 @@
     });
   }
 
-  function setDir(h) { state.dir = h; state.dirName = h.name; state.dirState = "ready"; state.fstat = {}; if (!h.server) idbSet("dir", h).catch(function () {}); return scanFolder(true); }
+  function setDir(h) { state.dir = h; state.dirName = h.name; state.dirState = "ready"; state.fstat = {}; if (!h.server) idbSet("dir", h).catch(function () {}); else loadTasks(); return scanFolder(true); }
   function connectDir() { window.showDirectoryPicker({ id: "jobops", mode: "readwrite" }).then(setDir).catch(function (e) { if (e && e.name !== "AbortError") toast(e.message); }); }
   function reconnectDir() {
     if (state.dir && state.dir.server) { srvConnect(); return; }
@@ -2017,6 +2074,7 @@
     }
     if (act === "select") { state.selected = state.rows[i]; $("#view").innerHTML = viewOverview(); var sb = $('.fit-item[data-i="' + i + '"]'); if (sb) sb.focus({ preventScroll: true }); }
     else if (/^(chat-|src-add$)/.test(act)) chatAct(act, el);
+    else if (act === "task-cancel") { srvApi("tasks/cancel", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: el.getAttribute("data-id") || "" }) }).then(function () { loadTasks(); }); }
     else if (act === "today-sample") { try { state.today = JSON.parse(window.SAMPLE_TODAY || "null"); state.activity = actObjs(window.SAMPLE_ACTIVITY || ""); } catch (er) { state.today = null; } render(); }
     else if (act === "pv-avoid") { toggleAvoid(el.dataset.m); var pb = document.querySelector('[data-act="pv-avoid"][data-m="' + el.dataset.m + '"]'); if (pb) pb.focus(); }
     else if (act === "pv-toggle") { togglePersOpen(); }
