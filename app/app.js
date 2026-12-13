@@ -4,7 +4,7 @@
 
   var DIMS = ["domain", "skill", "level", "evidence", "terms"];
   var EXTRA = ["cv_version", "portfolio_lead", "dream", "dream_why"];
-  var APP_META = { version: "0.4.0", date: "2026-12-13" };
+  var APP_META = { version: "0.5.0", date: "2026-12-13" };
   var DIM_KEY = { domain: "dim.domain", skill: "dim.skill", level: "dim.level", evidence: "dim.evidence", terms: "dim.terms" };
   var OUTCOMES = ["", "rejected", "rejected-auto", "interview", "offer", "withdrawn", "no-response"];
   var STATUSES = ["found", "gated", "skipped", "tailored", "applied", "closed"];
@@ -710,7 +710,8 @@
   }
   function viewFollowups() {
     var list = followList();
-    var h = '<p class="muted" style="max-width:62ch;margin-bottom:16px">' + esc(tl("fu.intro")) + "</p>";
+    var phHtml = (list.length && window.HireframePhilosophy) ? window.HireframePhilosophy.render("followups_silence", "inline") : "";
+    var h = '<p class="muted" style="max-width:62ch;margin-bottom:16px">' + esc(tl("fu.intro")) + "</p>" + phHtml;
     if (!list.length) return h + '<section class="card"><p class="empty">' + esc(tl("fu.none")) + "</p></section>";
     h += '<div class="fu-list">' + list.map(function (x) {
       var open = state.fu.open === x.i, sent = lastSent(x.r), tag = "";
@@ -852,7 +853,8 @@
   }
   function viewCraft() {
     var by = state.craft.by, G = craftGroups(by);
-    var h = '<p class="muted" style="max-width:66ch;margin-bottom:16px">' + esc(tl("craft.intro")) + "</p>";
+    var phHtml = window.HireframePhilosophy ? window.HireframePhilosophy.render("craft_tuning", "inline") : "";
+    var h = '<p class="muted" style="max-width:66ch;margin-bottom:16px">' + esc(tl("craft.intro")) + "</p>" + phHtml;
     var seg = '<div class="seg" role="group" aria-label="' + esc(tl("craft.by")) + '">' + [["cv_version", "craft.by.cv"], ["portfolio_lead", "craft.by.pf"]].map(function (o) {
       return '<button type="button" data-act="craft-by" data-v="' + o[0] + '" aria-pressed="' + (by === o[0]) + '">' + esc(tl(o[1])) + "</button>";
     }).join("") + "</div>";
@@ -980,8 +982,13 @@
     var h = '<div class="grid12">' + persCard("full") + '<div class="c7">' + (last ? steadyCardFor(last) : '<section class="card"><p class="muted">' + esc(tl("last.none")) + "</p></section>") + "</div>";
     h += '<div class="c5">' + oddsCard(s) + "</div>";
     h += '<section class="card c6"><span class="label" style="color:var(--calm)">' + esc(tl("pace.s")) + '</span><div class="card-head" style="margin:8px 0 0"><h2>' + esc(tl("pace.k")) + '</h2></div><div class="dots" role="img" aria-label="' + a + " / " + L + '">' + dots + "</div><p>" + esc(msg) + '</p><p class="caveat">' + esc(tl("pace.note")) + "</p></section>";
-    h += '<section class="card c6"><span class="label" style="color:var(--calm)">' + esc(tl("tag.soon")) + '</span><div class="card-head" style="margin:8px 0 0"><h2>' + esc(tl("conf.k")) + "</h2></div><p class=\"muted\">" + esc(tl("conf.t")) + "</p>" + winsHTML() + "</section></div>";
-    return h;
+    h += '<section class="card c6"><span class="label" style="color:var(--calm)">' + esc(tl("tag.soon")) + '</span><div class="card-head" style="margin:8px 0 0"><h2>' + esc(tl("conf.k")) + "</h2></div><p class=\"muted\">" + esc(tl("conf.t")) + "</p>" + winsHTML() + "</section>";
+    if (window.HireframePhilosophy) {
+      var sit = situation();
+      var phCtx = sit === "rejections" ? "today_rejections" : sit === "overload" ? "today_overload" : "today_steady";
+      h += window.HireframePhilosophy.render(phCtx, "editorial") + window.HireframePhilosophy.renderSaved();
+    }
+    return h + "</div>";
   }
 
 
@@ -1391,7 +1398,13 @@
       var sk = T.skills_to_check || [];
       if (sk.length) h += card("c12", tl("td.skills"), tl("td.skills.s"), '<ul class="chips" style="list-style:none;padding:0">' + sk.map(function (k) { return '<li class="chip">' + esc(k.skill) + ' <span class="muted small">' + esc(t("td.skills.n", { n: k.listings })) + "</span></li>"; }).join(" ") + "</ul>");
     }
-    h += todayFollowupsCard() + dreamsStrip() + persCard("top") + (showChat ? chatOnboardCard() : "") + sourcesCard();
+    h += todayFollowupsCard() + dreamsStrip();
+    if (window.HireframePhilosophy) {
+      var tdSit = situation();
+      var tdPhCtx = tdSit === "rejections" ? "today_rejections" : tdSit === "overload" ? "today_overload" : "today_steady";
+      h += window.HireframePhilosophy.render(tdPhCtx, "conversational");
+    }
+    h += persCard("top") + (showChat ? chatOnboardCard() : "") + sourcesCard();
     return h + "</div>";
   }
   /* ---------- Chat packs: any chat, by copy and paste (scripts/chatpack.py) ---------- */
@@ -1950,6 +1963,7 @@
     var mo = el.closest("details.more"); if (mo) mo.removeAttribute("open");
     if (act.indexOf("ob-") === 0 && window.HireframeOnboarding && window.HireframeOnboarding.handleAction(act, el)) return;
     if (act.indexOf("st-") === 0 && window.HireframeSettings && window.HireframeSettings.handleAction(act, el)) return;
+    if (act.indexOf("ph-") === 0 && window.HireframePhilosophy && window.HireframePhilosophy.handleAction(act, el)) return;
     if (act === "run-discovery") {
       srvApi("tasks/run", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ workflow: "daily_scout" }) })
         .then(function (r) { return r.json(); })
@@ -2168,5 +2182,7 @@
     setOnboardingCompleted: function (v) {
       if (state.sysStatus) state.sysStatus.onboarding_completed = !!v;
     },
+    persMode: persMode,
+    persAvoid: persAvoid,
   };
 })();

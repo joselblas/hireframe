@@ -1,0 +1,502 @@
+{
+  "thinkers": {
+    "norman": {
+      "id": "norman",
+      "name": "Donald Norman",
+      "discipline": { "en": "On understanding & usability", "es": "Sobre comprensión y usabilidad" },
+      "tradition": "critical",
+      "monogram": "DN",
+      "portrait_style": "glasses"
+    },
+    "nielsen": {
+      "id": "nielsen",
+      "name": "Jakob Nielsen",
+      "discipline": { "en": "On clarity & system visibility", "es": "Sobre claridad y visibilidad del sistema" },
+      "tradition": "pragmatist",
+      "monogram": "JN",
+      "portrait_style": "minimal"
+    },
+    "krug": {
+      "id": "krug",
+      "name": "Steve Krug",
+      "discipline": { "en": "On effortless clarity", "es": "Sobre claridad sin esfuerzo" },
+      "tradition": "taoist",
+      "monogram": "SK",
+      "portrait_style": "cap"
+    },
+    "cooper": {
+      "id": "cooper",
+      "name": "Alan Cooper",
+      "discipline": { "en": "On user goals & humane software", "es": "Sobre objetivos y software humano" },
+      "tradition": "ikigai",
+      "monogram": "AC",
+      "portrait_style": "beard"
+    },
+    "jobs": {
+      "id": "jobs",
+      "name": "Steve Jobs",
+      "discipline": { "en": "On focus & subtraction", "es": "Sobre foco y sustracción" },
+      "tradition": "existentialist",
+      "monogram": "SJ",
+      "portrait_style": "round"
+    },
+    "socrates": {
+      "id": "socrates",
+      "name": "Socrates",
+      "discipline": { "en": "On questioning assumptions", "es": "Sobre cuestionar supuestos" },
+      "tradition": "socratic",
+      "monogram": "SO",
+      "portrait_style": "classical"
+    },
+    "epictetus": {
+      "id": "epictetus",
+      "name": "Epictetus",
+      "discipline": { "en": "On agency & control", "es": "Sobre agencia y control" },
+      "tradition": "stoic",
+      "monogram": "EP",
+      "portrait_style": "classical"
+    },
+    "arendt": {
+      "id": "arendt",
+      "name": "Hannah Arendt",
+      "discipline": { "en": "On work, identity & action", "es": "Sobre trabajo, identidad y acción" },
+      "tradition": "existentialist",
+      "monogram": "HA",
+      "portrait_style": "bob"
+    },
+    "james": {
+      "id": "james",
+      "name": "William James",
+      "discipline": { "en": "On practical experiments", "es": "Sobre experimentos prácticos" },
+      "tradition": "pragmatist",
+      "monogram": "WJ",
+      "portrait_style": "beard"
+    },
+    "montaigne": {
+      "id": "montaigne",
+      "name": "Michel de Montaigne",
+      "discipline": { "en": "On self-knowledge & essays", "es": "Sobre autoconocimiento y ensayo" },
+      "tradition": "ikigai",
+      "monogram": "MM",
+      "portrait_style": "collar"
+    },
+    "laozi": {
+      "id": "laozi",
+      "name": "Laozi",
+      "discipline": { "en": "On effortless pace", "es": "Sobre ritmo sin forzar" },
+      "tradition": "taoist",
+      "monogram": "LZ",
+      "portrait_style": "minimal"
+    },
+    "hireframe": {
+      "id": "hireframe",
+      "name": "Hireframe Principle",
+      "discipline": { "en": "On calm, honest job searching", "es": "Sobre búsqueda serena y honesta" },
+      "tradition": "balance",
+      "monogram": "HF",
+      "portrait_style": "mark"
+    }
+  },
+  "interventions": [
+    {
+      "id": "auto_norman_options",
+      "thinker_id": "norman",
+      "context": "automation_settings",
+      "topic": { "en": "Understanding automation", "es": "Entender la automatización" },
+      "principle": { "en": "Conceptual models before controls", "es": "Modelos conceptuales antes que controles" },
+      "message": {
+        "en": "Before turning on more automation, are you clear on what each rule will actually do on your behalf?",
+        "es": "Antes de activar más automatización, ¿tienes claro qué hará realmente cada regla en tu nombre?"
+      },
+      "explanation": {
+        "en": "Automation works best when you can predict its boundaries. Keeping final submission and messages locked to explicit approval ensures the system stays legible.",
+        "es": "La automatización funciona mejor cuando puedes predecir sus límites. Mantener envíos y mensajes bajo aprobación explícita hace que el sistema siga siendo comprensible."
+      },
+      "why_showing": { "en": "You are configuring automation levels and action permissions.", "es": "Estás configurando niveles de automatización y permisos de acción." },
+      "attribution_type": "inspired_by",
+      "reference": "Donald Norman — The Design of Everyday Things (conceptual models)",
+      "priority": 10,
+      "alternatives": ["auto_cooper_agency", "auto_arendt_judgment"]
+    },
+    {
+      "id": "auto_cooper_agency",
+      "thinker_id": "cooper",
+      "context": "automation_settings",
+      "topic": { "en": "Human agency", "es": "Agencia humana" },
+      "principle": { "en": "Polite software defers to the person", "es": "El software educado cede el paso a la persona" },
+      "message": {
+        "en": "Good tools do the repetitive preparation and step aside when judgment matters.",
+        "es": "Las buenas herramientas hacen la preparación repetitiva y se apartan cuando importa el criterio."
+      },
+      "explanation": {
+        "en": "Letting agents score, research, and draft saves energy, while keeping your own voice on the final send.",
+        "es": "Dejar que los agentes puntúen, investiguen y redacten ahorra energía, manteniendo tu voz en el envío final."
+      },
+      "why_showing": { "en": "You are deciding which actions run automatically.", "es": "Estás decidiendo qué acciones se ejecutan automáticamente." },
+      "attribution_type": "inspired_by",
+      "reference": "Alan Cooper — About Face (polite software)",
+      "priority": 8,
+      "alternatives": ["auto_norman_options", "auto_arendt_judgment"]
+    },
+    {
+      "id": "auto_arendt_judgment",
+      "thinker_id": "arendt",
+      "context": "automation_settings",
+      "topic": { "en": "Responsibility", "es": "Responsabilidad" },
+      "principle": { "en": "Action belongs to the person", "es": "La acción pertenece a la persona" },
+      "message": {
+        "en": "Efficiency handles the routine; only you can decide what kind of work you want to stand behind.",
+        "es": "La eficiencia resuelve la rutina; solo tú puedes decidir qué trabajo quieres respaldar."
+      },
+      "explanation": {
+        "en": "A job application is a public commitment. Pausing before Submit protects your judgment.",
+        "es": "Una candidatura es un compromiso público. Pausar antes de Enviar protege tu criterio."
+      },
+      "why_showing": { "en": "You are reviewing automation boundaries.", "es": "Estás revisando los límites de la automatización." },
+      "attribution_type": "inspired_by",
+      "reference": "Hannah Arendt — The Human Condition",
+      "priority": 6,
+      "alternatives": ["auto_norman_options"]
+    },
+    {
+      "id": "prov_krug_load",
+      "thinker_id": "krug",
+      "context": "providers_complexity",
+      "topic": { "en": "Cognitive load", "es": "Carga cognitiva" },
+      "principle": { "en": "Simplicity over configuration", "es": "Simplicidad frente a configuración" },
+      "message": {
+        "en": "You do not need five models to start. One reliable local model—or none at all—is enough.",
+        "es": "No necesitas cinco modelos para empezar. Un modelo local fiable —o ninguno— es suficiente."
+      },
+      "explanation": {
+        "en": "Every extra provider adds maintenance. Start with the simplest setup that answers your real needs today.",
+        "es": "Cada proveedor extra añade mantenimiento. Empieza con la configuración más simple que cubra tus necesidades hoy."
+      },
+      "why_showing": { "en": "You are configuring AI providers and routing.", "es": "Estás configurando proveedores de IA y enrutamiento." },
+      "attribution_type": "inspired_by",
+      "reference": "Steve Krug — Don't Make Me Think",
+      "priority": 10,
+      "alternatives": ["prov_jobs_focus", "prov_nielsen_status"]
+    },
+    {
+      "id": "prov_jobs_focus",
+      "thinker_id": "jobs",
+      "context": "providers_complexity",
+      "topic": { "en": "Focus & subtraction", "es": "Foco y sustracción" },
+      "principle": { "en": "Saying no to unnecessary options", "es": "Decir no a opciones innecesarias" },
+      "message": {
+        "en": "The value of your search comes from the roles you choose, not the number of models you connect.",
+        "es": "El valor de tu búsqueda viene de los puestos que eliges, no de cuántos modelos conectes."
+      },
+      "explanation": {
+        "en": "Subtracting unused integrations keeps your workflow fast, private, and predictable.",
+        "es": "Quitar integraciones que no usas mantiene tu flujo rápido, privado y predecible."
+      },
+      "why_showing": { "en": "You are managing AI integrations.", "es": "Estás gestionando integraciones de IA." },
+      "attribution_type": "inspired_by",
+      "reference": "Steve Jobs — Design as subtraction",
+      "priority": 7,
+      "alternatives": ["prov_krug_load", "prov_nielsen_status"]
+    },
+    {
+      "id": "prov_nielsen_status",
+      "thinker_id": "nielsen",
+      "context": "providers_complexity",
+      "topic": { "en": "System visibility", "es": "Visibilidad del sistema" },
+      "principle": { "en": "Visibility of system status", "es": "Visibilidad del estado del sistema" },
+      "message": {
+        "en": "Testing a connection now prevents silent fallbacks or surprises during your morning run.",
+        "es": "Probar una conexión ahora evita fallos silenciosos o sorpresas en tu búsqueda diaria."
+      },
+      "explanation": {
+        "en": "Knowing which provider is active and where data goes builds trust in the tool.",
+        "es": "Saber qué proveedor está activo y adónde van tus datos construye confianza en la herramienta."
+      },
+      "why_showing": { "en": "You are inspecting provider status.", "es": "Estás revisando el estado de los proveedores." },
+      "attribution_type": "paraphrased_idea",
+      "reference": "Jakob Nielsen — 10 Usability Heuristics",
+      "priority": 6,
+      "alternatives": ["prov_krug_load"]
+    },
+    {
+      "id": "ob_cooper_humane",
+      "thinker_id": "cooper",
+      "context": "onboarding_automation",
+      "topic": { "en": "Starting gently", "es": "Empezar con calma" },
+      "principle": { "en": "Start manual, automate what you trust", "es": "Empieza manual, automatiza lo que confíes" },
+      "message": {
+        "en": "Starting at Level 1 or 2 lets you see how Hireframe thinks before handing over any routine.",
+        "es": "Empezar en el Nivel 1 o 2 te permite ver cómo trabaja Hireframe antes de delegar rutinas."
+      },
+      "explanation": {
+        "en": "You can always step up to Agentic or Maximum automation later once your sources and profile feel accurate.",
+        "es": "Siempre puedes subir a Agéntico o Máxima automatización más adelante cuando tus fuentes y perfil estén afinados."
+      },
+      "why_showing": { "en": "You are choosing your initial automation level.", "es": "Estás eligiendo tu nivel inicial de automatización." },
+      "attribution_type": "inspired_by",
+      "reference": "Alan Cooper — Goal-directed design",
+      "priority": 10,
+      "alternatives": ["ob_epictetus_control"]
+    },
+    {
+      "id": "ob_epictetus_control",
+      "thinker_id": "epictetus",
+      "context": "onboarding_automation",
+      "topic": { "en": "What stays yours", "es": "Lo que sigue siendo tuyo" },
+      "principle": { "en": "Separate preparation from commitment", "es": "Separa la preparación del compromiso" },
+      "message": {
+        "en": "Tools can prepare the ground, but the final choice to apply always stays in your hands.",
+        "es": "Las herramientas pueden preparar el terreno, pero la decisión final de enviar siempre es tuya."
+      },
+      "explanation": {
+        "en": "Regardless of level, Hireframe never submits applications or sends messages without your explicit approval.",
+        "es": "Sin importar el nivel, Hireframe nunca envía candidaturas ni mensajes sin tu aprobación explícita."
+      },
+      "why_showing": { "en": "You are setting automation preferences.", "es": "Estás configurando preferencias de automatización." },
+      "attribution_type": "paraphrased_idea",
+      "reference": "Epictetus — Enchiridion (dichotomy of control)",
+      "priority": 7,
+      "alternatives": ["ob_cooper_humane"]
+    },
+    {
+      "id": "craft_montaigne_essay",
+      "thinker_id": "montaigne",
+      "context": "craft_tuning",
+      "topic": { "en": "Your portfolio as an essay", "es": "Tu portafolio como ensayo" },
+      "principle": { "en": "Write to discover what you actually know", "es": "Escribe para descubrir lo que realmente sabes" },
+      "message": {
+        "en": "A strong CV or case study is not a performance; it is an honest account of a problem you helped solve.",
+        "es": "Un buen CV o caso de estudio no es una actuación; es el relato honesto de un problema que ayudaste a resolver."
+      },
+      "explanation": {
+        "en": "Every claim grounded in your real work is easier to defend in an interview than any polished exaggeration.",
+        "es": "Cada afirmación basada en tu trabajo real es más fácil de defender en una entrevista que cualquier exageración."
+      },
+      "why_showing": { "en": "You are tuning your CV and portfolio.", "es": "Estás afinando tu CV y portafolio." },
+      "attribution_type": "inspired_by",
+      "reference": "Michel de Montaigne — Essays (self-knowledge)",
+      "priority": 10,
+      "alternatives": ["craft_krug_clarity", "craft_norman_model"]
+    },
+    {
+      "id": "craft_krug_clarity",
+      "thinker_id": "krug",
+      "context": "craft_tuning",
+      "topic": { "en": "Six-second clarity", "es": "Claridad en seis segundos" },
+      "principle": { "en": "Reduce friction for the reader", "es": "Reduce la fricción para quien lee" },
+      "message": {
+        "en": "If a hiring manager only has ten seconds, can they tell what you do and what you built?",
+        "es": "Si quien contrata solo tiene diez segundos, ¿puede ver qué haces y qué has construido?"
+      },
+      "explanation": {
+        "en": "Cutting three weak bullets makes your two strongest outcomes impossible to miss.",
+        "es": "Quitar tres líneas flojas hace que tus dos mejores resultados sean imposibles de pasar por alto."
+      },
+      "why_showing": { "en": "You are reviewing CV and portfolio effectiveness.", "es": "Estás revisando la eficacia de tu CV y portafolio." },
+      "attribution_type": "inspired_by",
+      "reference": "Steve Krug — Don't Make Me Think",
+      "priority": 8,
+      "alternatives": ["craft_montaigne_essay"]
+    },
+    {
+      "id": "craft_norman_model",
+      "thinker_id": "norman",
+      "context": "craft_tuning",
+      "topic": { "en": "Matching mental models", "es": "Encajar modelos mentales" },
+      "principle": { "en": "Bridge your language and theirs", "es": "Conecta tu lenguaje con el suyo" },
+      "message": {
+        "en": "Tailoring is not inventing new experience—it is translating your real work into the terms the team uses.",
+        "es": "Adaptar no es inventar experiencia; es traducir tu trabajo real a los términos que usa el equipo."
+      },
+      "explanation": {
+        "en": "When your headline and case studies mirror the role's actual problems, the reader immediately sees the fit.",
+        "es": "Cuando tu titular y casos reflejan los problemas reales del puesto, quien lee ve el encaje al instante."
+      },
+      "why_showing": { "en": "You are comparing CV versions.", "es": "Estás comparando versiones del CV." },
+      "attribution_type": "inspired_by",
+      "reference": "Donald Norman — Mental models",
+      "priority": 7,
+      "alternatives": ["craft_montaigne_essay"]
+    },
+    {
+      "id": "fu_epictetus_silence",
+      "thinker_id": "epictetus",
+      "context": "followups_silence",
+      "topic": { "en": "Handling silence", "es": "Gestionar el silencio" },
+      "principle": { "en": "Act on what is yours, release the rest", "es": "Actúa en lo tuyo, suelta el resto" },
+      "message": {
+        "en": "A polite follow-up is in your hands. Their internal timeline is not.",
+        "es": "Un seguimiento amable está en tus manos. Sus plazos internos, no."
+      },
+      "explanation": {
+        "en": "Send one clear, brief note, log it, and free your attention for the next opportunity.",
+        "es": "Envía una nota breve y clara, regístrala y libera tu atención para la siguiente oportunidad."
+      },
+      "why_showing": { "en": "You have applications waiting 21+ days.", "es": "Tienes candidaturas esperando 21 días o más." },
+      "attribution_type": "paraphrased_idea",
+      "reference": "Epictetus — Dichotomy of control",
+      "priority": 10,
+      "alternatives": ["fu_james_channel"]
+    },
+    {
+      "id": "fu_james_channel",
+      "thinker_id": "james",
+      "context": "followups_silence",
+      "topic": { "en": "Testing a new channel", "es": "Probar otro canal" },
+      "principle": { "en": "Treat silence as a signal to vary one thing", "es": "Trata el silencio como señal para variar algo" },
+      "message": {
+        "en": "If forms are met with silence, what small experiment could you run with a direct message or referral?",
+        "es": "Si los formularios solo reciben silencio, ¿qué pequeño experimento podrías probar con un mensaje directo?"
+      },
+      "explanation": {
+        "en": "Changing one variable—such as reaching out to a peer or hiring manager—tests whether the bottleneck is the channel.",
+        "es": "Cambiar una variable —como escribir a alguien del equipo— comprueba si el cuello de botella es el canal."
+      },
+      "why_showing": { "en": "You are reviewing silent applications.", "es": "Estás revisando candidaturas sin respuesta." },
+      "attribution_type": "inspired_by",
+      "reference": "William James — Pragmatism",
+      "priority": 8,
+      "alternatives": ["fu_epictetus_silence"]
+    },
+    {
+      "id": "td_socrates_rejections",
+      "thinker_id": "socrates",
+      "context": "today_rejections",
+      "topic": { "en": "Examining rejections", "es": "Examinar los rechazos" },
+      "principle": { "en": "Separate data from assumptions", "es": "Separa los datos de las suposiciones" },
+      "message": {
+        "en": "Several rejections arrived this week. What do they actually tell us—and what are we assuming without evidence?",
+        "es": "Esta semana llegaron varios rechazos. ¿Qué nos dicen realmente y qué estamos suponiendo sin pruebas?"
+      },
+      "explanation": {
+        "en": "Automated rejections often reflect timing, location gates, or volume rather than your craft.",
+        "es": "Los rechazos automáticos suelen reflejar plazos, filtros de ubicación o volumen, no tu oficio."
+      },
+      "why_showing": { "en": "Your tracker shows 3+ rejections this week.", "es": "Tu seguimiento muestra 3 o más rechazos esta semana." },
+      "attribution_type": "paraphrased_idea",
+      "reference": "Socratic questioning",
+      "priority": 10,
+      "alternatives": ["td_james_experiment"]
+    },
+    {
+      "id": "td_james_experiment",
+      "thinker_id": "james",
+      "context": "today_rejections",
+      "topic": { "en": "Pragmatic adjustment", "es": "Ajuste pragmático" },
+      "principle": { "en": "Change one variable at a time", "es": "Cambia una variable cada vez" },
+      "message": {
+        "en": "Instead of rewriting everything after a rough week, pick one variable to test on the next five applications.",
+        "es": "En lugar de reescribirlo todo tras una semana dura, elige una sola variable para probar en las próximas cinco."
+      },
+      "explanation": {
+        "en": "Small, measurable adjustments—like tightening your target roles or leading with a different case study—reveal what works.",
+        "es": "Ajustes pequeños y medibles —como afinar tus puestos objetivo o abrir con otro caso— muestran qué funciona."
+      },
+      "why_showing": { "en": "Recent rejections suggest testing one change.", "es": "Los rechazos recientes sugieren probar un cambio." },
+      "attribution_type": "inspired_by",
+      "reference": "William James — Pragmatism",
+      "priority": 8,
+      "alternatives": ["td_socrates_rejections"]
+    },
+    {
+      "id": "td_laozi_overload",
+      "thinker_id": "laozi",
+      "context": "today_overload",
+      "topic": { "en": "Sustainable pace", "es": "Ritmo sostenible" },
+      "principle": { "en": "Do less, with more care", "es": "Haz menos, con más cuidado" },
+      "message": {
+        "en": "You have sent many applications recently. What happens if you choose two strong fits today instead of ten?",
+        "es": "Has enviado muchas candidaturas recientemente. ¿Qué pasa si hoy eliges dos buenos encajes en lugar de diez?"
+      },
+      "explanation": {
+        "en": "Volume can feel productive while draining your energy. Sustainable pacing keeps your judgment sharp.",
+        "es": "El volumen puede parecer productivo mientras agota tu energía. Un ritmo sostenible mantiene tu criterio afilado."
+      },
+      "why_showing": { "en": "Your recent application pace is high.", "es": "Tu ritmo reciente de candidaturas es alto." },
+      "attribution_type": "paraphrased_idea",
+      "reference": "Laozi — Tao Te Ching (wu wei)",
+      "priority": 10,
+      "alternatives": ["td_jobs_sayno"]
+    },
+    {
+      "id": "td_jobs_sayno",
+      "thinker_id": "jobs",
+      "context": "today_overload",
+      "topic": { "en": "Selectivity", "es": "Selectividad" },
+      "principle": { "en": "Focus means saying no", "es": "Enfocar significa decir no" },
+      "message": {
+        "en": "Skipping a weak listing is not lost progress—it is protecting your time for the roles that matter.",
+        "es": "Descartar una oferta floja no es perder el tiempo; es protegerlo para los puestos que importan."
+      },
+      "explanation": {
+        "en": "Every 'no' to a mismatch gives you more energy for a role you would genuinely be glad to get.",
+        "es": "Cada 'no' a un mal encaje te da más energía para un puesto que te alegraría conseguir."
+      },
+      "why_showing": { "en": "You are reviewing a busy week of applications.", "es": "Estás revisando una semana intensa de candidaturas." },
+      "attribution_type": "inspired_by",
+      "reference": "Steve Jobs — Focus and saying no",
+      "priority": 8,
+      "alternatives": ["td_laozi_overload"]
+    },
+    {
+      "id": "td_hireframe_steady",
+      "thinker_id": "hireframe",
+      "context": "today_steady",
+      "topic": { "en": "Steady progress", "es": "Progreso sereno" },
+      "principle": { "en": "Gates first, then fit", "es": "Primero los filtros, luego el encaje" },
+      "message": {
+        "en": "A quiet, selective search beats a noisy, exhausting one. Take one clear step today.",
+        "es": "Una búsqueda tranquila y selectiva supera a una ruidosa y agotadora. Da un paso claro hoy."
+      },
+      "explanation": {
+        "en": "Review your shortlist honestly, prepare one strong application, and close the tab when you are done.",
+        "es": "Revisa tu lista con honestidad, prepara una buena candidatura y cierra la pestaña al terminar."
+      },
+      "why_showing": { "en": "Your search is in a steady rhythm.", "es": "Tu búsqueda está en un ritmo estable." },
+      "attribution_type": "hireframe_principle",
+      "reference": "Hireframe — Steady search principle",
+      "priority": 10,
+      "alternatives": ["td_arendt_identity"]
+    },
+    {
+      "id": "td_arendt_identity",
+      "thinker_id": "arendt",
+      "context": "today_steady",
+      "topic": { "en": "Identity beyond titles", "es": "Identidad más allá del título" },
+      "principle": { "en": "You are more than your current search", "es": "Eres más que tu búsqueda actual" },
+      "message": {
+        "en": "A job is one form of activity; the craft you practice and the people you care for remain yours.",
+        "es": "Un empleo es una forma de actividad; el oficio que practicas y las personas que importan siguen siendo tuyos."
+      },
+      "explanation": {
+        "en": "Keeping space for life outside the tracker protects your perspective during long searches.",
+        "es": "Guardar espacio para la vida fuera del seguimiento protege tu perspectiva en búsquedas largas."
+      },
+      "why_showing": { "en": "A gentle reminder during your daily check-in.", "es": "Un recordatorio sereno en tu revisión diaria." },
+      "attribution_type": "inspired_by",
+      "reference": "Hannah Arendt — The Human Condition",
+      "priority": 7,
+      "alternatives": ["td_hireframe_steady"]
+    },
+    {
+      "id": "rev_james_weekly",
+      "thinker_id": "james",
+      "context": "review_reflect",
+      "topic": { "en": "Weekly reflection", "es": "Reflexión semanal" },
+      "principle": { "en": "Look at patterns, not single days", "es": "Mira los patrones, no los días sueltos" },
+      "message": {
+        "en": "Replies lag by weeks. Judge this week by what you learned and chose, not by today's inbox.",
+        "es": "Las respuestas llegan con semanas de retraso. Valora esta semana por lo que aprendiste, no por la bandeja de hoy."
+      },
+      "explanation": {
+        "en": "A weekly review turns scattered days into clear data and one calm focus for next week.",
+        "es": "Una revisión semanal convierte días sueltos en datos claros y un enfoque tranquilo para la próxima semana."
+      },
+      "why_showing": { "en": "You are in your weekly review.", "es": "Estás en tu revisión semanal." },
+      "attribution_type": "inspired_by",
+      "reference": "William James — Pragmatic reflection",
+      "priority": 10,
+      "alternatives": ["craft_montaigne_essay"]
+    }
+  ]
+}

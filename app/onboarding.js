@@ -259,6 +259,7 @@
       '<div class="opts">' + levels.map(function (l) {
         return '<button class="opt" type="button" data-act="ob-lvl" data-v="' + l[0] + '" aria-pressed="' + (lvl === l[0]) + '"><strong>' + esc(l[1]) + '</strong><small>' + esc(l[2]) + '</small></button>';
       }).join("") + '</div>' +
+      (window.HireframePhilosophy ? window.HireframePhilosophy.render("onboarding_automation", "quiet") : "") +
       '<div class="wiz-nav">' +
         '<button class="btn ghost" type="button" data-act="ob-back">' + esc(txt("Back", "Atrás")) + '</button>' +
         '<button class="btn accent" type="button" data-act="ob-next">' + esc(txt("Continue", "Continuar")) + '</button>' +

@@ -218,6 +218,7 @@
     }).join("");
 
     return addBox +
+      (window.HireframePhilosophy ? window.HireframePhilosophy.render("providers_complexity", "inline") : "") +
       renderProviderGroup(txt("Local inference providers", "Proveedores locales"), txt("Run on your own hardware. Nothing leaves your computer.", "Funcionan en tu equipo. Nada sale de tu ordenador."), locals, reg.default_provider_id) +
       renderProviderGroup(txt("External API providers", "Proveedores API externos"), txt("You supply your own API key and pay the provider directly. Never used silently as fallback.", "Usas tu propia clave API y pagas al proveedor. Nunca se usan en silencio como respaldo."), apis, reg.default_provider_id) +
       renderProviderGroup(txt("Installed CLI agents", "Agentes CLI instalados"), txt("Terminal agents with their own authentication and file/tool capabilities.", "Agentes de terminal con su propia autenticación y herramientas."), reg.default_agent_id) +
@@ -278,6 +279,7 @@
       '<div class="row-head"><div><h2>' + esc(txt("Automation", "Automatización")) + '</h2><p class="muted">' + esc(txt("Control how much Hireframe can do on its own.", "Controla cuánto puede hacer Hireframe por su cuenta.")) + '</p></div>' +
       '<button type="button" class="btn ' + (a.paused ? "accent" : "caution") + '" data-act="st-pause-all">' + esc(a.paused ? txt("Resume all agents", "Reanudar agentes") : txt("Pause all agents", "Pausar todos los agentes")) + '</button></div>' +
       '<div class="opts" style="margin-top:16px">' + lvlCards + '</div>' +
+      (window.HireframePhilosophy ? window.HireframePhilosophy.render("automation_settings", "inline") : "") +
       '<h3 class="sub-h" style="margin-top:24px">' + esc(txt("Action permissions", "Permisos por acción")) + '</h3>' +
       '<div class="table-wrap"><table class="craft-table"><tbody>' + permRows + '</tbody></table></div>' +
       '<h3 class="sub-h" style="margin-top:24px">' + esc(txt("Non-negotiable approval rules", "Reglas de aprobación obligatorias")) + '</h3>' +
