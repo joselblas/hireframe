@@ -309,7 +309,7 @@
       '<div class="table-wrap"><table class="craft-table"><tbody>' + lockedRows + '</tbody></table></div>' +
       '<h3 class="sub-h" style="margin-top:24px">' + esc(txt("Schedule & constraints", "Programación y límites")) + '</h3>' +
       '<div class="st-form"><div class="grid">' +
-        '<label><span>' + esc(txt("Daily run time", "Hora diaria")) + '</span><input id="stAutoTime" type="time" value="' + esc(c.daily_time || "08:30") + '"></label>' +
+        '<label><span>' + esc(txt("Daily run time", "Hora diaria")) + ' <span class="tag">' + esc(a.schedule_time_source === "workspace" ? txt("Saved in workspace", "Guardado en espacio") : a.schedule_time_source === "inherited_global" ? txt("Inherited from global config", "Heredado de config global") : txt("Default", "Por defecto")) + '</span></span><input id="stAutoTime" type="time" value="' + esc(c.daily_time || "08:30") + '"></label>' +
         '<label><span>' + esc(txt("Min relevance score (1–5)", "Puntuación mínima (1–5)")) + '</span><input id="stAutoMinScore" type="number" step="0.1" min="1" max="5" value="' + esc(c.min_score_threshold || 3.5) + '"></label>' +
         '<label><span>' + esc(txt("Max daily applications", "Máx. candidaturas al día")) + '</span><input id="stAutoMaxApps" type="number" min="1" max="50" value="' + esc(c.max_daily_applications || 5) + '"></label>' +
         '<label><span>' + esc(txt("OS Scheduler", "Programador del sistema")) + '</span><span>' + esc(a.scheduler_status || "off") + '</span></label>' +

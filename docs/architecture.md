@@ -81,3 +81,16 @@ flowchart TD
 - **Safe CLI for Claude & external agents:** `python3 scripts/hireframe.py tracker <fingerprint|add|update>` (`scripts/tracker_cli.py`) shares the exact same `fcntl.flock` protocol, preserves existing CSV columns/history, and rejects ambiguous matches (`exit 3`) or stale fingerprints (`exit 2`). Direct filesystem edits to `tracker.csv` by agents are prohibited.
 - **Workspace versioning:** `settings.json` supports an optional, backward-compatible `workspace_version` field (`1` when saved). Its absence never triggers automatic migrations or alters existing data.
 - **LIVE vs DEV separation:** Development, tests, and QA must run against an isolated DEV copy (`--data ~/Documents/CV/hireframe-dev` or `HIREFRAME_DATA`), never against the LIVE workspace.
+
+## Configuration Ownership & Precedence
+
+| Store | Owner / Scope | Authoritative Keys |
+|---|---|---|
+| `~/.config/hireframe/config` | Machine-level defaults | `DATA_DIR`, `PRIVACY` (`local-only` \| `cloud-ok`), `LANG`, `TOP_N`, `NOTIFY`, `DAILY_TIME` (fallback), `PHILOSOPHY` (fallback) |
+| `<DATA_DIR>/settings.json` | Workspace UI preferences | `philosophy`, `avoid`, `onboarding_completed`, `workspace_version` |
+| `~/.config/hireframe/providers.json` | AI provider registry | Provider endpoints, models, `default_provider_id`, `default_agent_id` (secrets live in OS Keychain / secrets store, never duplicated) |
+| `<DATA_DIR>/automation.json` | Workspace automation | `level`, `paused`, `permissions`, `constraints.daily_time`, `explicitly_configured` |
+
+- **Precedence:** Explicit workspace setting > global `~/.config/hireframe/config` fallback > built-in default.
+- **No silent persistence:** Inherited global values (such as `DAILY_TIME` when `automation.json` is absent) are shown with their source (`inherited_global` vs `workspace` vs `default`) and are never silently written into `automation.json` or back into `~/.config/hireframe/config`.
+- **Backward compatibility:** Unknown keys in `profile.yml` and `settings.json` are preserved; missing `automation.json` or `workspace_version` never triggers automatic migration.

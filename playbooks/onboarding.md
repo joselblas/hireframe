@@ -16,7 +16,7 @@ Ask which language they want to work in. Use it for every message.
 
 ## 1. Facts (playbooks/start.md)
 
-Run the setup interview in `start.md`. If they have a CV, read it first and propose each section for confirmation. Write `career-context.md` and `profile.yml` directly in the private folder (you can, here; Claude on the web cannot, which is why `start.md` asks for downloads). Use the tracker header that is already in `tracker.csv`. Never replace that file.
+Run the setup interview in `start.md`. If they have a CV, read it first and propose each section for confirmation. Save confirmed updates to `career-context.md` and `profile.yml` through the safe locked mechanism (`profile_store.save_profile()` / `PUT /api/profile` with `expected_fingerprints`, or Hireframe Settings > Profile) so unknown `profile.yml` keys, existing sections, and non-empty fields are preserved (never overwrite directly with raw file writes). Use `python3 scripts/hireframe.py tracker ...` for any tracker operation, and never replace `tracker.csv`.
 
 Log: `hireframe log "facts written" "career-context.md, profile.yml" --actor <your name>` or add a row to `activity.csv`.
 

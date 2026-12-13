@@ -126,6 +126,7 @@ def load_automation(data_dir):
     p = Path(data_dir) / "automation.json"
     base = _default_automation()
     base["explicitly_configured"] = p.exists()
+    ws_daily_time = None
     if p.exists():
         try:
             raw = json.loads(p.read_text(encoding="utf-8"))
@@ -140,61 +141,73 @@ def load_automation(data_dir):
                             base["permissions"][k] = v
                 if isinstance(raw.get("constraints"), dict):
                     base["constraints"].update(raw["constraints"])
+                    if raw["constraints"].get("daily_time"):
+                        ws_daily_time = str(raw["constraints"]["daily_time"])[:5]
         except (OSError, ValueError, TypeError):
             pass
+    cfg = hfcore.read_config()
+    if ws_daily_time:
+        base["schedule_time_source"] = "workspace"
+        base["effective_daily_time"] = ws_daily_time
+    elif cfg.get("DAILY_TIME"):
+        base["schedule_time_source"] = "inherited_global"
+        base["effective_daily_time"] = str(cfg["DAILY_TIME"])[:5]
+        base["constraints"]["daily_time"] = base["effective_daily_time"]
+    else:
+        base["schedule_time_source"] = "default"
+        base["effective_daily_time"] = "08:30"
     for a in LOCKED_APPROVAL_ACTIONS:
         base["permissions"][a] = "explicit_approval"
     return base
 
 
 def save_automation(data_dir, payload):
-    cur = load_automation(data_dir)
-    if "level" in payload:
-        try:
-            lvl = int(payload["level"])
-            if lvl in AUTOMATION_LEVELS:
-                cur["level"] = lvl
-                if payload.get("apply_level_defaults"):
-                    for k, v in DEFAULT_PERMISSIONS_BY_LEVEL[lvl].items():
+    ap = Path(data_dir) / "automation.json"
+    with hfcore.locked_file(ap):
+        cur = load_automation(data_dir)
+        if "level" in payload:
+            try:
+                lvl = int(payload["level"])
+                if lvl in AUTOMATION_LEVELS:
+                    cur["level"] = lvl
+                    if payload.get("apply_level_defaults"):
+                        for k, v in DEFAULT_PERMISSIONS_BY_LEVEL[lvl].items():
+                            cur["permissions"][k] = v
+            except (TypeError, ValueError):
+                pass
+        if "paused" in payload:
+            cur["paused"] = bool(payload["paused"])
+        if isinstance(payload.get("permissions"), dict):
+            for k in CONFIGURABLE_ACTIONS:
+                if k in payload["permissions"]:
+                    v = payload["permissions"][k]
+                    if v in ("automatic", "ask", "disabled"):
                         cur["permissions"][k] = v
-        except (TypeError, ValueError):
-            pass
-    if "paused" in payload:
-        cur["paused"] = bool(payload["paused"])
-    if isinstance(payload.get("permissions"), dict):
-        for k in CONFIGURABLE_ACTIONS:
-            if k in payload["permissions"]:
-                v = payload["permissions"][k]
-                if v in ("automatic", "ask", "disabled"):
-                    cur["permissions"][k] = v
-    # Enforce non-negotiable approval rules regardless of input
-    for a in LOCKED_APPROVAL_ACTIONS:
-        cur["permissions"][a] = "explicit_approval"
-    if isinstance(payload.get("constraints"), dict):
-        c = payload["constraints"]
-        if c.get("search_frequency") in ("daily", "weekdays", "manual"):
-            cur["constraints"]["search_frequency"] = c["search_frequency"]
-        if c.get("daily_time"):
-            cur["constraints"]["daily_time"] = str(c["daily_time"])[:5]
-        if "min_score_threshold" in c:
-            try:
-                cur["constraints"]["min_score_threshold"] = max(1.0, min(5.0, float(c["min_score_threshold"])))
-            except (TypeError, ValueError):
-                pass
-        if "max_daily_applications" in c:
-            try:
-                cur["constraints"]["max_daily_applications"] = max(1, min(50, int(c["max_daily_applications"])))
-            except (TypeError, ValueError):
-                pass
-    _write_atomic(Path(data_dir) / "automation.json", json.dumps(cur, indent=2) + "\n")
-    cur["explicitly_configured"] = True
-    if cur["constraints"].get("daily_time"):
-        cfg = hfcore.read_config()
-        if cfg.get("DAILY_TIME") != cur["constraints"]["daily_time"]:
-            cfg["DAILY_TIME"] = cur["constraints"]["daily_time"]
-            hfcore.write_config(cfg)
-    hfcore.log(data_dir, "dashboard", "automation updated", "level=%d paused=%s" % (cur["level"], cur["paused"]), "automation.json")
-    return cur
+        # Enforce non-negotiable approval rules regardless of input
+        for a in LOCKED_APPROVAL_ACTIONS:
+            cur["permissions"][a] = "explicit_approval"
+        if isinstance(payload.get("constraints"), dict):
+            c = payload["constraints"]
+            if c.get("search_frequency") in ("daily", "weekdays", "manual"):
+                cur["constraints"]["search_frequency"] = c["search_frequency"]
+            if c.get("daily_time"):
+                cur["constraints"]["daily_time"] = str(c["daily_time"])[:5]
+                cur["schedule_time_source"] = "workspace"
+                cur["effective_daily_time"] = cur["constraints"]["daily_time"]
+            if "min_score_threshold" in c:
+                try:
+                    cur["constraints"]["min_score_threshold"] = max(1.0, min(5.0, float(c["min_score_threshold"])))
+                except (TypeError, ValueError):
+                    pass
+            if "max_daily_applications" in c:
+                try:
+                    cur["constraints"]["max_daily_applications"] = max(1, min(50, int(c["max_daily_applications"])))
+                except (TypeError, ValueError):
+                    pass
+        _write_atomic(ap, json.dumps(cur, indent=2) + "\n")
+        cur["explicitly_configured"] = True
+        hfcore.log(data_dir, "dashboard", "automation updated", "level=%d paused=%s" % (cur["level"], cur["paused"]), "automation.json")
+        return cur
 
 
 def _slug(s):

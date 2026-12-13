@@ -64,6 +64,9 @@ def get_workspace_state(data_dir):
         except (OSError, ValueError):
             pass
     completed_flag = bool(sjson.get("onboarding_completed", False))
+    eff_cfg = hfcore.settings(data_dir, hfcore.read_config())
+    phil_effective = eff_cfg.get("PHILOSOPHY", "auto")
+    phil_source = "workspace" if sjson.get("philosophy") else "global_default"
     inferred_existing = bool(rows or pending_props or prof_sources)
 
     missing_fields = []
@@ -145,6 +148,10 @@ def get_workspace_state(data_dir):
     return {
         "folder_name": data_dir.name,
         "workspace_version": sjson.get("workspace_version"),
+        "philosophy": {
+            "effective": phil_effective,
+            "source": phil_source,
+        },
         "experience_state": exp_state,
         "onboarding": {
             "status": ob_status,
