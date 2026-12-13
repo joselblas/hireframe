@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0 - Onboarding, Settings & Automation Architecture
+
+- **Progressive onboarding:** 5-step guided setup (`#onboarding`) covering Welcome, Job-search profile, optional AI configuration (local models, external APIs, or CLI agents), Automation preferences, and Review & finish.
+- **Settings hub:** 7-section Settings (`#settings`) for General, Profile, AI Providers (with workflow routing and connection testing), Browser & Agents, Automation, Usage & Costs, and Privacy & Security.
+- **Provider abstraction & Keychain storage:** Multi-provider registry (`scripts/providers.py`), Google Gemini API support (`scripts/llm.py`), OS-native Keychain/Secret Service credential storage (`scripts/secrets_store.py`), and strict no-silent-paid-fallback routing.
+- **Automation & transparency:** 4 automation levels with locked non-negotiable approval rules (`scripts/automation.py`) and honest execution/cost telemetry (`scripts/usage.py`).
+
 ## 0.2.4 - Today screen improvements
 
 - **Dynamic headline & layout:** Today's headline reflects `today.json` and pending follow-ups, with cards reordered by actionability (jobs/empty state, compact Follow-ups due, Dreams, collapsible Point of view, and setup chat when needed).
