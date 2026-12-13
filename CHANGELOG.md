@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.0 - Contextual Philosophy Experience
+
+- **Philosophical presence:** Replaced static philosophy boxes with `app/philosophy.js` and `app/philosophy-voices.json`, featuring minimalist editorial SVG portraits, honest attribution labels (`inspired_by`, `paraphrased_idea`, `hireframe_principle`), and four adaptive visual layouts (`conversational`, `inline`, `editorial`, `quiet`).
+- **Design & philosophical voices:** Integrated Donald Norman, Jakob Nielsen, Steve Krug, Alan Cooper, and Steve Jobs alongside Socrates, Epictetus, Hannah Arendt, William James, Michel de Montaigne, Laozi, and Hireframe's own principles.
+- **Organic workflow integration:** Context-triggered interventions in Today, Steady, Craft, Follow-ups, Onboarding, and Settings (Automation & AI Providers), with `Read more`, `Another perspective`, `Why this?`, `Save`, and 7-day `Dismiss` cooldowns.
+
 ## 0.4.0 - Efficiency Engine
 
 - **Context engineering:** Task-specific context profiles (`scripts/context_engine.py`) with size budgeting, job text deduplication, and strict preservation of verified facts and `Do not claim` constraints.
