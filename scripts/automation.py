@@ -418,18 +418,40 @@ class TaskManager:
                 slug = _slug(company + "-" + role)
                 draft_path = cv_dir / ("%s-draft.md" % slug)
                 u = {}
+                cmet = {}
+                cache_hit = False
                 if prov:
-                    prompt = (
-                        "Draft a concise tailored CV headline, 3-sentence summary, and a short cover note for %s at %s.\n"
-                        "Use ONLY the confirmed facts below. Never invent numbers, dates, or skills.\nFACTS:\n%s\n\nJOB:\n%s"
-                        % (role, company, facts[:6000], text[:3000])
-                    )
-                    draft_txt, u = llm.ask_with_usage(prompt, cfg=cfg, max_tokens=700, provider_obj=prov)
+                    cs = cache_store.CacheStore(data_dir)
+                    sig = cache_store.profile_signature(data_dir)
+                    ckey = {
+                        "company": company,
+                        "role": role,
+                        "url": cache_store.normalize_url(params.get("url") or ""),
+                        "text": text[:3000],
+                        "provider": pname,
+                        "model": pmodel,
+                    }
+                    cached = cs.get("cv_adaptation", ckey, config_sig=sig)
+                    if isinstance(cached, dict) and cached.get("draft_txt"):
+                        draft_txt = cached["draft_txt"]
+                        cmet = cached.get("metrics") or {}
+                        cache_hit = True
+                    else:
+                        ctx = context_engine.build_context(
+                            "cv_adaptation",
+                            data_dir,
+                            job={"company": company, "role": role, "location": params.get("location") or "", "text": text},
+                        )
+                        cmet = ctx["metrics"]
+                        draft_txt, u = llm.ask_with_usage(ctx["user"], system=ctx["system"], cfg=cfg, max_tokens=700, provider_obj=prov)
+                        if not draft_txt or not str(draft_txt).strip():
+                            raise RuntimeError("Empty draft returned by provider.")
+                        cs.put("cv_adaptation", ckey, {"draft_txt": draft_txt, "metrics": cmet}, config_sig=sig, provider=pname, model=pmodel)
                 else:
                     draft_txt = "# Application draft: %s — %s\n\nName: %s\nEmail: %s\nLocation: %s\nHeadline: %s\n\n(No AI provider configured; edit this draft manually from career-context.md.)\n" % (
                         company, role, prof.get("name") or "[missing]", prof.get("email") or "[missing]", prof.get("location") or "[missing]", prof.get("headline") or ""
                     )
-                draft_path.write_text(draft_txt, encoding="utf-8")
+                _write_atomic(draft_path, draft_txt)
                 fact_warnings = cv_factcheck.check(draft_txt, facts) if hasattr(cv_factcheck, "check") and facts else []
                 res = {
                     "checkpoint": "explicit_approval_required",
@@ -437,23 +459,30 @@ class TaskManager:
                     "draft_file": str(draft_path.relative_to(data_dir)),
                     "missing_fields": missing_fields,
                     "fact_warnings": fact_warnings,
+                    "cache_hit": cache_hit,
                     "preview": draft_txt[:1200],
                     "message": "Draft saved. Review everything and submit manually in your browser.",
                 }
                 self._update(tid, status="paused_for_approval", completed_at=datetime.now().strftime("%Y-%m-%d %H:%M:%S"), result=res)
                 usage.record_execution(data_dir, {
-                    "task": "Prepare application: %s (%s)" % (role, company),
+                    "task": "Prepare application%s: %s (%s)" % (" (cached)" if cache_hit else "", role, company),
                     "workflow": workflow,
                     "provider_id": pid,
-                    "provider_name": pname,
-                    "integration_type": ptype,
+                    "provider_name": "cache" if cache_hit else pname,
+                    "integration_type": "none" if cache_hit else ptype,
                     "model": pmodel,
                     "status": "paused_for_approval",
+                    "cache_hit": cache_hit,
                     "duration_ms": u.get("duration_ms") or int((time.monotonic() - t0) * 1000),
+                    "retries": u.get("retries", 0),
                     "input_tokens": u.get("input_tokens"),
                     "output_tokens": u.get("output_tokens"),
                     "cached_tokens": u.get("cached_tokens"),
                     "usage_source": u.get("usage_source", "unavailable"),
+                    "context_chars_raw": cmet.get("raw_chars"),
+                    "context_chars_sent": cmet.get("sent_chars"),
+                    "routing_policy": routed.get("policy", ""),
+                    "prompt_version": context_engine.PROMPT_VERSION,
                     "files_affected": [str(draft_path.relative_to(data_dir))],
                     "summary": "Draft ready; paused before submit for explicit user approval",
                 })

@@ -9,6 +9,7 @@ verified user facts in required sections or 'Do not claim' constraints.
 import re
 from pathlib import Path
 
+import career_parser
 import hfcore
 
 PROMPT_VERSION = "2026-12-v1"
@@ -87,21 +88,8 @@ def estimate_tokens(text):
 
 
 def parse_career_sections(text):
-    """Parse career-context.md by ## headings, preserving provenance."""
-    sections = {}
-    cur = "_header"
-    buf = []
-    for line in str(text or "").splitlines():
-        m = re.match(r"^##\s+(.*)$", line.strip())
-        if m:
-            sections[cur] = "\n".join(buf).strip()
-            cur = m.group(1).strip().lower()
-            buf = [line]
-        else:
-            buf.append(line)
-    if buf:
-        sections[cur] = "\n".join(buf).strip()
-    return sections
+    """Parse career-context.md using the shared tolerant section parser."""
+    return career_parser.parse_career_sections(text)
 
 
 def clean_job_text(text, max_chars=2800):

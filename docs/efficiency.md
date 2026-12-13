@@ -4,15 +4,17 @@ The Efficiency Engine (`v0.4.0+`) maximizes useful work per token and per unit o
 
 ## Components
 
-1. **Context Engineering (`scripts/context_engine.py`)**
-   - Defines 8 task-specific context profiles: `job_analysis`, `job_matching`, `company_research`, `cv_adaptation`, `cover_letter`, `application_answers`, `interview_prep`, and `career_strategy`.
-   - Parses `career-context.md` by `##` headings and includes only the required and optional sections that fit the profile's character budget (`max_chars`).
-   - Deduplicates repeated lines in job descriptions (`clean_job_text`) and preserves `Do not claim` constraints and verified facts.
+1. **Shared Career-Section Parser & Context Engineering (`scripts/career_parser.py`, `scripts/context_engine.py`)**
+   - `career_parser.py` is shared by `profile_store.py` and `context_engine.py`, recognizing Markdown (`#`, `##`), bold (`**Heading**`), and plain-text section headings in English and Spanish (merging multi-block aliases such as `Skills and tools` + `Tools`).
+   - `context_engine.py` defines 8 task-specific context profiles: `job_analysis`, `job_matching`, `company_research`, `cv_adaptation`, `cover_letter`, `application_answers`, `interview_prep`, and `career_strategy`.
+   - Includes only required and optional sections that fit the profile's character budget (`max_chars`), deduplicates repeated lines in job descriptions (`clean_job_text`), and always preserves `Do not claim` constraints.
+   - Used by `scout_feeds.py` (`job_matching`), `automation.py` `analyze_job` (`job_analysis`), and `automation.py` `prepare_application` (`cv_adaptation`).
 
 2. **Exact Caching & URL Normalization (`scripts/cache_store.py`)**
    - `normalize_url()` lowercases scheme/host and strips tracking query parameters (`utm_*`, `ref`, `fbclid`, `gclid`, `gh_src`, `lever-source`, `trk`, `source`).
-   - Stores results in `<DATA_DIR>/cache/efficiency-cache.json` (max 500 entries, LRU eviction, 7-day TTL) keyed by SHA-256 over task, normalized payload, `profile_signature(data_dir)`, and `PROMPT_VERSION`.
-   - Automatically invalidates when `profile.yml` or `career-context.md` changes. Never caches consequential actions (`submit_application`, `send_message`, `create_account`, `make_payment`).
+   - Stores results in `<DATA_DIR>/cache/efficiency-cache.json` (max 500 entries, LRU eviction, 7-day TTL) keyed by SHA-256 over task, normalized payload (including job identity, normalized URL, provider, and model), `profile_signature(data_dir)`, and `PROMPT_VERSION`.
+   - Automatically invalidates when `profile.yml` or `career-context.md` changes. Never caches failed/empty outputs or consequential actions (`submit_application`, `send_message`, `create_account`, `make_payment`).
+   - `prepare_application` still runs `cv_factcheck` and pauses at `paused_for_approval` on both cache misses and cache hits.
 
 3. **Intelligent Task Router (`scripts/router.py`)**
    - Routes deterministic tasks (`url_normalization`, `deduplication`, `gate_filtering`) to code, never to an LLM.

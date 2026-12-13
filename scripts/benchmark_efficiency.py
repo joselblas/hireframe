@@ -63,6 +63,45 @@ def run_benchmark():
         print("Efficiency Engine:  %d model calls, %d chars sent (%.1f%% reduction)" % (eff_calls, eff_chars, char_red))
         print("Avoided calls:      %d pre-filtered, %d cache hits" % (prefiltered, cache_hits))
 
+        # Scenario 2: Realistic plain-text headings career-context.md + cv_adaptation
+        plain_cc = (
+            "Career context (source of truth)\n\n"
+            "Basics\nName: Alex Rivera\nHeadline: Staff Product Designer\nLocation: Madrid, Spain\n\n"
+            "Professional summary\n12 years designing B2B developer tools and design systems.\n\n"
+            "Skills and tools\n- Design Systems, Figma, Prototyping, Accessibility\n\n"
+            "Tools\n- Storybook, CSS Tokens\n\n"
+            "Employment history\n" + ("Northstar Labs — Staff Product Designer (2022-2026)\n- Led design system across 12 squads.\n" * 45) + "\n"
+            "Portfolio and case studies\n" + ("Case study: unified token architecture.\n" * 30) + "\n"
+            "Work preferences\nRemote only in EU/UK.\n\n"
+            "Gaps and sensitive items\n6-month sabbatical in 2021.\n\n"
+            "Do not claim\n- Never claim Kubernetes or Rust\n"
+        )
+        (data / "career-context.md").write_text(plain_cc, encoding="utf-8")
+        sig_plain = cache_store.profile_signature(data)
+        job_a = {"company": "Northstar", "role": "Staff Product Designer", "url": "https://example.com/a?utm_source=x", "location": "Remote", "text": "Design Systems, Figma, Accessibility.\n" * 15}
+        job_b = {"company": "Cedar", "role": "Design Lead", "url": "https://example.com/b", "location": "Remote", "text": "Design Systems, Prototyping.\n" * 15}
+
+        naive_cv_chars = len(plain_cc[:6000]) + len(job_a["text"][:3000])
+        ctx_cv = context_engine.build_context("cv_adaptation", data, job=job_a)
+        m = ctx_cv["metrics"]
+        has_dnc = "Never claim Kubernetes or Rust" in ctx_cv["user"]
+        has_basics = "Alex Rivera" in ctx_cv["user"]
+
+        key_a = {"company": job_a["company"], "role": job_a["role"], "url": cache_store.normalize_url(job_a["url"]), "text": job_a["text"][:3000]}
+        key_b = {"company": job_b["company"], "role": job_b["role"], "url": cache_store.normalize_url(job_b["url"]), "text": job_b["text"][:3000]}
+        miss_a = cs.get("cv_adaptation", key_a, config_sig=sig_plain) is None
+        cs.put("cv_adaptation", key_a, {"draft_txt": "Draft A"}, config_sig=sig_plain)
+        hit_a = cs.get("cv_adaptation", key_a, config_sig=sig_plain) is not None
+        sep_b = cs.get("cv_adaptation", key_b, config_sig=sig_plain) is None
+        (data / "career-context.md").write_text(plain_cc + "\n- Added skill: Motion\n", encoding="utf-8")
+        inv_a = cs.get("cv_adaptation", key_a, config_sig=cache_store.profile_signature(data)) is None
+
+        print("\nPlain-text cv_adaptation:")
+        print("  Naive raw:        %d chars (~%d est. tokens)" % (naive_cv_chars, context_engine.estimate_tokens("x" * naive_cv_chars)))
+        print("  Context Engine:   %d chars (~%d est. tokens), sections=%s" % (m["sent_chars"], m["est_tokens_sent"], m["sections_included"]))
+        print("  Retained facts:   basics=%s do_not_claim=%s" % (has_basics, has_dnc))
+        print("  Cache lifecycle:  miss=%s hit=%s job_sep=%s profile_invalidation=%s" % (miss_a, hit_a, sep_b, inv_a))
+
 
 if __name__ == "__main__":
     run_benchmark()

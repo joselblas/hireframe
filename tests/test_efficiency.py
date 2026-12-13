@@ -99,6 +99,124 @@ class EfficiencyTests(unittest.TestCase):
         self.assertEqual(scorer, "rough-prefilter")
         self.assertLess(score, 2.2)
 
+    def test_shared_parser_markdown_plain_bold_and_spanish_aliases(self):
+        import career_parser
+        md_text = (
+            "# Career context (source of truth)\n\n"
+            "Basics\nName: Alex Rivera\n\n"
+            "**Resumen profesional**\n10 años en diseño de producto.\n\n"
+            "Skills and tools\n- Figma, SQL\n\n"
+            "Tools\n- Storybook\n\n"
+            "## Custom Notes\nKeep me.\n\n"
+            "No afirmar\n- Never claim Rust\n"
+        )
+        secs = career_parser.parse_career_sections(md_text)
+        self.assertIn("basics", secs)
+        self.assertIn("profile summary", secs)
+        self.assertIn("Figma, SQL", secs["skills"])
+        self.assertIn("Storybook", secs["skills"])
+        self.assertIn("custom notes", secs)
+        self.assertIn("Never claim Rust", secs["do not claim"])
+
+    def test_context_engine_plain_text_preserves_do_not_claim_and_budgets(self):
+        plain = (
+            "Career context\n\n"
+            "Basics\nName: Alex Rivera\n\n"
+            "Skills and tools\n- Design Systems, Figma\n\n"
+            "Employment history\n" + ("Acme — Lead Designer\n- Shipped tokens.\n" * 120) + "\n"
+            "Do not claim\n- Never claim Kubernetes\n"
+        )
+        (self.data / "career-context.md").write_text(plain, encoding="utf-8")
+        (self.data / "profile.yml").write_text("target_roles:\n  - Staff Designer\n", encoding="utf-8")
+        ctx = context_engine.build_context("job_matching", self.data, job={"company": "Beta", "role": "Staff Designer", "text": "Design Systems."})
+        self.assertIn("Never claim Kubernetes", ctx["user"])
+        self.assertIn("do not claim", ctx["metrics"]["sections_included"])
+        self.assertLess(ctx["metrics"]["sent_chars"], ctx["metrics"]["raw_chars"])
+
+    def test_prepare_application_context_cache_factcheck_and_approval(self):
+        import threading
+        from unittest import mock
+        import automation, cv_factcheck, llm
+
+        (self.data / "career-context.md").write_text(
+            "Basics\nName: Alex Rivera\nContact email: alex@example.com\nLocation: Madrid\n\n"
+            "Skills and tools\n- Figma\n\n"
+            "Employment history\nAcme (2022-2025)\n\n"
+            "Do not claim\n- Rust\n",
+            encoding="utf-8",
+        )
+        (self.data / "profile.yml").write_text("target_roles:\n  - Staff Designer\n", encoding="utf-8")
+        providers.upsert_provider({"id": "ollama-1", "template": "ollama", "provider": "ollama", "type": "local", "model": "qwen3:14b", "make_default": True, "enabled": True}, sync_config=False)
+
+        calls = []
+        def fake_ask(user, system="", **kw):
+            calls.append((user, system))
+            return "# Tailored Draft\nAlex Rivera — Figma designer.", {"duration_ms": 12, "input_tokens": 50, "output_tokens": 20, "usage_source": "provider_reported"}
+
+        tm = automation.TaskManager()
+        with mock.patch.object(llm, "ask_with_usage", side_effect=fake_ask), \
+             mock.patch.object(cv_factcheck, "check", return_value=["flag: check date"], create=True) as mock_fc:
+            # 1. Cache miss
+            t1 = tm.start_task(self.data, "prepare_application", {"company": "Alpha", "role": "Designer", "url": "https://example.com/j1?utm_source=x", "text": "Figma role."})
+            for _ in range(50):
+                st1 = next(x for x in tm.list_tasks() if x["id"] == t1["id"])
+                if st1["status"] != "running":
+                    break
+                threading.Event().wait(0.02)
+            self.assertEqual(st1["status"], "paused_for_approval")
+            self.assertEqual(st1["result"]["action_blocked"], "submit_application")
+            self.assertFalse(st1["result"]["cache_hit"])
+            self.assertEqual(len(calls), 1)
+            self.assertIn("cv_adaptation", calls[0][1])
+
+            # 2. Cache hit (same job, different tracking param) — must still run cv_factcheck
+            t2 = tm.start_task(self.data, "prepare_application", {"company": "Alpha", "role": "Designer", "url": "https://example.com/j1?ref=hn", "text": "Figma role."})
+            for _ in range(50):
+                st2 = next(x for x in tm.list_tasks() if x["id"] == t2["id"])
+                if st2["status"] != "running":
+                    break
+                threading.Event().wait(0.02)
+            self.assertEqual(st2["status"], "paused_for_approval")
+            self.assertTrue(st2["result"]["cache_hit"])
+            self.assertEqual(len(calls), 1)
+            self.assertEqual(mock_fc.call_count, 2)
+
+            # 3. Different job does NOT reuse cached result
+            t3 = tm.start_task(self.data, "prepare_application", {"company": "Beta", "role": "Lead", "url": "https://example.com/j2", "text": "Figma role."})
+            for _ in range(50):
+                st3 = next(x for x in tm.list_tasks() if x["id"] == t3["id"])
+                if st3["status"] != "running":
+                    break
+                threading.Event().wait(0.02)
+            self.assertFalse(st3["result"]["cache_hit"])
+            self.assertEqual(len(calls), 2)
+
+            # 4. Profile change invalidates cache
+            (self.data / "career-context.md").write_text(
+                (self.data / "career-context.md").read_text(encoding="utf-8") + "\n- Prototyping\n",
+                encoding="utf-8",
+            )
+            t4 = tm.start_task(self.data, "prepare_application", {"company": "Alpha", "role": "Designer", "url": "https://example.com/j1", "text": "Figma role."})
+            for _ in range(50):
+                st4 = next(x for x in tm.list_tasks() if x["id"] == t4["id"])
+                if st4["status"] != "running":
+                    break
+                threading.Event().wait(0.02)
+            self.assertFalse(st4["result"]["cache_hit"])
+            self.assertEqual(len(calls), 3)
+
+        # 5. Failed/empty LLM output is NOT cached
+        with mock.patch.object(llm, "ask_with_usage", return_value=("", {"duration_ms": 5})):
+            t5 = tm.start_task(self.data, "prepare_application", {"company": "Gamma", "role": "PM", "url": "https://example.com/j3", "text": "PM role."})
+            for _ in range(50):
+                st5 = next(x for x in tm.list_tasks() if x["id"] == t5["id"])
+                if st5["status"] != "running":
+                    break
+                threading.Event().wait(0.02)
+            self.assertEqual(st5["status"], "error")
+            cs = cache_store.CacheStore(self.data)
+            self.assertIsNone(cs.get("cv_adaptation", {"company": "Gamma", "role": "PM", "url": "https://example.com/j3", "text": "PM role.", "provider": "Ollama", "model": "qwen3:14b"}, config_sig=cache_store.profile_signature(self.data)))
+
 
 if __name__ == "__main__":
     unittest.main()

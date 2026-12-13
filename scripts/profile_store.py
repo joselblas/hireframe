@@ -11,6 +11,7 @@ import tempfile
 from datetime import date
 from pathlib import Path
 
+import career_parser
 import hfcore
 
 
@@ -161,17 +162,13 @@ def _extract_basics(text):
 
     for raw in text.splitlines():
         line = raw.strip()
-        m_sec = re.match(r"^##\s+(.*)$", line)
-        if m_sec:
-            sec = m_sec.group(1).strip().lower()
-            if sec not in known_secs and sec not in out["extraction_meta"]["unrecognized_sections"]:
-                out["extraction_meta"]["unrecognized_sections"].append(m_sec.group(1).strip())
+        m_head = career_parser.match_heading(line)
+        if m_head:
+            canon, raw_title, is_known = m_head
+            sec = canon
+            if not is_known and raw_title not in out["extraction_meta"]["unrecognized_sections"]:
+                out["extraction_meta"]["unrecognized_sections"].append(raw_title)
             continue
-        if line and not line.startswith(("#", "-", "*")) and ":" not in line and len(line) <= 50:
-            plain_sec = re.sub(r"[*_`]+", "", line).strip().lower()
-            if plain_sec in known_secs:
-                sec = plain_sec
-                continue
         if sec in basics_secs and ":" in line and not line.startswith(("#", "http://", "https://")):
             k, v = line.split(":", 1)
             ck = _clean_key(k)
