@@ -12,6 +12,7 @@ Security model and honest limitations:
   Therefore, this runner fails closed for any agent that cannot enforce
   tool-disabled, non-interactive text-only execution via CLI flags.
 """
+import math
 import os
 import shutil
 import signal
@@ -23,7 +24,10 @@ from pathlib import Path
 
 ALLOWED_MODES = ("text_only",)
 DEFAULT_TIMEOUT_SEC = 120
+MAX_TIMEOUT_SEC = 600
 MAX_OUTPUT_BYTES = 256 * 1024  # 256 KiB per stream
+MAX_OUTPUT_BYTES_LIMIT = 1024 * 1024  # 1 MiB hard upper bound
+MAX_PROMPT_BYTES = 256 * 1024  # 256 KiB hard upper bound
 
 SAFE_ENV_KEYS = (
     "PATH",
@@ -52,7 +56,7 @@ AGENT_CONTRACTS = {
         "modes": ("text_only",),
         "restrictions_enforceable": True,
         "prompt_via": "stdin",
-        "version_assumption": "Claude Code CLI >= 2.1.x (--print, --tools \"\", --strict-mcp-config, --disable-slash-commands, --permission-prompts none)",
+        "version_assumption": "Claude Code CLI >= 2.1.x (--print, --bare, --no-session-persistence, --tools \"\", --strict-mcp-config, --disable-slash-commands, --permission-prompts none)",
         "unsupported_reason": "",
     },
     "gemini": {
@@ -133,6 +137,8 @@ def _build_argv(agent_key, exe_path, mode):
         return [
             exe_path,
             "--print",
+            "--bare",
+            "--no-session-persistence",
             "--tools",
             "",
             "--strict-mcp-config",
@@ -215,22 +221,43 @@ def _err(agent_id, mode, error_code, message, duration_ms=0, exit_code=None, std
     }
 
 
-def run_agent_prompt(agent_id, prompt, mode="text_only", timeout=DEFAULT_TIMEOUT_SEC, cancel_event=None, config=None):
+def _write_stdin(stream, payload_bytes):
+    """Write prompt bytes in chunks on a daemon thread, ignoring broken pipes."""
+    try:
+        view = memoryview(payload_bytes)
+        for off in range(0, len(view), 16384):
+            stream.write(view[off:off + 16384])
+            stream.flush()
+    except OSError:
+        pass
+    finally:
+        try:
+            stream.close()
+        except OSError:
+            pass
+
+
+def run_agent_prompt(agent_id, prompt, mode="text_only", timeout=DEFAULT_TIMEOUT_SEC, cancel_event=None, config=None, _executable_override=None):
     """Execute a restricted non-interactive prompt on a supported CLI agent."""
     t0 = time.monotonic()
     if config is not None and not isinstance(config, dict):
         return _err(str(agent_id or ""), str(mode or ""), "invalid_config", "config must be a dict or None.")
     cfg = config or {}
+    if "executable" in cfg:
+        return _err(str(agent_id or ""), str(mode or ""), "invalid_config", "executable override is not permitted in config.")
     if not isinstance(prompt, str) or not prompt.strip():
         return _err(str(agent_id or ""), str(mode or ""), "invalid_config", "prompt must be a non-empty string.")
-    if not isinstance(timeout, (int, float)) or timeout <= 0:
-        return _err(str(agent_id or ""), str(mode or ""), "invalid_config", "timeout must be a positive number.")
+    prompt_bytes = prompt.encode("utf-8")
+    if len(prompt_bytes) > MAX_PROMPT_BYTES:
+        return _err(str(agent_id or ""), str(mode or ""), "invalid_config", "prompt exceeds MAX_PROMPT_BYTES (%d)." % MAX_PROMPT_BYTES)
+    if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not math.isfinite(timeout) or timeout <= 0 or timeout > MAX_TIMEOUT_SEC:
+        return _err(str(agent_id or ""), str(mode or ""), "invalid_config", "timeout must be a finite number in (0, %d]." % MAX_TIMEOUT_SEC)
     if mode not in ALLOWED_MODES:
         return _err(str(agent_id or ""), str(mode or ""), "unsupported_mode", "Unsupported execution mode: %s" % mode)
 
     max_bytes = cfg.get("max_output_bytes", MAX_OUTPUT_BYTES)
-    if not isinstance(max_bytes, int) or max_bytes <= 0:
-        return _err(str(agent_id or ""), mode, "invalid_config", "max_output_bytes must be a positive integer.")
+    if isinstance(max_bytes, bool) or not isinstance(max_bytes, int) or max_bytes <= 0 or max_bytes > MAX_OUTPUT_BYTES_LIMIT:
+        return _err(str(agent_id or ""), mode, "invalid_config", "max_output_bytes must be an integer in [1, %d]." % MAX_OUTPUT_BYTES_LIMIT)
 
     agent_key, contract = get_agent_contract(agent_id)
     if not contract or not contract.get("supported") or not contract.get("restrictions_enforceable"):
@@ -242,7 +269,7 @@ def run_agent_prompt(agent_id, prompt, mode="text_only", timeout=DEFAULT_TIMEOUT
     if cancel_event is not None and cancel_event.is_set():
         return _err(agent_key, mode, "cancelled", "Execution cancelled before launch.")
 
-    exe_name = cfg.get("executable") or contract["executable"]
+    exe_name = _executable_override if _executable_override is not None else contract["executable"]
     exe_path = _resolve_executable(exe_name)
     if not exe_path:
         return _err(agent_key, mode, "executable_unavailable", "Executable '%s' not found or not executable." % exe_name)
@@ -265,33 +292,33 @@ def run_agent_prompt(agent_id, prompt, mode="text_only", timeout=DEFAULT_TIMEOUT
                 shell=False,
                 start_new_session=True,
             )
-            try:
-                proc.stdin.write(prompt.encode("utf-8"))
-                proc.stdin.close()
-            except OSError:
-                pass
 
             t_out = threading.Thread(target=lambda: out_res.__setitem__(slice(None), list(_bounded_read(proc.stdout, max_bytes))), daemon=True)
             t_err = threading.Thread(target=lambda: err_res.__setitem__(slice(None), list(_bounded_read(proc.stderr, max_bytes))), daemon=True)
+            t_in = threading.Thread(target=_write_stdin, args=(proc.stdin, prompt_bytes), daemon=True)
             t_out.start()
             t_err.start()
+            t_in.start()
 
             deadline = time.monotonic() + float(timeout)
             while proc.poll() is None:
                 if cancel_event is not None and cancel_event.is_set():
                     _terminate_process_group(proc)
+                    t_in.join(timeout=1.0)
                     t_out.join(timeout=1.0)
                     t_err.join(timeout=1.0)
                     dur = int((time.monotonic() - t0) * 1000)
                     return _err(agent_key, mode, "cancelled", "Execution cancelled by user.", duration_ms=dur, stderr=err_res[0], truncated=bool(out_res[1] or err_res[1]))
                 if time.monotonic() >= deadline:
                     _terminate_process_group(proc)
+                    t_in.join(timeout=1.0)
                     t_out.join(timeout=1.0)
                     t_err.join(timeout=1.0)
                     dur = int((time.monotonic() - t0) * 1000)
                     return _err(agent_key, mode, "timeout", "Execution timed out after %ss." % timeout, duration_ms=dur, stderr=err_res[0], truncated=bool(out_res[1] or err_res[1]))
                 time.sleep(0.05)
 
+            t_in.join(timeout=2.0)
             t_out.join(timeout=2.0)
             t_err.join(timeout=2.0)
             rc = proc.returncode
