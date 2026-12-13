@@ -448,7 +448,6 @@ class TaskManager:
                         draft_txt, u = llm.ask_with_usage(ctx["user"], system=ctx["system"], cfg=cfg, max_tokens=700, provider_obj=prov)
                         if not draft_txt or not str(draft_txt).strip():
                             raise RuntimeError("Empty draft returned by provider.")
-                        cs.put("cv_adaptation", ckey, {"draft_txt": draft_txt, "metrics": cmet}, config_sig=sig, provider=pname, model=pmodel)
                 else:
                     draft_txt = "# Application draft: %s — %s\n\nName: %s\nEmail: %s\nLocation: %s\nHeadline: %s\n\n(No AI provider configured; edit this draft manually from career-context.md.)\n" % (
                         company, role, prof.get("name") or "[missing]", prof.get("email") or "[missing]", prof.get("location") or "[missing]", prof.get("headline") or ""
@@ -456,6 +455,8 @@ class TaskManager:
                 _write_atomic(draft_path, draft_txt)
                 fc = cv_factcheck.check(draft_txt, facts)
                 fact_ok = bool(fc.get("ok"))
+                if prov and not cache_hit and fact_ok:
+                    cs.put("cv_adaptation", ckey, {"draft_txt": draft_txt, "metrics": cmet}, config_sig=sig, provider=pname, model=pmodel)
                 fact_errors = list(fc.get("errors") or [])
                 fact_warnings = list(fc.get("warnings") or [])
                 task_status = "paused_for_approval" if fact_ok else "fact_check_failed"

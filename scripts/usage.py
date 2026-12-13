@@ -226,7 +226,7 @@ def summarize_usage(data_dir):
         total_retries += int(r.get("retries") or 0)
         if r.get("escalated"):
             escalations += 1
-        if r.get("status") == "error":
+        if r.get("status") in ("error", "fact_check_failed"):
             failures += 1
         else:
             succ_count += 1

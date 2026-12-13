@@ -306,6 +306,63 @@ class EfficiencyTests(unittest.TestCase):
         self.assertIn("10 years in product design.", secs_mixed["profile summary"])
         self.assertIn("Keep me.", secs_mixed["custom notes"])
 
+    def test_failed_factcheck_not_cached_and_usage_excludes_failures(self):
+        import threading
+        from unittest import mock
+        import automation, llm
+
+        (self.data / "career-context.md").write_text(
+            "Basics\nName: Alex Rivera\nLocation: Madrid\n\nSkills\n- Figma\n\nEmployment history\nAcme (2022-2025)\n\nDo not claim\n- Rust\n",
+            encoding="utf-8",
+        )
+        (self.data / "profile.yml").write_text("target_roles:\n  - Designer\n", encoding="utf-8")
+        providers.upsert_provider({"id": "ollama-1", "template": "ollama", "provider": "ollama", "type": "local", "model": "qwen3:14b", "make_default": True, "enabled": True}, sync_config=False)
+
+        responses = [
+            ("Led 999% growth in 2019.", {"duration_ms": 5, "input_tokens": 100, "output_tokens": 50, "usage_source": "provider_reported"}),
+            ("Alex Rivera — Figma designer.", {"duration_ms": 6, "input_tokens": 80, "output_tokens": 40, "usage_source": "provider_reported"}),
+        ]
+        tm = automation.TaskManager()
+        with mock.patch.object(llm, "ask_with_usage", side_effect=responses) as mock_llm:
+            # 1. First attempt fails fact-check -> must NOT be cached
+            t1 = tm.start_task(self.data, "prepare_application", {"company": "RetryCo", "role": "Designer", "text": "Figma"})
+            for _ in range(50):
+                st1 = next(x for x in tm.list_tasks() if x["id"] == t1["id"])
+                if st1["status"] != "running":
+                    break
+                threading.Event().wait(0.02)
+            self.assertEqual(st1["status"], "fact_check_failed")
+
+            # 2. Second attempt for same job must regenerate (not hit cache) and then cache valid draft
+            t2 = tm.start_task(self.data, "prepare_application", {"company": "RetryCo", "role": "Designer", "text": "Figma"})
+            for _ in range(50):
+                st2 = next(x for x in tm.list_tasks() if x["id"] == t2["id"])
+                if st2["status"] != "running":
+                    break
+                threading.Event().wait(0.02)
+            self.assertEqual(st2["status"], "paused_for_approval")
+            self.assertFalse(st2["result"]["cache_hit"])
+            self.assertEqual(mock_llm.call_count, 2)
+
+            # 3. Third attempt hits cache without calling LLM again
+            t3 = tm.start_task(self.data, "prepare_application", {"company": "RetryCo", "role": "Designer", "text": "Figma"})
+            for _ in range(50):
+                st3 = next(x for x in tm.list_tasks() if x["id"] == t3["id"])
+                if st3["status"] != "running":
+                    break
+                threading.Event().wait(0.02)
+            self.assertEqual(st3["status"], "paused_for_approval")
+            self.assertTrue(st3["result"]["cache_hit"])
+            self.assertEqual(mock_llm.call_count, 2)
+
+        # 4. Usage accounting excludes fact_check_failed and error from successful-task metrics, but preserves records
+        usage.record_execution(self.data, {"task": "err", "workflow": "prepare_application", "integration_type": "local", "status": "error", "input_tokens": 10, "output_tokens": 5})
+        summary = usage.summarize_usage(self.data)
+        self.assertEqual(summary["efficiency"]["failure_rate_pct"], 50.0)  # 2 failures (1 fact_check_failed + 1 error) out of 4 runs
+        self.assertEqual(summary["efficiency"]["tokens_per_successful_task"], 60.0)  # 120 tokens / 2 successful runs (t2 + t3)
+        execs = usage.list_executions(self.data, limit=10)
+        self.assertEqual(len(execs), 4)
+
 
 if __name__ == "__main__":
     unittest.main()
