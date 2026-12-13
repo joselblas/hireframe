@@ -257,10 +257,20 @@
   function renderBrowserAgents() {
     var ba = st.browserAgents || {};
     var browsers = ba.browsers || [];
-    var agents = (ba.cli_agents || []).filter(function (a) { return a.installed; });
+    var agents = ba.cli_agents || [];
+    var cliRows = agents.map(function (a) {
+      var detTag = a.installed ? '<span class="tag calm">' + esc(txt("Detected", "Detectado")) + '</span>' : '<span class="tag">' + esc(txt("Not installed", "No instalado")) + '</span>';
+      var supTag = a.supported_by_runner
+        ? '<span class="tag calm">' + esc(txt("Supported (text-only)", "Soportado (solo texto)")) + '</span>'
+        : '<span class="tag">' + esc(txt("Unsupported", "No soportado")) + '</span>';
+      return '<tr><td><strong>' + esc(a.name) + '</strong></td><td>' + detTag + '</td><td>' + supTag + '</td><td><span class="tag">' + esc(txt("Auth not verified", "Auth sin verificar")) + '</span></td></tr>';
+    }).join("");
     return '<section class="card"><div class="card-head"><h2>' + esc(txt("Browser & Agents", "Navegador y Agentes")) + '</h2><p>' + esc(txt("Detected browsers, installed CLI agents, and safety boundaries.", "Navegadores detectados, agentes CLI instalados y límites de seguridad.")) + '</p></div>' +
       '<div class="st-kv"><span>' + esc(txt("Detected browsers", "Navegadores detectados")) + '</span><span>' + esc(browsers.length ? browsers.join(", ") : txt("None detected", "Ninguno detectado")) + '</span></div>' +
-      '<div class="st-kv"><span>' + esc(txt("Installed CLI agents", "Agentes CLI instalados")) + '</span><span>' + esc(agents.length ? agents.map(function (a) { return a.name; }).join(", ") : txt("None detected", "Ninguno detectado")) + '</span></div>' +
+      '<div class="st-kv"><span>' + esc(txt("CLI execution (user-triggered)", "Ejecución CLI (iniciada por usuario)")) + '</span><span>' + esc(ba.cli_agent_execution_enabled ? txt("Enabled", "Activada") : txt("Disabled (default)", "Desactivada (por defecto)")) + '</span></div>' +
+      '<div class="st-kv"><span>' + esc(txt("Scheduled CLI execution (unattended)", "Ejecución CLI programada (sin supervisión)")) + '</span><span>' + esc(txt("Not available yet", "No disponible todavía")) + '</span></div>' +
+      '<h3 class="sub-h">' + esc(txt("CLI agents", "Agentes CLI")) + '</h3>' +
+      '<div class="table-wrap"><table class="craft-table"><tbody>' + cliRows + '</tbody></table></div>' +
       '<h3 class="sub-h">' + esc(txt("Safety & authentication rules", "Reglas de seguridad y autenticación")) + '</h3>' +
       '<ul class="ob-points">' + (ba.safety_rules || []).map(function (r) { return '<li>' + esc(r) + '</li>'; }).join("") + '</ul>' +
       '<h3 class="sub-h">' + esc(txt("Supported workflows", "Flujos soportados")) + '</h3>' +
@@ -313,6 +323,10 @@
         '<label><span>' + esc(txt("Min relevance score (1–5)", "Puntuación mínima (1–5)")) + '</span><input id="stAutoMinScore" type="number" step="0.1" min="1" max="5" value="' + esc(c.min_score_threshold || 3.5) + '"></label>' +
         '<label><span>' + esc(txt("Max daily applications", "Máx. candidaturas al día")) + '</span><input id="stAutoMaxApps" type="number" min="1" max="50" value="' + esc(c.max_daily_applications || 5) + '"></label>' +
         '<label><span>' + esc(txt("OS Scheduler", "Programador del sistema")) + '</span><span>' + esc(a.scheduler_status || "off") + '</span></label>' +
+      '</div>' +
+      '<div class="st-form" style="margin-top:16px">' +
+        '<label style="display:flex;align-items:center;gap:10px"><input id="stCliExec" type="checkbox" style="width:auto"' + (a.cli_agent_execution_enabled ? " checked" : "") + '><span>' + esc(txt("Enable explicit user-triggered CLI agent execution (does not authorize unattended scheduled runs)", "Activar ejecución CLI iniciada por el usuario (no autoriza ejecuciones programadas sin supervisión)")) + '</span></label>' +
+        '<div class="st-kv" style="margin-top:8px"><span>' + esc(txt("Scheduled CLI agent execution (unattended)", "Ejecución CLI programada sin supervisión")) + '</span><span class="tag">' + esc(txt("Not available yet", "No disponible todavía")) + '</span></div>' +
       '</div><div class="fu-actions">' +
         '<button type="button" class="btn accent" data-act="st-save-auto">' + esc(txt("Save automation settings", "Guardar automatización")) + '</button>' +
         '<button type="button" class="btn ghost" data-act="st-sched-install">' + esc(txt("Enable daily schedule", "Activar programación diaria")) + '</button>' +
@@ -548,7 +562,11 @@
         min_score_threshold: +document.getElementById("stAutoMinScore").value,
         max_daily_applications: +document.getElementById("stAutoMaxApps").value,
       };
-      jsonPut("automation", { permissions: perms, constraints: constraints }).then(function () {
+      jsonPut("automation", {
+        permissions: perms,
+        constraints: constraints,
+        cli_agent_execution_enabled: !!(document.getElementById("stCliExec") && document.getElementById("stCliExec").checked),
+      }).then(function () {
         window.HireframeCtx.toast(txt("Automation settings saved.", "Ajustes de automatización guardados."));
         refreshAll();
       });

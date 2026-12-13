@@ -292,7 +292,7 @@ def score(job, facts, cfg, use_model, data_dir=None):
             import router
             import usage
             privacy = cfg.get("PRIVACY") or "local-only"
-            routed = router.route_task("job_scoring", privacy=privacy)
+            routed = router.route_task("job_scoring", privacy=privacy, trigger_source="scheduled")
             prov_obj = routed.get("provider")
             cs = cache_store.CacheStore(data_dir) if data_dir else None
             sig = cache_store.profile_signature(data_dir) if data_dir else ""

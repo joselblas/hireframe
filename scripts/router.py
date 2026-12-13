@@ -5,6 +5,7 @@ Routes each task to deterministic code, local models, or external models
 according to user policy and privacy rules. Never silently switches to a
 paid external provider.
 """
+import cli_agent_runner
 import providers
 
 ROUTING_POLICIES = (
@@ -51,7 +52,21 @@ def _is_light_model(p):
     return any(k in m for k in ("mini", "flash", "haiku", "nano", "3b", "7b", "8b", "9b"))
 
 
-def route_task(task, privacy="local-only", escalate=False, policy=None):
+def _evaluate_cli_agent(agent_obj, privacy):
+    if privacy == "local-only" and not providers.is_trusted_local(agent_obj):
+        return (
+            "blocked",
+            "privacy_blocked",
+            "PRIVACY=local-only blocks cloud-backed CLI agent '%s'." % (agent_obj.get("name") or agent_obj.get("provider")),
+        )
+    _, contract = cli_agent_runner.get_agent_contract(agent_obj.get("provider") or "")
+    if not contract or not contract.get("supported") or not contract.get("restrictions_enforceable"):
+        reason = (contract or {}).get("unsupported_reason") or ("Unsupported CLI agent: %s" % agent_obj.get("provider"))
+        return ("blocked", "unsupported_agent", reason)
+    return ("ok", "", "")
+
+
+def route_task(task, privacy="local-only", escalate=False, policy=None, allow_cli_agents=False, trigger_source=None, cli_scheduled_allowed=False):
     tier = TASK_TIERS.get(task, "light")
     pol = policy or get_policy()
     if pol not in ROUTING_POLICIES:
@@ -67,14 +82,68 @@ def route_task(task, privacy="local-only", escalate=False, policy=None):
         }
 
     reg = providers.load_registry()
+    # Phase 3.2.2: scheduled CLI execution remains inactive even if cli_scheduled_allowed is True.
+    cli_permitted = bool(allow_cli_agents) and trigger_source == "user"
+    if cli_permitted:
+        wr = reg.get("workflow_routing") or {}
+        alias = {"analyze_job": "job_analysis", "prepare_application": "cv_tailoring"}.get(task, task)
+        routed_id = wr.get(task) or wr.get(alias)
+        if routed_id and routed_id != "default":
+            target_cli = next(
+                (p for p in reg.get("providers", []) if p.get("id") == routed_id and p.get("enabled", True) and p.get("type") == "cli_agent"),
+                None,
+            )
+            if target_cli:
+                st, code, msg = _evaluate_cli_agent(target_cli, privacy)
+                if st == "ok":
+                    return {
+                        "mode": "cli_agent",
+                        "provider": target_cli,
+                        "reason": "explicitly routed to CLI agent (%s)" % target_cli.get("name", target_cli.get("id")),
+                        "policy": pol,
+                        "escalated": False,
+                    }
+                return {
+                    "mode": "error",
+                    "provider": target_cli,
+                    "error_code": code,
+                    "reason": msg,
+                    "policy": pol,
+                    "escalated": False,
+                }
+
     all_provs = [
         p for p in reg.get("providers", [])
         if p.get("enabled", True) and p.get("type") != "cli_agent"
     ]
     if privacy == "local-only":
-        all_provs = [p for p in all_provs if p.get("is_local", False)]
+        all_provs = [p for p in all_provs if providers.is_trusted_local(p)]
 
     if not all_provs:
+        if cli_permitted:
+            da_id = reg.get("default_agent_id")
+            default_cli = next(
+                (p for p in reg.get("providers", []) if p.get("id") == da_id and p.get("enabled", True) and p.get("type") == "cli_agent"),
+                None,
+            )
+            if default_cli:
+                st, code, msg = _evaluate_cli_agent(default_cli, privacy)
+                if st == "ok":
+                    return {
+                        "mode": "cli_agent",
+                        "provider": default_cli,
+                        "reason": "routed to enabled default CLI agent (%s)" % default_cli.get("name", default_cli.get("id")),
+                        "policy": pol,
+                        "escalated": False,
+                    }
+                return {
+                    "mode": "error",
+                    "provider": default_cli,
+                    "error_code": code,
+                    "reason": msg,
+                    "policy": pol,
+                    "escalated": False,
+                }
         return {
             "mode": "deterministic",
             "provider": None,

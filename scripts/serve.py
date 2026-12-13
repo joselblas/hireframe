@@ -47,6 +47,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import automation  # noqa: E402
 import cache_store  # noqa: E402
 import chatpack  # noqa: E402
+import cli_agent_runner  # noqa: E402
 import hfcore  # noqa: E402
 import hireframe  # noqa: E402
 import profile_store  # noqa: E402
@@ -418,9 +419,20 @@ class Handler(BaseHTTPRequestHandler):
         if rest == "browser-agents" and method == "GET":
             disc = providers.discover_environment()
             auto = automation.load_automation(data)
+            agents_out = []
+            for a in disc["cli_agents"]:
+                item = dict(a)
+                _, contract = cli_agent_runner.get_agent_contract(a.get("provider") or a.get("template") or "")
+                item["supported_by_runner"] = bool(contract and contract.get("supported") and contract.get("restrictions_enforceable"))
+                item["unsupported_reason"] = (contract or {}).get("unsupported_reason", "")
+                item["auth_verified"] = False
+                agents_out.append(item)
             return self.send_json(200, {
                 "browsers": hireframe.browsers(),
-                "cli_agents": disc["cli_agents"],
+                "cli_agents": agents_out,
+                "cli_agent_execution_enabled": bool(auto.get("cli_agent_execution_enabled", False)),
+                "scheduled_cli_agent_execution_enabled": bool(auto.get("scheduled_cli_agent_execution_enabled", False)),
+                "scheduled_cli_agent_execution_active": False,
                 "paused": auto["paused"],
                 "active_tasks": [t for t in automation.TASKS.list_tasks() if t["status"] == "running"],
                 "supported_workflows": [
@@ -480,7 +492,7 @@ class Handler(BaseHTTPRequestHandler):
             if body is None:
                 return self.send(400, "Bad body")
             try:
-                task = automation.TASKS.start_task(data, str(body.get("workflow") or ""), body.get("params") or {})
+                task = automation.TASKS.start_task(data, str(body.get("workflow") or ""), body.get("params") or {}, trigger_source="user")
                 return self.send_json(200, task)
             except RuntimeError as e:
                 return self.send(409, str(e))
@@ -496,7 +508,7 @@ class Handler(BaseHTTPRequestHandler):
             if method == "GET":
                 cfg = hfcore.read_config()
                 reg = providers.list_providers()
-                ext = [p for p in reg["providers"] if p.get("enabled") and not p.get("is_local")]
+                ext = [p for p in reg["providers"] if p.get("enabled") and not providers.is_trusted_local(p)]
                 return self.send_json(200, {
                     "privacy": cfg.get("PRIVACY", "local-only"),
                     "data_dir": str(data),

@@ -18,6 +18,7 @@ from datetime import datetime
 from pathlib import Path
 
 import cache_store
+import cli_agent_runner
 import context_engine
 import cv_factcheck
 import hfcore
@@ -113,6 +114,8 @@ def _default_automation():
     return {
         "level": 2,
         "paused": False,
+        "cli_agent_execution_enabled": False,
+        "scheduled_cli_agent_execution_enabled": False,
         "permissions": perms,
         "constraints": {
             "search_frequency": "daily",
@@ -135,6 +138,8 @@ def load_automation(data_dir):
                 lvl = int(raw.get("level", base["level"]))
                 base["level"] = lvl if lvl in AUTOMATION_LEVELS else 2
                 base["paused"] = bool(raw.get("paused", False))
+                base["cli_agent_execution_enabled"] = bool(raw.get("cli_agent_execution_enabled", False))
+                base["scheduled_cli_agent_execution_enabled"] = bool(raw.get("scheduled_cli_agent_execution_enabled", False))
                 if isinstance(raw.get("permissions"), dict):
                     for k in CONFIGURABLE_ACTIONS:
                         v = raw["permissions"].get(k)
@@ -188,6 +193,10 @@ def save_automation(data_dir, payload):
                 pass
         if "paused" in payload:
             cur["paused"] = bool(payload["paused"])
+        if "cli_agent_execution_enabled" in payload:
+            cur["cli_agent_execution_enabled"] = bool(payload["cli_agent_execution_enabled"])
+        if "scheduled_cli_agent_execution_enabled" in payload:
+            cur["scheduled_cli_agent_execution_enabled"] = bool(payload["scheduled_cli_agent_execution_enabled"])
         if isinstance(payload.get("permissions"), dict):
             for k in CONFIGURABLE_ACTIONS:
                 if k in payload["permissions"]:
@@ -268,7 +277,7 @@ class TaskManager:
             if task_id in self._tasks:
                 self._tasks[task_id].update(kw)
 
-    def start_task(self, data_dir, workflow, params=None):
+    def start_task(self, data_dir, workflow, params=None, trigger_source=None):
         data_dir = Path(data_dir)
         auto = load_automation(data_dir)
         if auto.get("paused"):
@@ -293,15 +302,22 @@ class TaskManager:
             self._tasks[tid] = rec
             self._cancels[tid] = cancel_ev
 
-        t = threading.Thread(target=self._run, args=(tid, data_dir, workflow, params or {}, cancel_ev), daemon=True)
+        t = threading.Thread(target=self._run, args=(tid, data_dir, workflow, params or {}, cancel_ev, trigger_source), daemon=True)
         t.start()
         return dict(rec)
 
-    def _run(self, tid, data_dir, workflow, params, cancel_ev):
+    def _run(self, tid, data_dir, workflow, params, cancel_ev, trigger_source=None):
         t0 = time.monotonic()
         cfg = hfcore.settings(data_dir, hfcore.read_config())
         privacy = cfg.get("PRIVACY") or "local-only"
-        routed = router.route_task(workflow, privacy=privacy)
+        auto = load_automation(data_dir)
+        routed = router.route_task(
+            workflow,
+            privacy=privacy,
+            allow_cli_agents=bool(auto.get("cli_agent_execution_enabled", False)),
+            trigger_source=trigger_source,
+            cli_scheduled_allowed=bool(auto.get("scheduled_cli_agent_execution_enabled", False)),
+        )
         prov = routed.get("provider")
         pname = prov["name"] if prov else "none"
         ptype = prov["type"] if prov else "none"
@@ -310,6 +326,8 @@ class TaskManager:
         self._update(tid, provider_name=pname, model=pmodel)
 
         try:
+            if routed.get("mode") == "error":
+                raise RuntimeError(routed.get("reason") or "CLI agent routing failed.")
             if cancel_ev.is_set():
                 return
             ok_budget, bmsg = usage.check_budget(data_dir, prov)
@@ -342,6 +360,40 @@ class TaskManager:
                 company = params.get("company") or ""
                 role = params.get("role") or ""
                 text = params.get("text") or ""
+                if routed.get("mode") == "cli_agent" and prov:
+                    ctx = context_engine.build_context("job_analysis", data_dir, job={"company": company, "role": role, "text": text})
+                    cmet = ctx["metrics"]
+                    cres = cli_agent_runner.run_agent_prompt(prov["provider"], ctx["system"] + "\n\n" + ctx["user"], mode="text_only", cancel_event=cancel_ev)
+                    if not cres["ok"]:
+                        if cres["error_code"] == "cancelled":
+                            self._update(tid, status="cancelled", completed_at=datetime.now().strftime("%Y-%m-%d %H:%M:%S"), error=cres["error"])
+                            usage.record_execution(data_dir, {
+                                "task": "Analyze job (cancelled): %s (%s)" % (role, company),
+                                "workflow": workflow, "provider_id": pid, "provider_name": pname,
+                                "integration_type": "cli_agent", "model": pmodel, "status": "cancelled",
+                                "duration_ms": cres.get("duration_ms", 0), "usage_source": "unavailable",
+                                "summary": "Cancelled by user",
+                            })
+                            return
+                        raise RuntimeError(cres["error"] or "CLI agent execution failed.")
+                    raw = cres["output"]
+                    try:
+                        s, e = raw.find("{"), raw.rfind("}")
+                        parsed = json.loads(raw[s:e + 1]) if s >= 0 and e > s else {"summary": raw}
+                    except ValueError:
+                        parsed = {"summary": raw}
+                    self._update(tid, status="completed", completed_at=datetime.now().strftime("%Y-%m-%d %H:%M:%S"), result=parsed)
+                    usage.record_execution(data_dir, {
+                        "task": "Analyze job: %s (%s)" % (role, company),
+                        "workflow": workflow, "provider_id": pid, "provider_name": pname,
+                        "integration_type": "cli_agent", "model": pmodel, "status": "ok",
+                        "duration_ms": cres.get("duration_ms", 0), "usage_source": "unavailable",
+                        "cache_hit": False,
+                        "context_chars_raw": cmet.get("raw_chars"), "context_chars_sent": cmet.get("sent_chars"),
+                        "routing_policy": routed.get("policy", ""), "prompt_version": context_engine.PROMPT_VERSION,
+                        "summary": "Analyzed %s at %s via CLI agent" % (role, company),
+                    })
+                    return
                 facts = (data_dir / "career-context.md").read_text(encoding="utf-8") if (data_dir / "career-context.md").exists() else ""
                 cs = cache_store.CacheStore(data_dir)
                 sig = cache_store.profile_signature(data_dir)
@@ -421,7 +473,29 @@ class TaskManager:
                 u = {}
                 cmet = {}
                 cache_hit = False
-                if prov:
+                if routed.get("mode") == "cli_agent" and prov:
+                    ctx = context_engine.build_context(
+                        "cv_adaptation",
+                        data_dir,
+                        job={"company": company, "role": role, "location": params.get("location") or "", "text": text},
+                    )
+                    cmet = ctx["metrics"]
+                    cres = cli_agent_runner.run_agent_prompt(prov["provider"], ctx["system"] + "\n\n" + ctx["user"], mode="text_only", cancel_event=cancel_ev)
+                    if not cres["ok"]:
+                        if cres["error_code"] == "cancelled":
+                            self._update(tid, status="cancelled", completed_at=datetime.now().strftime("%Y-%m-%d %H:%M:%S"), error=cres["error"])
+                            usage.record_execution(data_dir, {
+                                "task": "Prepare application (cancelled): %s (%s)" % (role, company),
+                                "workflow": workflow, "provider_id": pid, "provider_name": pname,
+                                "integration_type": "cli_agent", "model": pmodel, "status": "cancelled",
+                                "duration_ms": cres.get("duration_ms", 0), "usage_source": "unavailable",
+                                "summary": "Cancelled by user",
+                            })
+                            return
+                        raise RuntimeError(cres["error"] or "CLI agent execution failed.")
+                    draft_txt = cres["output"]
+                    u = {"duration_ms": cres.get("duration_ms", 0), "usage_source": "unavailable"}
+                elif prov:
                     cs = cache_store.CacheStore(data_dir)
                     sig = cache_store.profile_signature(data_dir)
                     ckey = {
@@ -455,7 +529,7 @@ class TaskManager:
                 _write_atomic(draft_path, draft_txt)
                 fc = cv_factcheck.check(draft_txt, facts)
                 fact_ok = bool(fc.get("ok"))
-                if prov and not cache_hit and fact_ok:
+                if routed.get("mode") != "cli_agent" and prov and not cache_hit and fact_ok:
                     cs.put("cv_adaptation", ckey, {"draft_txt": draft_txt, "metrics": cmet}, config_sig=sig, provider=pname, model=pmodel)
                 fact_errors = list(fc.get("errors") or [])
                 fact_warnings = list(fc.get("warnings") or [])

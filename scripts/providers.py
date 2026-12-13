@@ -16,6 +16,7 @@ import shutil
 import subprocess
 import tempfile
 import urllib.error
+import urllib.parse
 import urllib.request
 from datetime import datetime
 from pathlib import Path
@@ -160,7 +161,7 @@ PROVIDER_TEMPLATES = {
         "type": "cli_agent",
         "provider": "opencode",
         "executable": "opencode",
-        "is_local": True,
+        "is_local": False,
         "is_paid": False,
         "capabilities": ["text_generation", "reasoning", "file_processing"],
         "auth_note": "Configured in OpenCode; can point to local Ollama/LM Studio.",
@@ -170,7 +171,7 @@ PROVIDER_TEMPLATES = {
         "type": "cli_agent",
         "provider": "goose",
         "executable": "goose",
-        "is_local": True,
+        "is_local": False,
         "is_paid": False,
         "capabilities": ["text_generation", "reasoning", "file_processing"],
         "auth_note": "Configured in Goose; can point to local Ollama/LM Studio.",
@@ -180,12 +181,42 @@ PROVIDER_TEMPLATES = {
         "type": "cli_agent",
         "provider": "aider",
         "executable": "aider",
-        "is_local": True,
+        "is_local": False,
         "is_paid": False,
         "capabilities": ["text_generation", "reasoning", "file_processing"],
         "auth_note": "Configured in Aider; can point to local Ollama/LM Studio.",
     },
 }
+
+
+def _resolve_template(entry):
+    if not isinstance(entry, dict):
+        return None
+    tkey = (entry.get("template") or "").strip().lower()
+    if tkey and tkey in PROVIDER_TEMPLATES:
+        return PROVIDER_TEMPLATES[tkey]
+    prov = (entry.get("provider") or "").strip().lower()
+    ptype = (entry.get("type") or "").strip().lower()
+    if prov == "gemini" and ptype == "cli_agent":
+        return PROVIDER_TEMPLATES["gemini_cli"]
+    if prov in PROVIDER_TEMPLATES and (not ptype or PROVIDER_TEMPLATES[prov].get("type") == ptype):
+        return PROVIDER_TEMPLATES[prov]
+    return None
+
+
+def is_trusted_local(entry):
+    """Return True only for known local-inference templates pointing to loopback URLs."""
+    if not isinstance(entry, dict):
+        return False
+    tpl = _resolve_template(entry)
+    if not tpl or tpl.get("type") == "cli_agent" or not tpl.get("is_local", False):
+        return False
+    raw_url = entry.get("url")
+    eff_url = (raw_url if raw_url is not None else tpl.get("url", "")).strip()
+    if not eff_url:
+        return False
+    parsed = urllib.parse.urlsplit(eff_url)
+    return parsed.scheme.lower() in ("http", "https") and llm.is_local(eff_url)
 
 
 def _registry_path():
@@ -376,22 +407,23 @@ def list_providers():
 def upsert_provider(entry, sync_config=True):
     with hfcore.locked_file(_registry_path()):
         reg = _load_registry_unlocked()
-        tkey = entry.get("template") or entry.get("provider") or ""
-        tpl = PROVIDER_TEMPLATES.get(tkey, {})
+        tpl = _resolve_template(entry) or {}
+        ptype = tpl.get("type") or entry.get("type") or "local"
+        eff_provider = (tpl.get("provider") or entry.get("provider") or "local_openai").strip()
         pid = (entry.get("id") or "").strip()
         if not pid:
-            base = (entry.get("provider") or tpl.get("provider") or "provider").lower()
+            base = (eff_provider or "provider").lower()
             pid = "%s-%d" % (base, len(reg["providers"]) + 1)
-        ptype = entry.get("type") or tpl.get("type") or "local"
-        is_local = bool(entry["is_local"]) if "is_local" in entry else bool(tpl.get("is_local", ptype == "local"))
-        is_paid = bool(entry["is_paid"]) if "is_paid" in entry else bool(tpl.get("is_paid", ptype == "api"))
+        eff_url = (entry.get("url") if entry.get("url") is not None else tpl.get("url", "")).strip()
+        is_local = is_trusted_local({"template": entry.get("template"), "provider": eff_provider, "type": ptype, "url": eff_url})
+        is_paid = bool(tpl["is_paid"]) if "is_paid" in tpl else (bool(entry["is_paid"]) if "is_paid" in entry else (ptype == "api"))
         obj = {
             "id": pid,
             "name": (entry.get("name") or tpl.get("name") or pid).strip(),
             "type": ptype,
-            "provider": (entry.get("provider") or tpl.get("provider") or "local_openai").strip(),
+            "provider": eff_provider,
             "model": (entry.get("model") or "").strip(),
-            "url": (entry.get("url") if entry.get("url") is not None else tpl.get("url", "")).strip(),
+            "url": eff_url,
             "executable": (entry.get("executable") if entry.get("executable") is not None else tpl.get("executable", "")).strip(),
             "secret_name": (entry.get("secret_name") if entry.get("secret_name") is not None else tpl.get("secret_name", "")).strip(),
             "is_local": is_local,
@@ -520,6 +552,9 @@ def test_provider(pid):
             status = "ok"
             models = [ver[:80]]
         elif p["type"] == "local":
+            privacy = (hfcore.read_config().get("PRIVACY") or "local-only").lower()
+            if privacy == "local-only" and not is_trusted_local(p):
+                raise RuntimeError("PRIVACY=local-only blocks testing non-local endpoint.")
             url = (p.get("url") or "").rstrip("/")
             if not url:
                 raise RuntimeError("No URL configured.")
@@ -534,14 +569,16 @@ def test_provider(pid):
                 models = [m.get("id") for m in j.get("data", []) if m.get("id")]
             status = "ok"
         else:
+            privacy = (hfcore.read_config().get("PRIVACY") or "local-only").lower()
+            if privacy == "local-only" and not is_trusted_local(p):
+                raise RuntimeError("PRIVACY=local-only blocks testing non-local endpoint.")
             sname = p.get("secret_name") or ""
             key = secrets_store.get_secret(sname) if sname else ""
             if sname and not key:
                 raise RuntimeError("API key (%s) is not configured." % sname)
             if not p.get("model"):
                 raise RuntimeError("No model name configured.")
-            # Lightweight ping with explicit cloud-ok for user-initiated test
-            cfg = {"MODEL_PROVIDER": p["provider"], "MODEL": p["model"], "MODEL_URL": p.get("url", ""), "PRIVACY": "cloud-ok"}
+            cfg = {"MODEL_PROVIDER": p["provider"], "MODEL": p["model"], "MODEL_URL": p.get("url", ""), "PRIVACY": privacy}
             txt, _ = llm.ask_with_usage("Reply with one word: ok", cfg=cfg, max_tokens=8, timeout=15, provider_obj=p)
             if txt is not None:
                 status = "ok"
@@ -577,7 +614,7 @@ def select_provider(workflow, required_capabilities=None, privacy="local-only"):
 
     # Only consider free/local providers as automatic fallback (never paid external APIs)
     for p in reg.get("providers", []):
-        if p not in candidates and not p.get("is_paid", False) and p.get("is_local", False):
+        if p not in candidates and not p.get("is_paid", False) and is_trusted_local(p):
             candidates.append(p)
 
     for p in candidates:
@@ -585,7 +622,7 @@ def select_provider(workflow, required_capabilities=None, privacy="local-only"):
             continue
         if p.get("type") == "cli_agent":
             continue
-        if privacy == "local-only" and not p.get("is_local", False):
+        if privacy == "local-only" and not is_trusted_local(p):
             continue
         if req_caps and not req_caps.issubset(set(p.get("capabilities") or [])):
             continue
