@@ -262,8 +262,15 @@
     "pm.pragmatist": ["Small experiments", "Pequeños experimentos"], "pm.epicurean": ["Simple and calm", "Calma y sencillez"], "pm.taoist": ["Easy things first", "Lo fácil primero"], "pm.existentialist": ["Own your next move", "Tu próximo paso"], "pm.ubuntu": ["Through people", "A través de personas"],
     "act.none": ["No activity yet. Every action by hireframe, your agent and the dashboard is written to activity.csv in your folder and shows here.", "Aún no hay actividad. Cada acción de hireframe, tu agente y el panel se escribe en activity.csv en tu carpeta y aparece aquí."],
     "act.tasks.h": ["Tasks & work history", "Tareas e historial de trabajo"],
+    "act.attn.h": ["Needs your attention", "Requiere tu atención"],
+    "act.work.h": ["Running & recent work", "Trabajo en curso y reciente"],
     "act.tasks.none": ["No tasks recorded yet. Tasks you run appear here and survive restarts.", "Aún no hay tareas registradas. Las tareas que ejecutes aparecen aquí y persisten al reiniciar."],
-    "act.tasks.attn": ["{n} task(s) need your attention", "{n} tarea(s) requieren tu atención"],
+    "act.attn.one": ["1 item needs your attention", "1 elemento requiere tu atención"],
+    "act.attn.many": ["{n} items need your attention", "{n} elementos requieren tu atención"],
+    "act.wf.prepare_application": ["CV draft", "Borrador de CV"],
+    "act.wf.analyze_job": ["Job analysis", "Análisis de oferta"],
+    "act.wf.daily_scout": ["Daily job discovery", "Búsqueda diaria"],
+    "act.you": ["You", "Tú"],
     "act.tasks.corrupt": ["tasks.json could not be parsed; existing file was preserved without overwriting.", "No se pudo leer tasks.json; el archivo se ha conservado sin sobrescribir."],
     "act.audit.h": ["Audit log", "Registro de actividad"],
     "act.cancel": ["Cancel", "Cancelar"],
@@ -279,7 +286,7 @@
     "act.app.approved": ["Approved (manual submit)", "Aprobado (envío manual)"],
     "act.app.rejected": ["Rejected", "Rechazado"],
     "act.app.expired": ["Expired / stale", "Caducado / desactualizado"],
-    "act.retryof": ["Retry of", "Reintento de"],
+    "act.retryof": ["Retried attempt", "Reintento"],
     "act.loading": ["Loading draft...", "Cargando borrador..."],
     "act.st.running": ["Running", "En curso"],
     "act.st.queued": ["Queued", "En cola"],
@@ -498,6 +505,10 @@
     $("#nav").innerHTML = h;
     $("#themeSeg").innerHTML = ["light", "dark"].map(function (m) { return '<button type="button" data-theme-set="' + m + '" aria-pressed="' + (state.theme === m) + '">' + (m === "light" ? (state.lang === "es" ? "Claro" : "Light") : (state.lang === "es" ? "Oscuro" : "Dark")) + "</button>"; }).join("");
     $("#langSeg").innerHTML = ["en", "es"].map(function (m) { return '<button type="button" data-lang-set="' + m + '" aria-pressed="' + (state.lang === m) + '">' + m.toUpperCase() + "</button>"; }).join("");
+    if (window.innerWidth < 860) {
+      var curNav = $("#nav a[aria-current=\"page\"]");
+      if (curNav && curNav.scrollIntoView) requestAnimationFrame(function () { curNav.scrollIntoView({ inline: "center", block: "nearest" }); });
+    }
     renderFolder();
   }
   function ensureSampleToday() {
@@ -1575,13 +1586,23 @@
       }
     }).catch(function () {});
   }
+  function wfLabel(wf) {
+    var k = "act.wf." + wf, v = tl(k);
+    return v === k ? wf : v;
+  }
+  function draftBase(rel) {
+    var s = String(rel || "");
+    var i = s.lastIndexOf("/");
+    return i >= 0 ? s.slice(i + 1) : s;
+  }
   function taskStatusTag(tk) {
     var st = tk.status;
     var appSt = tk.approval && tk.approval.state;
-    if (st === "paused_for_approval" && appSt === "expired") return '<span class="tag warn">' + esc(tl("act.app.expired")) + "</span>";
+    if (st === "paused_for_approval" && appSt === "expired") return '<span class="tag attn-soft">' + esc(tl("act.app.expired")) + "</span>";
+    if (st === "paused_for_approval") return '<span class="tag attn-decision">' + esc(tl("act.st.paused_for_approval")) + "</span>";
     if (st === "completed" && appSt === "approved") return '<span class="tag calm">' + esc(tl("act.app.approved")) + "</span>";
     if (st === "cancelled" && appSt === "rejected") return '<span class="tag">' + esc(tl("act.app.rejected")) + "</span>";
-    var cls = st === "running" ? "accent" : (st === "paused_for_approval" || st === "interrupted" || st === "fact_check_failed" || st === "error") ? "warn" : st === "completed" ? "calm" : "";
+    var cls = st === "running" ? "live" : (st === "fact_check_failed" || st === "error") ? "attn-err" : st === "interrupted" ? "attn-soft" : st === "completed" ? "calm" : "";
     var label = tl("act.st." + st);
     return '<span class="tag ' + cls + '">' + esc(label === "act.st." + st ? st : label) + "</span>";
   }
@@ -1591,7 +1612,11 @@
     $("#view").innerHTML = viewActivity();
     srvApi("tasks/" + encodeURIComponent(tid) + "/draft").then(function (r) { return r.json(); }).then(function (d) {
       state.openDraft = { taskId: tid, loading: false, error: "", data: d };
-      if (state.view === "activity") $("#view").innerHTML = viewActivity();
+      if (state.view === "activity") {
+        $("#view").innerHTML = viewActivity();
+        var item = $('[data-task-id="' + tid + '"]');
+        if (item && item.scrollIntoView) item.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
     }).catch(function (e) {
       state.openDraft = { taskId: tid, loading: false, error: e.message || "Error", data: null };
       if (state.view === "activity") $("#view").innerHTML = viewActivity();
@@ -1601,9 +1626,9 @@
     var od = state.openDraft;
     if (!od) return "";
     if (od.loading) return '<div class="task-review"><p class="muted">' + esc(tl("act.loading")) + "</p></div>";
-    if (od.error) return '<div class="task-review"><div class="card-head"><h3>' + esc(tl("act.review")) + '</h3><button type="button" class="btn ghost small" data-act="task-close">' + esc(tl("act.close")) + '</button></div><p class="muted">' + esc(od.error) + "</p></div>";
+    if (od.error) return '<div class="task-review"><div class="task-review-head"><h3>' + esc(tl("act.review")) + '</h3><button type="button" class="btn ghost small" data-act="task-close">' + esc(tl("act.close")) + '</button></div><p class="muted">' + esc(od.error) + "</p></div>";
     var d = od.data || {};
-    var freshTag = d.freshness === "fresh" ? '<span class="tag calm">' + esc(tl("act.fresh")) + "</span>" : '<span class="tag warn">' + esc(tl("act.stale")) + "</span>";
+    var freshTag = d.freshness === "fresh" ? '<span class="tag calm">' + esc(tl("act.fresh")) + "</span>" : '<span class="tag attn-soft">' + esc(tl("act.stale")) + "</span>";
     var canDecide = d.status === "paused_for_approval" && d.approval && (d.approval.state === "pending" || d.approval.state === "expired");
     var actions = canDecide
       ? '<div class="fu-actions" style="margin-top:10px">' +
@@ -1612,36 +1637,71 @@
         '<button type="button" class="btn ghost" data-act="task-reject" data-id="' + esc(od.taskId) + '">' + esc(tl("act.reject")) + "</button>" +
         "</div>"
       : "";
-    return '<div class="task-review"><div class="card-head"><div><h3>' + esc(d.target_label || "") + "</h3><p class=\"muted small\"><code>" + esc(d.draft_file || "") + "</code> · " + esc(tl("act.manual")) + "</p></div><div>" + freshTag + ' <button type="button" class="btn ghost small" data-act="task-close">' + esc(tl("act.close")) + "</button></div></div>" +
+    return '<div class="task-review"><div class="task-review-head"><div><h3>' + esc(d.target_label || "") + '</h3><p class="muted small"><span title="' + esc(d.draft_file || "") + '">' + esc(draftBase(d.draft_file || "")) + "</span> · " + esc(tl("act.manual")) + '</p></div><div class="task-review-head-actions">' + freshTag + '<button type="button" class="btn ghost small" data-act="task-close">' + esc(tl("act.close")) + "</button></div></div>" +
       (d.freshness_reason ? '<p class="muted small" style="margin:6px 0">' + esc(d.freshness_reason) + "</p>" : "") +
       '<pre class="draft-pre">' + esc(d.content || "") + "</pre>" + actions + "</div>";
   }
+  function renderTaskItem(tk, isAttn) {
+    var detail = tk.summary || tk.error || (tk.result && tk.result.message) || "";
+    var draftRel = tk.result && tk.result.draft_file;
+    var draftChip = draftRel ? '<span class="tag" title="' + esc(draftRel) + '">' + esc(draftBase(draftRel)) + "</span>" : "";
+    var prov = (tk.provider_name && tk.provider_name !== "none") ? '<span class="tag">' + esc(tk.provider_name) + "</span>" : "";
+    var parent = tk.parent_task_id ? '<span class="muted small" title="' + esc(tk.parent_task_id) + '">' + esc(tl("act.retryof")) + "</span>" : "";
+    var btns = [];
+    if (tk.status === "running") btns.push('<button type="button" class="btn ghost small" data-act="task-cancel" data-id="' + esc(tk.id) + '">' + esc(tl("act.cancel")) + "</button>");
+    if (draftRel) {
+      var revCls = (isAttn && tk.status === "paused_for_approval" && (!tk.approval || tk.approval.state === "pending")) ? "btn accent small" : "btn ghost small";
+      btns.push('<button type="button" class="' + revCls + '" data-act="task-review" data-id="' + esc(tk.id) + '">' + esc(tl("act.review")) + "</button>");
+    }
+    if (tk.status === "interrupted" || tk.status === "error" || tk.status === "fact_check_failed" || tk.status === "cancelled") {
+      if (!(tk.approval && tk.approval.state === "rejected")) {
+        btns.push('<button type="button" class="btn ghost small" data-act="task-resume" data-id="' + esc(tk.id) + '">' + esc(tl("act.retry")) + "</button>");
+      }
+    }
+    var itemCls = "act-item";
+    if (isAttn) {
+      if (tk.status === "fact_check_failed" || tk.status === "error") itemCls += " is-err";
+      else if (tk.status === "paused_for_approval" && (!tk.approval || tk.approval.state === "pending")) itemCls += " is-decision";
+      else itemCls += " is-soft";
+    }
+    var inlineReview = (state.openDraft && state.openDraft.taskId === tk.id) ? renderDraftReview() : "";
+    return '<div class="' + itemCls + '" data-task-id="' + esc(tk.id) + '"><div class="act-row"><div class="act-main"><div class="act-head">' + taskStatusTag(tk) + "<strong>" + esc(tk.target_label || wfLabel(tk.workflow)) + '</strong></div><div class="act-meta"><span>' + esc(wfLabel(tk.workflow)) + "</span>" + prov + draftChip + parent + '</div>' + (detail ? '<p class="act-summary">' + esc(detail) + "</p>" : "") + '</div><div class="act-side"><span class="act-time">' + esc(tk.updated_at || tk.started_at || "") + '</span><div class="fu-actions">' + btns.join("") + "</div></div></div>" + inlineReview + "</div>";
+  }
   function renderTasksCard() {
-    var head = '<div class="card-head"><h2>' + esc(tl("act.tasks.h")) + '</h2>' +
-      (state.tasksAttention > 0 ? '<span class="tag warn">' + esc(t("act.tasks.attn", { n: state.tasksAttention })) + '</span>' : '') + '</div>';
     if (state.tasksCorrupted) {
-      return '<section class="card c12">' + head + '<p class="muted">' + esc(tl("act.tasks.corrupt")) + '</p></section>';
+      return '<section class="card c12"><div class="card-head"><h2>' + esc(tl("act.work.h")) + '</h2></div><p class="muted">' + esc(tl("act.tasks.corrupt")) + "</p></section>";
     }
     var tasks = state.tasks || [];
     if (!tasks.length) {
-      return '<section class="card c12">' + head + '<p class="muted">' + esc(tl("act.tasks.none")) + '</p></section>';
+      return '<section class="card c12"><div class="card-head"><h2>' + esc(tl("act.work.h")) + '</h2></div><p class="muted">' + esc(tl("act.tasks.none")) + "</p></section>";
     }
-    var rows = tasks.slice(0, 50).map(function (tk) {
-      var detail = tk.summary || tk.error || (tk.result && tk.result.message) || "";
-      var draft = (tk.result && tk.result.draft_file) ? ' · <code>' + esc(tk.result.draft_file) + '</code>' : "";
-      var prov = (tk.provider_name && tk.provider_name !== "none") ? '<span class="tag">' + esc(tk.provider_name) + '</span>' : "";
-      var parent = tk.parent_task_id ? '<span class="muted small"> · ' + esc(tl("act.retryof")) + " " + esc(tk.parent_task_id) + "</span>" : "";
-      var btns = [];
-      if (tk.status === "running") btns.push('<button type="button" class="btn ghost small" data-act="task-cancel" data-id="' + esc(tk.id) + '">' + esc(tl("act.cancel")) + "</button>");
-      if (tk.result && tk.result.draft_file) btns.push('<button type="button" class="btn ghost small" data-act="task-review" data-id="' + esc(tk.id) + '">' + esc(tl("act.review")) + "</button>");
-      if (tk.status === "interrupted" || tk.status === "error" || tk.status === "fact_check_failed" || tk.status === "cancelled") {
-        if (!(tk.approval && tk.approval.state === "rejected")) {
-          btns.push('<button type="button" class="btn ghost small" data-act="task-resume" data-id="' + esc(tk.id) + '">' + esc(tl("act.retry")) + "</button>");
-        }
-      }
-      return '<tr><td>' + taskStatusTag(tk) + '</td><td><strong>' + esc(tk.target_label || tk.workflow) + '</strong><br><span class="muted small">' + esc(tk.workflow) + ' ' + prov + parent + '</span></td><td>' + esc(detail) + draft + '</td><td class="muted small">' + esc(tk.updated_at || tk.started_at || "") + '</td><td><div class="fu-actions">' + btns.join("") + '</div></td></tr>';
-    }).join("");
-    return '<section class="card c12">' + head + renderDraftReview() + '<div class="table-wrap"><table class="craft-table"><tbody>' + rows + '</tbody></table></div></section>';
+    var retried = {};
+    tasks.forEach(function (t) { if (t.parent_task_id) retried[t.parent_task_id] = 1; });
+    var attnSet = { paused_for_approval: 1, fact_check_failed: 1, interrupted: 1 };
+    var attn = [], recent = [];
+    tasks.forEach(function (t) {
+      if (attnSet[t.status] && !retried[t.id]) attn.push(t);
+      else recent.push(t);
+    });
+    var rank = function (t) {
+      if (t.status === "paused_for_approval" && (!t.approval || t.approval.state === "pending")) return 0;
+      if (t.status === "fact_check_failed") return 1;
+      if (t.status === "paused_for_approval") return 2;
+      return 3;
+    };
+    attn.sort(function (a, b) { return rank(a) - rank(b); });
+    recent.sort(function (a, b) { return (a.status === "running" ? 0 : 1) - (b.status === "running" ? 0 : 1); });
+
+    var out = "";
+    if (attn.length) {
+      var attnBadge = attn.length === 1 ? tl("act.attn.one") : t("act.attn.many", { n: attn.length });
+      out += '<section class="card c12"><div class="card-head"><h2>' + esc(tl("act.attn.h")) + '</h2><span class="tag attn-decision">' + esc(attnBadge) + '</span></div><div class="act-list">' +
+        attn.map(function (tk) { return renderTaskItem(tk, true); }).join("") + "</div></section>";
+    }
+    out += '<section class="card c12"><div class="card-head"><h2>' + esc(tl("act.work.h")) + '</h2></div>' +
+      (recent.length ? '<div class="act-list">' + recent.slice(0, 50).map(function (tk) { return renderTaskItem(tk, false); }).join("") + "</div>" : '<p class="muted">' + esc(tl("act.tasks.none")) + "</p>") +
+      "</section>";
+    return out;
   }
   function actObjs(text) { return parseCSV(text).map(function (r) { var o = {}; Object.keys(r).forEach(function (k) { o[k.trim()] = String(r[k] || "").trim(); }); return o; }).filter(function (o) { return o.time || o.action; }); }
   function viewActivity() {
