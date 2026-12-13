@@ -234,8 +234,9 @@ code { font-family: var(--mono); font-size: .86em; background: var(--sunken); pa
     <p class="lede rv">Instálalo en tu ordenador con un comando. Recibe hasta cinco ofertas cada mañana con su CV adaptado, mira tus probabilidades reales y usa cualquier IA, también un modelo local. Tú pulsas Enviar.</p>
     <div class="cta rv">
       <a class="btn" href="../../app/">Probar la demo</a>
-      <a class="btn ghost" href="../../setup/es/">Instalar en un comando</a>
-      <a class="btn ghost" href="https://github.com/joselblas/hireframe">Conseguir el kit</a>
+      <a class="btn ghost" href="https://github.com/joselblas/hireframe/releases/latest">Descargar app de escritorio</a>
+      <a class="btn ghost" href="../../setup/es/">Instalar CLI</a>
+      <a class="btn ghost" href="https://github.com/joselblas/hireframe">GitHub</a>
     </div>
     <div class="shot rv"><img class="light-img" src="../../docs/screenshots/today-es.png" alt="La página Hoy de hireframe: hasta cinco ofertas que encajan, filtros, puntuación, CV adaptados, recordatorios, habilidades a revisar y un punto de vista, en tema claro." width="1360" height="900"><img class="dark-img" src="../../docs/screenshots/today-dark.png" alt="La página Hoy de hireframe en tema oscuro." width="1360" height="900"></div>
   </div>
@@ -320,6 +321,28 @@ code { font-family: var(--mono); font-size: .86em; background: var(--sunken); pa
       <p class="eyebrow rv">Calma <span class="tag calm">Vista previa</span></p>
       <h3 class="display h2 rv">Conoce tus probabilidades. Mantén el pulso.</h3>
       <p class="lede rv">Tu propia tasa base, en palabras claras. Un límite de ritmo que dice que <span class="fx-ring">tres</span> es un buen día. Una frase seca para llevarte tras un no.</p>
+    </div>
+  </div>
+</section>
+
+<section class="alt">
+  <div class="wrap feature">
+    <div class="copy">
+      <p class="eyebrow rv">Configuración inicial (v0.5)</p>
+      <h3 class="display h2 rv">Empieza sin clave API.</h3>
+      <p class="lede rv">Un asistente progresivo de cinco pasos recoge tus preferencias, te deja elegir modelos locales, APIs externas (OpenAI, Anthropic, Gemini), agentes CLI o trabajar sin IA, y fija tu nivel de automatización.</p>
+    </div>
+    <div class="shot rv"><img src="../../docs/screenshots/onboarding-light.png" alt="Configuración inicial progresiva en 5 pasos de Hireframe: pantalla de bienvenida explicando privacidad local y cero APIs de pago obligatorias." loading="lazy" width="1360" height="900"></div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap feature flip">
+    <div class="shot rv"><img src="../../docs/screenshots/settings-automation.png" alt="Centro de Ajustes de 7 secciones de Hireframe: General, Perfil, Proveedores IA, Navegador y Agentes, Automatización, Uso y Eficiencia, y Privacidad." loading="lazy" width="1360" height="900"></div>
+    <div class="copy">
+      <p class="eyebrow rv">Ajustes y Eficiencia</p>
+      <h3 class="display h2 rv">Control total, sin suposiciones.</h3>
+      <p class="lede rv">Siete secciones dedicadas para Perfil, Proveedores IA (con Llavero del sistema y enrutamiento por flujo), 4 niveles de automatización con reglas de aprobación bloqueadas y telemetría del Motor de Eficiencia.</p>
     </div>
   </div>
 </section>
@@ -459,7 +482,9 @@ code { font-family: var(--mono); font-size: .86em; background: var(--sunken); pa
         <li>Resumen, seguimiento y actividad<small>activity.csv, edición guardada directo en ~/hireframe-private por servidor en 127.0.0.1 o enlace a carpeta, con copias diarias y aviso de conflicto</small></li>
         <li>Registro, cambios propuestos y correo<small>email_sweep.py desde buzón exportado o conector de Gmail, con cita de prueba antes de aceptar</small></li>
         <li>CV, portafolio, Pruebas y verificación<small>Átomos de experiencia, registro de ganchos, cv_factcheck.py y hireframe apply parando antes de Enviar</small></li>
-        <li>Seguimientos, revisión semanal y Calma<small>Recordatorios a 14 y 30 días, borradores en EN y ES, petición de feedback, vista previa de probabilidades y ritmo</small></li></ul></div>
+        <li>Seguimientos, revisión semanal y Calma<small>Recordatorios a 14 y 30 días, borradores en EN y ES, petición de feedback, vista previa de probabilidades y ritmo</small></li>
+        <li>App de escritorio, Onboarding y Ajustes (v0.5.0)<small>App Tauri v2 (macOS y Windows beta), configuración guiada en 5 pasos, 7 secciones de Ajustes, API de Gemini y Llavero del sistema</small></li>
+        <li>Motor de Eficiencia y Filosofía Contextual<small>Presupuesto de contexto, caché SHA-256, enrutamiento por políticas, 4 niveles de automatización con aprobación bloqueada y presencia filosófica editorial</small></li></ul></div>
       <div class="card rv"><span class="d-tag">Siguiente</span><ul>
         <li>Verificación en Windows<small>Probar install.ps1 y el Programador de tareas de principio a fin en Windows</small></li>
         <li>Página de preparación de entrevistas<small>Llevar al panel la guía ya existente del banco de historias</small></li>

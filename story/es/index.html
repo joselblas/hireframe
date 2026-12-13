@@ -226,7 +226,7 @@ code { font-family: var(--mono); font-size: .86em; background: var(--sunken); pa
 <p class="eyebrow rv">La historia</p>
 <h1 class="display h1 rv">Sesenta y ocho noes.<br><span class="fx-mark fx-full">Una idea.</span></h1>
 <p class="lede rv">Soy diseñador UX. Usé IA para buscar trabajo y los resultados fueron pobres. Así que hice lo que hacen los diseñadores: diseñé la herramienta que me habría gustado tener.</p>
-<div class="cta rv"><a class="btn" href="../../app/">Probar la demo</a><a class="btn ghost" href="../../setup/es/">Instálalo en un comando</a></div>
+<div class="cta rv"><a class="btn" href="../../app/">Probar la demo</a><a class="btn ghost" href="https://github.com/joselblas/hireframe/releases/latest">Descargar app de escritorio</a><a class="btn ghost" href="../../setup/es/">Instalar CLI</a></div>
 </div></header>
 
 <section class="statement" style="margin-top: clamp(80px, 12vw, 160px)"><div class="wrap center">
@@ -280,7 +280,8 @@ code { font-family: var(--mono); font-size: .86em; background: var(--sunken); pa
 <p class="rv">hireframe lo diseñé yo y lo construí con Claude. Yo marqué la dirección, tomé las decisiones de diseño y revisé lo que volvía. Claude escribió código y borradores. <span class="fx-mark">Cada cambio lo confirmo yo.</span></p>
 <p class="rv">Cada regla que sigue la IA está escrita en el repositorio, así puedes leer qué puede y qué no puede hacer.</p>
 <div class="rules left rv"><span>Nunca candidata</span><span>Nunca inventa</span><span>Nunca envía</span><span>Nunca crea cuentas</span></div>
-<p class="rv"><strong>También suspendí mi propia prueba de usabilidad.</strong> En cada sesión pasaba archivos CSV a mano entre el navegador y una carpeta. Nadie debería tener que hacer eso. Ahora tus archivos viven en una carpeta privada fuera del repo (<code>~/hireframe-private</code>), y un servidor local en <code>127.0.0.1</code> con token por sesión (arrancado con <code>hireframe serve</code> o <code>hireframe.command</code>, junto con la conexión de carpeta en el navegador) los lee solo, guarda los cambios directamente, hace una copia diaria antes de escribir y pregunta antes de sobrescribir algo que haya cambiado tu agente.</p>
+<p class="rv"><strong>También suspendí mi propia prueba de usabilidad.</strong> En cada sesión pasaba archivos CSV a mano entre el navegador y una carpeta. Nadie debería tener que hacer eso. Ahora tus archivos viven en una carpeta privada fuera del repo (<code>~/hireframe-private</code>), y un servidor local en <code>127.0.0.1</code> con token por sesión (arrancado con <code>hireframe serve</code> o la app de escritorio Tauri v2) los lee solo, guarda los cambios directamente, hace una copia diaria antes de escribir y pregunta antes de sobrescribir algo que haya cambiado tu agente.</p>
+<p class="rv"><strong>Cómo evolucionó (v0.1 a v0.5).</strong> Desde el CLI inicial y la app de escritorio Tauri (<code>v0.1</code>–<code>v0.2</code>, añadiendo empresas sueño), Hireframe creció hasta convertirse en un espacio de trabajo local completo: <code>v0.3</code> añadió configuración inicial en 5 pasos, 7 secciones de Ajustes, IA multiproveedor (local, OpenAI, Anthropic, Gemini y agentes CLI) con Llavero del sistema y 4 niveles de automatización con aprobación humana obligatoria; <code>v0.4</code> añadió el Motor de Eficiencia (presupuesto de contexto, caché SHA-256, prefiltrado determinista y enrutamiento por políticas); y <code>v0.5</code> convirtió las cajas estáticas de filosofía en una presencia filosófica contextual integrada en los puntos de decisión reales.</p>
 <p class="pull rv">Esa es mi respuesta a la pregunta sobre la IA en el trabajo. No una promesa. <span class="fx-mark">Un ejemplo que funciona.</span></p>
 </div></div></section>
 
