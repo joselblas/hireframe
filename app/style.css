@@ -595,3 +595,8 @@ li.b-row { position: relative; }
 .st-prov-item { border: 1px solid var(--line); border-radius: var(--r-sm); padding: 14px 16px; display: grid; gap: 10px; }
 .st-prov-head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: flex-start; }
 .st-caps { display: flex; gap: 6px; flex-wrap: wrap; }
+
+/* Phase 3.3.2: inline draft review panel */
+.task-review { border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin: 12px 0; background: var(--bg-soft, var(--bg)); }
+.draft-pre { white-space: pre-wrap; word-break: break-word; max-height: 360px; overflow: auto; padding: 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); font-size: 13px; line-height: 1.5; margin: 8px 0; }
+.grid12 > .card { min-width: 0; }

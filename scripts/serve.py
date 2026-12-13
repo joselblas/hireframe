@@ -501,12 +501,60 @@ class Handler(BaseHTTPRequestHandler):
             })
 
         if rest.startswith("tasks/") and method == "GET":
-            tid = rest[len("tasks/"):].strip("/")
-            if tid and "/" not in tid:
-                t = automation.TASKS.get_task(data, tid)
+            sub = rest[len("tasks/"):].strip("/")
+            if sub.endswith("/draft"):
+                tid = sub[:-len("/draft")].strip("/")
+                try:
+                    return self.send_json(200, task_store.read_task_draft(data, tid))
+                except task_store.TaskNotFoundError as e:
+                    return self.send(404, str(e))
+                except task_store.TaskAccessError as e:
+                    return self.send(403, str(e))
+            if sub and "/" not in sub:
+                t = automation.TASKS.get_task(data, sub)
                 if not t:
                     return self.send(404, "Task not found")
                 return self.send_json(200, t)
+
+        if rest.startswith("tasks/") and method == "POST":
+            sub = rest[len("tasks/"):].strip("/")
+            if sub.endswith("/approve"):
+                tid = sub[:-len("/approve")].strip("/")
+                body = self.read_json() or {}
+                try:
+                    t, state_out, reason = task_store.approve_task(data, tid, note=str(body.get("note") or ""))
+                    if state_out == "expired":
+                        return self.send_json(409, {"ok": False, "state": "expired", "error": reason, "task": t})
+                    return self.send_json(200, {"ok": True, "state": state_out, "task": t})
+                except task_store.TaskNotFoundError as e:
+                    return self.send(404, str(e))
+                except task_store.TaskIneligibleError as e:
+                    return self.send(400, str(e))
+                except task_store.TaskConflictError as e:
+                    return self.send(409, str(e))
+            if sub.endswith("/reject"):
+                tid = sub[:-len("/reject")].strip("/")
+                body = self.read_json() or {}
+                try:
+                    t = task_store.reject_task(data, tid, note=str(body.get("note") or ""))
+                    return self.send_json(200, {"ok": True, "state": "rejected", "task": t})
+                except task_store.TaskNotFoundError as e:
+                    return self.send(404, str(e))
+                except task_store.TaskIneligibleError as e:
+                    return self.send(400, str(e))
+                except task_store.TaskConflictError as e:
+                    return self.send(409, str(e))
+            if sub.endswith("/resume"):
+                tid = sub[:-len("/resume")].strip("/")
+                try:
+                    child = automation.TASKS.resume_task(data, tid, trigger_source="user")
+                    return self.send_json(200, {"ok": True, "task": child})
+                except task_store.TaskNotFoundError as e:
+                    return self.send(404, str(e))
+                except task_store.TaskIneligibleError as e:
+                    return self.send(400, str(e))
+                except (task_store.TaskConflictError, RuntimeError) as e:
+                    return self.send(409, str(e))
 
         if rest == "executions" and method == "GET":
             return self.send_json(200, {

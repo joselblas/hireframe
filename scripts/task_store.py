@@ -23,11 +23,30 @@ ATTENTION_STATUSES = ("paused_for_approval", "fact_check_failed", "interrupted")
 TERMINAL_STATUSES = ("completed", "cancelled", "error")
 VALID_STATUSES = ACTIVE_STATUSES + ATTENTION_STATUSES + TERMINAL_STATUSES
 
+APPROVAL_STATES = ("pending", "approved", "rejected", "expired")
+RESUMABLE_STATUSES = ("interrupted", "error", "fact_check_failed", "cancelled")
+
 _SENSITIVE_SUBSTRINGS = ("key", "token", "secret", "password", "auth", "cookie")
 
 
 class TaskStoreError(RuntimeError):
     """Raised when tasks.json is corrupted or unreadable."""
+
+
+class TaskNotFoundError(LookupError):
+    """Raised when a task ID does not exist."""
+
+
+class TaskIneligibleError(ValueError):
+    """Raised when a task is not eligible for the requested action."""
+
+
+class TaskConflictError(RuntimeError):
+    """Raised when a task state transition conflicts with current state."""
+
+
+class TaskAccessError(PermissionError):
+    """Raised when a draft path escapes the workspace cv/ directory."""
 
 
 def _now():
@@ -141,7 +160,11 @@ def _valid_transition(old_status, new_status):
 
 
 def attention_count(tasks):
-    return sum(1 for t in tasks if t.get("status") in ATTENTION_STATUSES)
+    retried_ids = {t.get("parent_task_id") for t in tasks if t.get("parent_task_id")}
+    return sum(
+        1 for t in tasks
+        if t.get("status") in ATTENTION_STATUSES and t.get("id") not in retried_ids
+    )
 
 
 def load_tasks(data_dir):
@@ -241,3 +264,193 @@ def reconcile_boot(data_dir, current_boot_id):
             data["tasks"] = _prune_tasks(data["tasks"])
             _atomic_write(p, data)
     return changed
+
+
+def resolve_safe_draft_path(data_dir, draft_rel):
+    """Resolve a draft path strictly inside $DATA_DIR/cv/."""
+    if not draft_rel or not isinstance(draft_rel, str):
+        raise TaskAccessError("Missing draft file path.")
+    rel = draft_rel.strip()
+    if rel.startswith("/") or rel.startswith("\\") or ".." in Path(rel).parts:
+        raise TaskAccessError("Draft path must be relative to workspace cv/ directory.")
+    cv_root = (Path(data_dir) / "cv").resolve()
+    candidate = (Path(data_dir) / rel).resolve()
+    if candidate != cv_root and cv_root not in candidate.parents:
+        raise TaskAccessError("Draft path escapes workspace cv/ directory.")
+    return candidate
+
+
+def check_draft_freshness(data_dir, task):
+    """Verify draft file existence, SHA-256, and profile signature."""
+    app = task.get("approval") or {}
+    draft_rel = app.get("draft_file") or (task.get("result") or {}).get("draft_file") or ""
+    if not draft_rel:
+        return ("expired", "No draft file recorded for this task.")
+    try:
+        path = resolve_safe_draft_path(data_dir, draft_rel)
+    except TaskAccessError as e:
+        return ("expired", str(e))
+    if not path.is_file():
+        return ("expired", "Draft file is missing.")
+    try:
+        content = path.read_text(encoding="utf-8")
+    except OSError as e:
+        return ("expired", "Draft file unreadable: %s" % e)
+    stored_sha = app.get("draft_sha256") or ""
+    if stored_sha:
+        cur_sha = hashlib.sha256(content.encode("utf-8")).hexdigest()
+        if cur_sha != stored_sha:
+            return ("expired", "Draft file was modified after preparation.")
+    stored_sig = app.get("profile_sig") or ""
+    if stored_sig:
+        cur_sig = cache_store.profile_signature(data_dir)
+        if cur_sig != stored_sig:
+            return ("expired", "Career profile changed since draft was prepared.")
+    return ("fresh", "")
+
+
+def read_task_draft(data_dir, task_id):
+    """Read a task's draft content safely from $DATA_DIR/cv/ with live freshness."""
+    t = get_task(data_dir, task_id)
+    if not t:
+        raise TaskNotFoundError("Task not found: %s" % task_id)
+    app = t.get("approval") or {}
+    draft_rel = app.get("draft_file") or (t.get("result") or {}).get("draft_file") or ""
+    path = resolve_safe_draft_path(data_dir, draft_rel)
+    if not path.is_file():
+        raise TaskNotFoundError("Draft file not found: %s" % draft_rel)
+    content = path.read_text(encoding="utf-8")[:65536]
+    freshness, reason = check_draft_freshness(data_dir, t)
+    return {
+        "ok": True,
+        "task_id": task_id,
+        "target_label": t.get("target_label") or t.get("workflow"),
+        "draft_file": draft_rel,
+        "content": content,
+        "freshness": freshness,
+        "freshness_reason": reason,
+        "approval": app,
+        "status": t.get("status"),
+    }
+
+
+def approve_task(data_dir, task_id, note=""):
+    """Approve a pending draft if fresh; marks expired if stale."""
+    p = tasks_path(data_dir)
+    clean_note = str(note or "").strip()[:300]
+    with hfcore.locked_file(p):
+        data = _read_unlocked(p)
+        target = next((t for t in data["tasks"] if t.get("id") == task_id), None)
+        if not target:
+            raise TaskNotFoundError("Task not found: %s" % task_id)
+        app = target.get("approval")
+        if isinstance(app, dict) and app.get("state") in ("approved", "rejected"):
+            raise TaskConflictError("Approval already decided (%s)." % app.get("state"))
+        if target.get("status") != "paused_for_approval" or not isinstance(app, dict) or not app.get("required"):
+            raise TaskIneligibleError("Task is not awaiting approval.")
+        if app.get("state") != "pending":
+            raise TaskConflictError("Approval already decided (%s)." % app.get("state"))
+        now = _now()
+        freshness, reason = check_draft_freshness(data_dir, target)
+        if freshness != "fresh":
+            app["state"] = "expired"
+            app["decided_at"] = now
+            app["reason"] = reason
+            target["summary"] = "Draft expired: %s" % reason
+            target["updated_at"] = now
+            data["tasks"] = _prune_tasks(data["tasks"])
+            _atomic_write(p, data)
+            hfcore.log(data_dir, "user", "draft expired", "%s: %s" % (target.get("target_label") or task_id, reason), app.get("draft_file") or "")
+            return dict(target), "expired", reason
+        app["state"] = "approved"
+        app["decided_at"] = now
+        if clean_note:
+            app["note"] = clean_note
+        target["status"] = "completed"
+        target["completed_at"] = now
+        target["updated_at"] = now
+        target["summary"] = "Draft approved for manual submission"
+        data["tasks"] = _prune_tasks(data["tasks"])
+        _atomic_write(p, data)
+    hfcore.log(data_dir, "user", "approve draft", "%s (manual submit only)" % (target.get("target_label") or task_id), app.get("draft_file") or "")
+    return dict(target), "approved", ""
+
+
+def reject_task(data_dir, task_id, note=""):
+    """Reject a pending or expired draft with an optional note."""
+    p = tasks_path(data_dir)
+    clean_note = str(note or "").strip()[:300]
+    with hfcore.locked_file(p):
+        data = _read_unlocked(p)
+        target = next((t for t in data["tasks"] if t.get("id") == task_id), None)
+        if not target:
+            raise TaskNotFoundError("Task not found: %s" % task_id)
+        app = target.get("approval")
+        if isinstance(app, dict) and app.get("state") in ("approved", "rejected"):
+            raise TaskConflictError("Approval already decided (%s)." % app.get("state"))
+        if target.get("status") != "paused_for_approval" or not isinstance(app, dict) or not app.get("required"):
+            raise TaskIneligibleError("Task is not awaiting approval.")
+        if app.get("state") not in ("pending", "expired"):
+            raise TaskConflictError("Approval already decided (%s)." % app.get("state"))
+        now = _now()
+        app["state"] = "rejected"
+        app["decided_at"] = now
+        if clean_note:
+            app["note"] = clean_note
+        target["status"] = "cancelled"
+        target["completed_at"] = now
+        target["updated_at"] = now
+        target["summary"] = "Draft rejected" + (": %s" % clean_note if clean_note else "")
+        data["tasks"] = _prune_tasks(data["tasks"])
+        _atomic_write(p, data)
+    hfcore.log(data_dir, "user", "reject draft", "%s%s" % (target.get("target_label") or task_id, (" — " + clean_note) if clean_note else ""), app.get("draft_file") or "")
+    return dict(target)
+
+
+def create_retry_task(data_dir, parent_task_id, new_task_id, trigger_source=None, boot_id=""):
+    """Create a new user-triggered child task from an eligible failed/interrupted task."""
+    if trigger_source != "user":
+        raise TaskIneligibleError("Retry requires an explicit user trigger.")
+    p = tasks_path(data_dir)
+    now = _now()
+    with hfcore.locked_file(p):
+        data = _read_unlocked(p)
+        orig = next((t for t in data["tasks"] if t.get("id") == parent_task_id), None)
+        if not orig:
+            raise TaskNotFoundError("Task not found: %s" % parent_task_id)
+        if orig.get("status") not in RESUMABLE_STATUSES:
+            raise TaskIneligibleError("Task status '%s' cannot be retried." % orig.get("status"))
+        tkey = orig.get("target_key") or make_target_key(orig.get("workflow"), orig.get("params"))
+        for existing in data["tasks"]:
+            if existing.get("status") in ACTIVE_STATUSES:
+                if existing.get("parent_task_id") == parent_task_id or existing.get("target_key") == tkey:
+                    raise TaskConflictError("A retry or active run for this target is already in progress.")
+        child = {
+            "id": new_task_id,
+            "workflow": orig.get("workflow"),
+            "target_key": tkey,
+            "target_label": orig.get("target_label") or orig.get("workflow"),
+            "params": sanitize_params(orig.get("params") or {}),
+            "parent_task_id": parent_task_id,
+            "trigger_source": "user",
+            "status": "running",
+            "created_at": now,
+            "started_at": now,
+            "updated_at": now,
+            "completed_at": "",
+            "server_boot_id": boot_id or "",
+            "provider_id": "",
+            "provider_name": "",
+            "integration_type": "",
+            "model": "",
+            "execution_id": "",
+            "summary": "",
+            "result": None,
+            "error": "",
+            "approval": None,
+        }
+        data["tasks"].append(child)
+        data["tasks"] = _prune_tasks(data["tasks"])
+        _atomic_write(p, data)
+    hfcore.log(data_dir, "user", "retry task", "%s (from %s)" % (child["target_label"], parent_task_id), "")
+    return dict(child), dict(orig)

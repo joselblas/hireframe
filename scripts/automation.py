@@ -349,6 +349,33 @@ class TaskManager:
         t.start()
         return dict(rec)
 
+    def resume_task(self, data_dir, task_id, trigger_source=None):
+        data_dir = Path(data_dir)
+        self._ensure_reconciled(data_dir)
+        auto = load_automation(data_dir)
+        if auto.get("paused"):
+            raise task_store.TaskConflictError("All agents are currently paused. Resume agents in Automation settings first.")
+        tid = "task-" + uuid.uuid4().hex[:10]
+        cancel_ev = threading.Event()
+        child, orig = task_store.create_retry_task(
+            data_dir,
+            task_id,
+            tid,
+            trigger_source=trigger_source,
+            boot_id=self._boot_id,
+        )
+        with self._lock:
+            self._tasks[tid] = dict(child)
+            self._cancels[tid] = cancel_ev
+            self._data_dirs[tid] = data_dir
+
+        params = dict(orig.get("params") or {})
+        if "text_preview" in params and "text" not in params:
+            params["text"] = params["text_preview"]
+        t = threading.Thread(target=self._run, args=(tid, data_dir, child["workflow"], params, cancel_ev, "user"), daemon=True)
+        t.start()
+        return dict(child)
+
     def _run(self, tid, data_dir, workflow, params, cancel_ev, trigger_source=None):
         t0 = time.monotonic()
         cfg = hfcore.settings(data_dir, hfcore.read_config())
