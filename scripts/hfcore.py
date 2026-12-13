@@ -5,6 +5,7 @@ macOS, Linux and Windows). settings.json in the private folder overrides a few
 keys that the dashboard can change (philosophy mode, language, top_n).
 """
 import csv
+import hashlib
 import io
 import json
 import os
@@ -112,6 +113,22 @@ def log(data, actor, action, detail="", file=""):
 
 
 # ---------- tracker ----------
+class ConflictError(RuntimeError):
+    """Raised when a shared file changed on disk since it was read."""
+
+
+def file_fingerprint(path):
+    p = Path(path)
+    if not p.is_file():
+        return ""
+    return hashlib.sha256(p.read_bytes()).hexdigest()
+
+
+def check_fingerprint(path, expected):
+    if expected and file_fingerprint(path) != expected:
+        raise ConflictError("%s changed on disk since it was read. Reload before saving." % Path(path).name)
+
+
 def read_csv(path):
     try:
         with open(path, newline="", encoding="utf-8-sig") as f:

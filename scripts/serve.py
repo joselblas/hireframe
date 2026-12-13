@@ -54,6 +54,7 @@ import providers  # noqa: E402
 import router  # noqa: E402
 import secrets_store  # noqa: E402
 import usage  # noqa: E402
+import workspace_state  # noqa: E402
 CONFIG = Path.home() / ".config" / "hireframe" / "config"
 DEFAULT_DATA = Path.home() / "Documents" / "hireframe-private"
 DEFAULT_PORT = 8765
@@ -285,6 +286,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def system_api(self, method, rest):
         data = self.data_dir
+        if rest == "workspace/state" and method in ("GET", "HEAD"):
+            return self.send_json(200, workspace_state.get_workspace_state(data), head=(method == "HEAD"))
+
         if rest == "system/status" and method in ("GET", "HEAD"):
             cfg = hfcore.settings(data, hfcore.read_config())
             sjson = self._load_settings_json()
@@ -317,7 +321,10 @@ class Handler(BaseHTTPRequestHandler):
                 body = self.read_json()
                 if body is None:
                     return self.send(400, "Bad body")
-                prof = profile_store.save_profile(data, body)
+                try:
+                    prof = profile_store.save_profile(data, body)
+                except hfcore.ConflictError as e:
+                    return self.send_json(409, {"error": str(e), "conflict": True})
                 if body.get("mark_onboarding_completed"):
                     sjson = self._load_settings_json()
                     sjson["onboarding_completed"] = True
@@ -525,6 +532,8 @@ class Handler(BaseHTTPRequestHandler):
                     pass
             if body.get("daily_time"):
                 cfg["DAILY_TIME"] = str(body["daily_time"])[:5]
+                if (data / "automation.json").exists():
+                    automation.save_automation(data, {"constraints": {"daily_time": cfg["DAILY_TIME"]}})
             if body.get("philosophy"):
                 cfg["PHILOSOPHY"] = str(body["philosophy"])
                 sjson["philosophy"] = str(body["philosophy"])
@@ -553,7 +562,10 @@ class Handler(BaseHTTPRequestHandler):
             if method in ("GET", "HEAD"):
                 if not target.is_file():
                     return self.send(404, "Not found", head=head)
-                extra = {"X-Mtime": str(mtime_ms(target))}
+                extra = {
+                    "X-Mtime": str(mtime_ms(target)),
+                    "X-File-Fingerprint": hfcore.file_fingerprint(target),
+                }
                 body = b"" if head else target.read_bytes()
                 if head:
                     extra["X-Size"] = str(target.stat().st_size)
@@ -568,11 +580,17 @@ class Handler(BaseHTTPRequestHandler):
                 if length < 0 or length > MAX_BODY:
                     return self.send(413, "Too large or no length")
                 data = self.rfile.read(length)
+                expected_fp = self.headers.get("X-Expected-Fingerprint")
+                if expected_fp and target.is_file() and hfcore.file_fingerprint(target) != expected_fp:
+                    return self.send(409, "Conflict: %s changed on disk by another writer. Reload before saving." % name)
                 expected = self.headers.get("X-Expected-Mtime")
                 if expected and target.is_file() and str(mtime_ms(target)) != expected:
                     return self.send(409, "Changed on disk")
                 write_atomic(target, data)
-                return self.send(200, "", extra={"X-Mtime": str(mtime_ms(target))})
+                return self.send(200, "", extra={
+                    "X-Mtime": str(mtime_ms(target)),
+                    "X-File-Fingerprint": hfcore.file_fingerprint(target),
+                })
         return self.send(404, "Not found", head=head)
 
 

@@ -100,6 +100,14 @@ def _read_career_context(data_dir):
         return ""
 
 
+def _clean_key(k):
+    s = str(k or "").strip()
+    if s.startswith(("- ", "* ")):
+        s = s[2:].strip()
+    s = re.sub(r"[*_`]+", "", s).strip()
+    return s.lower()
+
+
 def _extract_basics(text):
     out = {
         "name": "",
@@ -114,40 +122,84 @@ def _extract_basics(text):
         "skills": [],
         "experience_summary": "",
         "education_summary": "",
+        "extraction_meta": {
+            "experience_from_legacy": False,
+            "education_from_legacy": False,
+            "unrecognized_sections": [],
+        },
     }
     if not text:
         return out
     sec = ""
     key_map = {
-        "name": "name",
-        "headline": "headline",
-        "current role": "current_role",
-        "years of experience": "years_experience",
-        "location": "location",
-        "contact email": "email",
-        "email": "email",
-        "portfolio": "portfolio",
+        "name": "name", "nombre": "name",
+        "headline": "headline", "titular": "headline",
+        "current role": "current_role", "puesto actual": "current_role",
+        "years of experience": "years_experience", "años de experiencia": "years_experience",
+        "location": "location", "ubicación": "location", "ubicacion": "location",
+        "contact email": "email", "email": "email", "correo": "email",
+        "portfolio": "portfolio", "portafolio": "portfolio", "website": "portfolio",
         "linkedin": "linkedin",
-        "availability / notice period": "availability",
-        "availability": "availability",
+        "availability / notice period": "availability", "availability": "availability",
+        "disponibilidad": "availability", "preaviso": "availability",
     }
+    basics_secs = {"", "basics", "personal", "identity", "datos básicos", "datos basicos", "información básica", "perfil"}
+    skills_secs = {"skills", "skills and tools", "habilidades", "competencias", "tools", "herramientas"}
+    exp_secs = {"profile summary", "professional summary", "summary", "resumen", "resumen profesional"}
+    legacy_exp_secs = {"employment", "employment history", "experiencia", "experiencia laboral"}
+    edu_secs = {"education summary", "education", "formación", "formacion", "educación", "educacion"}
+    extra_known = {
+        "languages", "idiomas", "case studies", "casos de estudio",
+        "portfolio and case studies", "portfolio", "work preferences",
+        "work preferences and constraints", "do not claim", "no afirmar",
+        "gaps and sensitive items",
+    }
+    known_secs = basics_secs | skills_secs | exp_secs | legacy_exp_secs | edu_secs | extra_known
+
+    legacy_exp_lines = []
+    legacy_edu_lines = []
+
     for raw in text.splitlines():
         line = raw.strip()
         m_sec = re.match(r"^##\s+(.*)$", line)
         if m_sec:
             sec = m_sec.group(1).strip().lower()
+            if sec not in known_secs and sec not in out["extraction_meta"]["unrecognized_sections"]:
+                out["extraction_meta"]["unrecognized_sections"].append(m_sec.group(1).strip())
             continue
-        if sec == "basics" and ":" in line:
+        if line and not line.startswith(("#", "-", "*")) and ":" not in line and len(line) <= 50:
+            plain_sec = re.sub(r"[*_`]+", "", line).strip().lower()
+            if plain_sec in known_secs:
+                sec = plain_sec
+                continue
+        if sec in basics_secs and ":" in line and not line.startswith(("#", "http://", "https://")):
             k, v = line.split(":", 1)
-            mapped = key_map.get(k.strip().lower())
-            if mapped:
-                out[mapped] = v.strip()
-        elif sec == "skills" and line.startswith("- "):
-            out["skills"].extend(_parse_list(line[2:]))
-        elif sec == "profile summary" and line and not line.startswith("#"):
+            ck = _clean_key(k)
+            val = re.sub(r"^[*_`]+\s*", "", v.strip()).strip()
+            mapped = key_map.get(ck)
+            if mapped and (sec == "basics" or not out[mapped]):
+                out[mapped] = val
+            elif ck in ("education", "formación", "formacion") and not out["education_summary"]:
+                out["education_summary"] = val
+        elif sec in skills_secs and line:
+            item = line[2:].strip() if line.startswith(("- ", "* ")) else line
+            out["skills"].extend(_parse_list(item))
+        elif sec in exp_secs and line and not line.startswith("#"):
             out["experience_summary"] = (out["experience_summary"] + "\n" + line).strip()
-        elif sec == "education summary" and line and not line.startswith("#"):
-            out["education_summary"] = (out["education_summary"] + "\n" + line).strip()
+        elif sec in legacy_exp_secs and line:
+            legacy_exp_lines.append(re.sub(r"^#{3,6}\s+", "", line))
+        elif sec in edu_secs and line and not line.startswith("#"):
+            if sec == "education summary":
+                out["education_summary"] = (out["education_summary"] + "\n" + line).strip()
+            else:
+                legacy_edu_lines.append(line)
+
+    if not out["experience_summary"] and legacy_exp_lines:
+        out["experience_summary"] = "\n".join(legacy_exp_lines[:6])
+        out["extraction_meta"]["experience_from_legacy"] = True
+    if not out["education_summary"] and legacy_edu_lines:
+        out["education_summary"] = "\n".join(legacy_edu_lines[:4])
+        out["extraction_meta"]["education_from_legacy"] = True
     return out
 
 
@@ -158,17 +210,28 @@ def _update_career_context(existing, payload):
             "Every CV, cover note and screening answer is built from this file only.\n"
             "If it is not here, the agent asks you. It never invents.\n"
         )
+    cur = _extract_basics(existing)
+    cleared = set(payload.get("explicitly_cleared") or [])
+
+    def pick(key):
+        if key not in payload:
+            return cur.get(key, "")
+        val = str(payload.get(key) or "").strip()
+        if not val and key not in cleared and cur.get(key):
+            return cur[key]
+        return val
+
     basics_lines = [
         "## Basics",
-        "Name: %s" % (payload.get("name") or ""),
-        "Headline: %s" % (payload.get("headline") or ""),
-        "Current role: %s" % (payload.get("current_role") or ""),
-        "Years of experience: %s" % (payload.get("years_experience") or ""),
-        "Location: %s" % (payload.get("location") or ""),
-        "Contact email: %s" % (payload.get("email") or ""),
-        "Portfolio: %s" % (payload.get("portfolio") or ""),
-        "LinkedIn: %s" % (payload.get("linkedin") or ""),
-        "Availability / notice period: %s" % (payload.get("availability") or ""),
+        "Name: %s" % pick("name"),
+        "Headline: %s" % pick("headline"),
+        "Current role: %s" % pick("current_role"),
+        "Years of experience: %s" % pick("years_experience"),
+        "Location: %s" % pick("location"),
+        "Contact email: %s" % pick("email"),
+        "Portfolio: %s" % pick("portfolio"),
+        "LinkedIn: %s" % pick("linkedin"),
+        "Availability / notice period: %s" % pick("availability"),
     ]
     basics_block = "\n".join(basics_lines)
 
@@ -258,6 +321,11 @@ def load_profile(data_dir):
         "seniority_band": _parse_list(prof.get("seniority_band")),
         "apply_threshold": float(prof.get("apply_threshold") or 4.0),
         "never_apply": _parse_list(prof.get("never_apply")),
+        "extraction_meta": basics["extraction_meta"],
+        "fingerprints": {
+            "profile.yml": hfcore.file_fingerprint(data_dir / "profile.yml"),
+            "career-context.md": hfcore.file_fingerprint(data_dir / "career-context.md"),
+        },
     }
 
 
@@ -267,28 +335,44 @@ def save_profile(data_dir, payload):
     prof_path = data_dir / "profile.yml"
     cc_path = data_dir / "career-context.md"
 
+    exp_fps = payload.get("expected_fingerprints")
+    if isinstance(exp_fps, dict):
+        hfcore.check_fingerprint(prof_path, exp_fps.get("profile.yml"))
+        hfcore.check_fingerprint(cc_path, exp_fps.get("career-context.md"))
+
     existing_prof = hfcore.load_yaml(prof_path) or {}
-    existing_prof["target_roles"] = _parse_list(payload.get("target_roles"))
-    existing_prof["preferred_industries"] = _parse_list(payload.get("preferred_industries"))
-    existing_prof["work_mode"] = str(payload.get("work_mode") or "remote_only")
-    existing_prof["geography"] = {
-        "based_in": str(payload.get("based_in") or payload.get("location") or ""),
-        "eligible_regions": _parse_list(payload.get("eligible_regions")),
-        "need_explicit_country_list": bool(payload.get("need_explicit_country_list", True)),
-    }
-    langs = []
-    for l in (payload.get("languages") or []):
-        if isinstance(l, dict) and str(l.get("lang") or "").strip():
-            langs.append({"lang": str(l["lang"]).strip(), "level": str(l.get("level") or "professional").strip()})
-    existing_prof["languages"] = langs
-    existing_prof["work_authorization"] = str(payload.get("work_authorization") or "")
-    existing_prof["salary_expectation"] = str(payload.get("salary_expectation") or "")
-    existing_prof["seniority_band"] = _parse_list(payload.get("seniority_band"))
-    try:
-        existing_prof["apply_threshold"] = float(payload.get("apply_threshold") or 4.0)
-    except (TypeError, ValueError):
-        existing_prof["apply_threshold"] = 4.0
-    existing_prof["never_apply"] = _parse_list(payload.get("never_apply"))
+    if "target_roles" in payload:
+        existing_prof["target_roles"] = _parse_list(payload.get("target_roles"))
+    if "preferred_industries" in payload:
+        existing_prof["preferred_industries"] = _parse_list(payload.get("preferred_industries"))
+    if "work_mode" in payload:
+        existing_prof["work_mode"] = str(payload.get("work_mode") or "remote_only")
+    if any(k in payload for k in ("based_in", "location", "eligible_regions", "need_explicit_country_list")):
+        cur_geo = existing_prof.get("geography") if isinstance(existing_prof.get("geography"), dict) else {}
+        existing_prof["geography"] = {
+            "based_in": str(payload.get("based_in") if "based_in" in payload else (payload.get("location") if "location" in payload else cur_geo.get("based_in", "")) or ""),
+            "eligible_regions": _parse_list(payload.get("eligible_regions")) if "eligible_regions" in payload else _parse_list(cur_geo.get("eligible_regions")),
+            "need_explicit_country_list": bool(payload.get("need_explicit_country_list")) if "need_explicit_country_list" in payload else bool(cur_geo.get("need_explicit_country_list", True)),
+        }
+    if "languages" in payload:
+        langs = []
+        for l in (payload.get("languages") or []):
+            if isinstance(l, dict) and str(l.get("lang") or "").strip():
+                langs.append({"lang": str(l["lang"]).strip(), "level": str(l.get("level") or "professional").strip()})
+        existing_prof["languages"] = langs
+    if "work_authorization" in payload:
+        existing_prof["work_authorization"] = str(payload.get("work_authorization") or "")
+    if "salary_expectation" in payload:
+        existing_prof["salary_expectation"] = str(payload.get("salary_expectation") or "")
+    if "seniority_band" in payload:
+        existing_prof["seniority_band"] = _parse_list(payload.get("seniority_band"))
+    if "apply_threshold" in payload:
+        try:
+            existing_prof["apply_threshold"] = float(payload.get("apply_threshold") or 4.0)
+        except (TypeError, ValueError):
+            existing_prof["apply_threshold"] = 4.0
+    if "never_apply" in payload:
+        existing_prof["never_apply"] = _parse_list(payload.get("never_apply"))
     if "perspective" not in existing_prof:
         existing_prof["perspective"] = {"mode": "ask", "like": [], "avoid": []}
     if "rules" not in existing_prof:
@@ -299,10 +383,17 @@ def save_profile(data_dir, payload):
     _write_atomic(prof_path, yaml_text)
 
     _backup(cc_path, "profile")
-    cc_text = _update_career_context(_read_career_context(data_dir), payload)
+    old_cc = _read_career_context(data_dir)
+    cc_text = _update_career_context(old_cc, payload)
+    # Verify existing non-managed ## headings are retained
+    managed = {"basics", "languages", "skills", "profile summary", "education summary"}
+    for m in re.finditer(r"(?m)^##\s+(.+)$", old_cc):
+        h = m.group(1).strip()
+        if h.lower() not in managed and ("## " + h) not in cc_text:
+            raise RuntimeError("Write safety check failed: section '## %s' would be lost." % h)
     _write_atomic(cc_path, cc_text)
 
-    hfcore.log(data_dir, "dashboard", "profile updated", "target_roles=%d" % len(existing_prof["target_roles"]), "profile.yml")
+    hfcore.log(data_dir, "dashboard", "profile updated", "target_roles=%d" % len(existing_prof.get("target_roles") or []), "profile.yml")
     return load_profile(data_dir)
 
 
@@ -311,4 +402,4 @@ def is_profile_configured(data_dir):
     if not (data_dir / "profile.yml").exists():
         return False
     p = load_profile(data_dir)
-    return bool(p.get("target_roles") or p.get("name") or p.get("current_role"))
+    return bool(p.get("target_roles") or p.get("name") or p.get("current_role") or p.get("experience_summary") or p.get("skills"))

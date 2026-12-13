@@ -125,6 +125,7 @@ def _default_automation():
 def load_automation(data_dir):
     p = Path(data_dir) / "automation.json"
     base = _default_automation()
+    base["explicitly_configured"] = p.exists()
     if p.exists():
         try:
             raw = json.loads(p.read_text(encoding="utf-8"))
@@ -186,6 +187,12 @@ def save_automation(data_dir, payload):
             except (TypeError, ValueError):
                 pass
     _write_atomic(Path(data_dir) / "automation.json", json.dumps(cur, indent=2) + "\n")
+    cur["explicitly_configured"] = True
+    if cur["constraints"].get("daily_time"):
+        cfg = hfcore.read_config()
+        if cfg.get("DAILY_TIME") != cur["constraints"]["daily_time"]:
+            cfg["DAILY_TIME"] = cur["constraints"]["daily_time"]
+            hfcore.write_config(cfg)
     hfcore.log(data_dir, "dashboard", "automation updated", "level=%d paused=%s" % (cur["level"], cur["paused"]), "automation.json")
     return cur
 

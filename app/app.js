@@ -484,10 +484,21 @@
     if (state.view === "today") {
       ensureSampleToday();
       var T = state.today, nJobs = (T && !T.setup_needed && Array.isArray(T.top)) ? T.top.length : 0;
-      $("#title").textContent = nJobs > 0 ? t("td.h.jobs", { n: nJobs }) : tl("td.h.none");
       var nFu = followList().length;
+      var nProps = state.props.filter(function (p) { return p.status === "pending"; }).length;
+      if (nJobs > 0) {
+        $("#title").textContent = t("td.h.jobs", { n: nJobs });
+      } else if (nFu > 0 || nProps > 0) {
+        var parts = [];
+        if (nFu > 0) parts.push(nFu + " " + (state.lang === "es" ? "seguimientos" : "follow-ups"));
+        if (nProps > 0) parts.push(nProps + " " + (state.lang === "es" ? "cambios propuestos" : "proposed updates"));
+        $("#title").textContent = parts.join(" · ") + (state.lang === "es" ? " pendientes." : " waiting.");
+      } else {
+        $("#title").textContent = tl("td.h.none");
+      }
       if (subEl) {
-        if (nFu > 0) { subEl.textContent = nFu === 1 ? tl("td.h.fu1") : t("td.h.fu", { n: nFu }); subEl.hidden = false; }
+        if (nJobs > 0 && nFu > 0) { subEl.textContent = nFu === 1 ? tl("td.h.fu1") : t("td.h.fu", { n: nFu }); subEl.hidden = false; }
+        else if (!T && state.rows.length > 0) { subEl.textContent = state.rows.length + " " + (state.lang === "es" ? "ofertas registradas · la búsqueda diaria aún no se ha ejecutado" : "tracked listings · daily discovery has not run yet"); subEl.hidden = false; }
         else { subEl.textContent = ""; subEl.hidden = true; }
       }
     } else {
@@ -691,7 +702,12 @@
       close: "Hola,\n\nMe presenté al puesto de {role} en {co} el {date} y no he recibido respuesta. Si la vacante sigue abierta, me gustaría saber en qué punto está. Si ya está cubierta, sin problema, y gracias por tener en cuenta mi candidatura.\n\n{sig}"
     }
   };
-  function fuMe() { var n = fetchStore("jo.me.name") || "", l = fetchStore("jo.me.link") || ""; return { name: n, link: l }; }
+  function fuMe() {
+    var pc = state.profileCache || {};
+    var n = fetchStore("jo.me.name") || pc.name || "";
+    var l = fetchStore("jo.me.link") || pc.portfolio || "";
+    return { name: n, link: l };
+  }
   function fuDraft(r, lang, tone) {
     var me = fuMe(), d = r.dApplied;
     var date = d.toLocaleDateString(lang === "es" ? "es-ES" : "en-GB", { day: "numeric", month: "long" });
@@ -1222,6 +1238,8 @@
     return { mode: chosen, auto: mode === "auto", situation: sit, line: x[0], question: x[1], action: act };
   }
   function saveSettings(msg, silent) {
+    state.settings = state.settings || {};
+    if (state.settings.workspace_version == null) state.settings.workspace_version = 1;
     store("hf.philosophy", state.settings.philosophy || "auto"); store("hf.avoid", JSON.stringify(state.settings.avoid || []));
     if (state.settings.perspective_open !== undefined) store("hf.pv_open", state.settings.perspective_open ? "1" : "0");
     if (state.dirState === "ready" && state.dir) {
@@ -1338,6 +1356,8 @@
     return '<section class="card c12 dreams-strip" aria-labelledby="dreamsHead"><div class="dreams-head"><div><h2 id="dreamsHead">' + esc(tl("dr.title")) + '</h2><p class="muted small">' + esc(tl("dr.sub")) + '</p></div><button class="btn sm ghost" type="button" data-act="dream-form-open">' + esc(tl("dr.add")) + '</button></div>' + body + form + '</section>';
   }
   function isSetupMissing() {
+    if (state.rows && state.rows.length > 0) return false;
+    if (state.workspace && state.workspace.onboarding && state.workspace.onboarding.status === "configured") return false;
     if (state.dirState === "ready") {
       var hasV = !!(state.fstat["career-vault.md"] && state.fstat["career-vault.md"].found);
       var hasH = !!(state.fstat["hooks.csv"] && state.fstat["hooks.csv"].found);
@@ -1851,26 +1871,38 @@
     return fetch("/api/" + path, opts).then(function (r) {
       if (r.status === 404) throw srvErr("NotFoundError");
       if (r.status === 401 || r.status === 403) throw srvErr("NotAllowedError", tl("fd.srvlost"));
+      if (r.status === 409) return r.text().then(function (x) { throw srvErr("ConflictError", x || "Changed on disk. Reload before saving."); });
       if (!r.ok) return r.text().then(function (x) { throw new Error(x || r.statusText); });
       return r;
     }, function () { throw srvErr("NotAllowedError", tl("fd.srvlost")); });
   }
   function srvFile(name, stat) {
     var p = "file/" + encodeURIComponent(name);
+    state.fileFingerprints = state.fileFingerprints || {};
+    function recordFp(r) {
+      var fp = r && r.headers && r.headers.get("X-File-Fingerprint");
+      if (fp) state.fileFingerprints[name] = fp;
+      return r;
+    }
     function asFile(mt) {
-      return { name: name, lastModified: mt, text: function () { return srvApi(p).then(function (r) { return r.text(); }); } };
+      return { name: name, lastModified: mt, text: function () { return srvApi(p).then(recordFp).then(function (r) { return r.text(); }); } };
     }
     return {
       kind: "file", name: name,
       getFile: function () {
         if (stat) { var s = stat; stat = null; return Promise.resolve(asFile(s)); }
-        return srvApi(p, { method: "HEAD" }).then(function (r) { return asFile(Number(r.headers.get("X-Mtime")) || 0); });
+        return srvApi(p, { method: "HEAD" }).then(recordFp).then(function (r) { return asFile(Number(r.headers.get("X-Mtime")) || 0); });
       },
       createWritable: function () {
         var buf = "";
         return Promise.resolve({
           write: function (s) { buf += s; return Promise.resolve(); },
-          close: function () { return srvApi(p, { method: "PUT", headers: { "Content-Type": "text/plain; charset=utf-8" }, body: buf }).then(function () {}); }
+          close: function () {
+            var hd = { "Content-Type": "text/plain; charset=utf-8" };
+            var fp = state.fileFingerprints && state.fileFingerprints[name];
+            if (fp && name.indexOf(".before-") === -1) hd["X-Expected-Fingerprint"] = fp;
+            return srvApi(p, { method: "PUT", headers: hd, body: buf }).then(recordFp).then(function () {});
+          }
         });
       }
     };
@@ -1888,12 +1920,14 @@
   }
   function srvConnect() {
     return srvApi("ping").then(function (r) { return r.json(); }).then(function (j) {
-      srvApi("system/status").then(function (r) { return r.json(); }).then(function (st) {
-        state.sysStatus = st;
-        if (!st.onboarding_completed && !st.profile_configured && (!location.hash || location.hash === "#today")) {
+      srvApi("workspace/state").then(function (r) { return r.json(); }).then(function (ws) {
+        state.workspace = ws;
+        if ((ws.experience_state === "first_time_user" || ws.experience_state === "not_started") && (!location.hash || location.hash === "#today")) {
           location.hash = "#onboarding";
         }
       }).catch(function () {});
+      srvApi("profile").then(function (r) { return r.json(); }).then(function (p) { state.profileCache = p; }).catch(function () {});
+      srvApi("system/status").then(function (r) { return r.json(); }).then(function (st) { state.sysStatus = st; }).catch(function () {});
       return setDir(srvDir(j.name || "hireframe"));
     }, function () {
       state.dir = srvDir(""); state.dirName = "hireframe"; state.dirState = "needs"; renderFolder();
@@ -1946,6 +1980,9 @@
     if (v === "scout" || v === "apply") v = "today";
     state.view = ok.indexOf(v) >= 0 ? v : "today";
     if (state.view !== "log") state.wiz = state.wiz && state.wiz.done ? null : state.wiz;
+    if (state.view === "settings" && window.HireframeSettings && window.HireframeSettings.refresh) {
+      window.HireframeSettings.refresh();
+    }
     render(); window.scrollTo(0, 0);
   }
   window.addEventListener("hashchange", function () { route(); var h1 = $("#title"); h1.setAttribute("tabindex", "-1"); h1.focus({ preventScroll: true }); });
@@ -1954,7 +1991,14 @@
     var th = e.target.closest("[data-theme-set]");
     if (th) { state.theme = th.dataset.themeSet; document.documentElement.dataset.theme = state.theme; store("jo.theme", state.theme); renderNav(); return; }
     var lg = e.target.closest("[data-lang-set]");
-    if (lg) { state.lang = lg.dataset.langSet; store("jo.lang", state.lang); renorm(); render(); return; }
+    if (lg) {
+      state.lang = lg.dataset.langSet;
+      store("jo.lang", state.lang);
+      if (srv.local && srv.token) {
+        srvApi("general", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lang: state.lang }) }).catch(function () {});
+      }
+      renorm(); render(); return;
+    }
     if (!e.target.closest || !e.target.closest("details.pv-dd")) {
       document.querySelectorAll("details.pv-dd[open]").forEach(function (d) { d.removeAttribute("open"); });
     }

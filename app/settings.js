@@ -180,6 +180,24 @@
     var apis = list.filter(function (p) { return p.type === "api"; });
     var clis = list.filter(function (p) { return p.type === "cli_agent"; });
     var secInfo = (reg.discovery && reg.discovery.secret_storage) || {};
+    var conflicts = reg.config_conflicts || [];
+    var conflictHtml = conflicts.length ? '<div class="callout caution" style="margin-bottom:16px"><i>!</i><div><strong>' + esc(txt("Configuration conflict", "Conflicto de configuración")) + '</strong><p>' + conflicts.map(function (c) { return esc(c.message); }).join("<br>") + '</p></div></div>' : '';
+
+    var lm = (reg.discovery && reg.discovery.local_models) || {};
+    var cliDet = ((reg.discovery && reg.discovery.cli_agents) || []).filter(function (a) { return a.installed; });
+    var configuredKeys = {};
+    list.forEach(function (p) { configuredKeys[p.provider] = true; });
+    var detItems = [];
+    Object.keys(lm).forEach(function (k) {
+      if (!configuredKeys[k]) detItems.push({ tpl: k, label: k + " (" + ((lm[k] || [])[0] || "running") + ")", model: (lm[k] || [])[0] || "", type: "local" });
+    });
+    cliDet.forEach(function (a) {
+      if (!configuredKeys[a.provider]) detItems.push({ tpl: a.template, label: a.name + " (CLI)", model: "", type: "cli_agent" });
+    });
+    var detHtml = detItems.length ? '<section class="card"><h3>' + esc(txt("Detected on this computer (not yet enabled)", "Detectados en este ordenador (sin activar)")) + '</h3><div class="st-prov-list" style="margin-top:10px">' + detItems.map(function (d) {
+      return '<div class="st-prov-item"><div class="st-prov-head"><div><strong>' + esc(d.label) + '</strong> <span class="tag">' + esc(txt("Detected", "Detectado")) + '</span></div>' +
+        '<button type="button" class="btn sm accent" data-act="st-prov-quick-add" data-tpl="' + esc(d.tpl) + '" data-model="' + esc(d.model) + '" data-type="' + esc(d.type) + '">' + esc(txt("Enable", "Activar")) + '</button></div></div>';
+    }).join("") + '</div></section>' : '';
 
     var addBox = st.addFormOpen ? (
       '<section class="card" style="border:1px solid var(--accent)"><h3>' + esc(txt("Add AI integration", "Añadir integración de IA")) + '</h3>' +
@@ -218,6 +236,8 @@
     }).join("");
 
     return addBox +
+      conflictHtml +
+      detHtml +
       (window.HireframePhilosophy ? window.HireframePhilosophy.render("providers_complexity", "inline") : "") +
       renderProviderGroup(txt("Local inference providers", "Proveedores locales"), txt("Run on your own hardware. Nothing leaves your computer.", "Funcionan en tu equipo. Nada sale de tu ordenador."), locals, reg.default_provider_id) +
       renderProviderGroup(txt("External API providers", "Proveedores API externos"), txt("You supply your own API key and pay the provider directly. Never used silently as fallback.", "Usas tu propia clave API y pagas al proveedor. Nunca se usan en silencio como respaldo."), apis, reg.default_provider_id) +
@@ -275,8 +295,11 @@
     }).join("");
 
     var c = a.constraints || {};
+    var explicitTag = a.explicitly_configured
+      ? '<span class="tag calm">' + esc(txt("Configured", "Configurado")) + '</span>'
+      : '<span class="tag">' + esc(txt("Default (not yet saved)", "Por defecto (sin guardar)")) + '</span>';
     return '<section class="card">' +
-      '<div class="row-head"><div><h2>' + esc(txt("Automation", "Automatización")) + '</h2><p class="muted">' + esc(txt("Control how much Hireframe can do on its own.", "Controla cuánto puede hacer Hireframe por su cuenta.")) + '</p></div>' +
+      '<div class="row-head"><div><h2>' + esc(txt("Automation", "Automatización")) + ' ' + explicitTag + '</h2><p class="muted">' + esc(txt("Control how much Hireframe can do on its own.", "Controla cuánto puede hacer Hireframe por su cuenta.")) + '</p></div>' +
       '<button type="button" class="btn ' + (a.paused ? "accent" : "caution") + '" data-act="st-pause-all">' + esc(a.paused ? txt("Resume all agents", "Reanudar agentes") : txt("Pause all agents", "Pausar todos los agentes")) + '</button></div>' +
       '<div class="opts" style="margin-top:16px">' + lvlCards + '</div>' +
       (window.HireframePhilosophy ? window.HireframePhilosophy.render("automation_settings", "inline") : "") +
@@ -314,15 +337,17 @@
 
     var eff = (st.efficiency && st.efficiency.efficiency) || {};
     var cstats = (st.efficiency && st.efficiency.cache) || {};
+    var hasRuns = (eff.total_runs || 0) > 0;
     var effSection = '<section class="card"><div class="row-head"><div><h2>' + esc(txt("Efficiency Engine", "Motor de Eficiencia")) + '</h2><p class="muted">' + esc(txt("Measured cache reuse, context reduction, and local execution share.", "Reutilización de caché, reducción de contexto y trabajo local medidos.")) + '</p></div>' +
       '<button type="button" class="btn sm ghost" data-act="st-clear-cache">' + esc(txt("Clear cache", "Limpiar caché")) + ' (' + (cstats.entries || 0) + ')</button></div>' +
+      (!hasRuns ? '<p class="muted" style="margin-top:12px">' + esc(txt("No runs yet. Efficiency metrics will appear after your first AI or discovery run.", "Sin ejecuciones aún. Las métricas aparecerán tras tu primera búsqueda o ejecución con IA.")) + '</p>' :
       '<div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-top:16px">' +
         '<div class="card kpi"><div class="n">' + (eff.cache_hit_rate_pct || 0) + '%</div><div class="label">' + esc(txt("Cache hit rate", "Tasa de caché")) + '</div></div>' +
         '<div class="card kpi"><div class="n">' + (eff.calls_avoided || 0) + '</div><div class="label">' + esc(txt("Model calls avoided", "Llamadas evitadas")) + '</div></div>' +
         '<div class="card kpi"><div class="n">' + (eff.local_share_pct || 0) + '%</div><div class="label">' + esc(txt("Local / deterministic", "Local / determinista")) + '</div></div>' +
         '<div class="card kpi"><div class="n">' + (eff.avg_context_reduction_pct || 0) + '%</div><div class="label">' + esc(txt("Avg context reduction", "Reducción de contexto")) + '</div></div>' +
         '<div class="card kpi"><div class="n">' + (eff.tokens_per_successful_task != null ? eff.tokens_per_successful_task : "-") + '</div><div class="label">' + esc(txt("Tokens / task", "Tokens / tarea")) + '</div></div>' +
-      '</div></section>';
+      '</div>') + '</section>';
 
     return effSection + '<section class="card"><div class="card-head"><h2>' + esc(txt("Usage & Costs", "Uso y Costes")) + '</h2><p>' + esc(txt("Transparent execution metrics. Costs are never invented; unavailable metrics are marked.", "Métricas transparentes. Nunca se inventan costes; lo no disponible se indica.")) + '</p></div>' +
       '<div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));margin-bottom:20px">' +
@@ -423,6 +448,13 @@
       };
       jsonPut("profile", payload).then(function () {
         window.HireframeCtx.toast(txt("Profile saved.", "Perfil guardado."));
+        refreshAll();
+      });
+      return true;
+    }
+    if (act === "st-prov-quick-add") {
+      jsonPut("providers", { template: el.dataset.tpl, model: el.dataset.model || "", type: el.dataset.type || "local", enabled: true }).then(function () {
+        window.HireframeCtx.toast(txt("Integration enabled.", "Integración activada."));
         refreshAll();
       });
       return true;

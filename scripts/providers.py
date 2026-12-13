@@ -321,6 +321,40 @@ def _public_provider(p):
     return out
 
 
+def detect_config_conflicts():
+    """Compare ~/.config/hireframe/config against providers.json without overwriting either."""
+    conflicts = []
+    p = _registry_path()
+    if not p.exists():
+        return conflicts
+    cfg = hfcore.read_config()
+    reg = load_registry()
+    provs = {x["id"]: x for x in reg.get("providers", [])}
+
+    cfg_mp = (cfg.get("MODEL_PROVIDER") or "none").lower()
+    dp = provs.get(reg.get("default_provider_id") or "")
+    reg_mp = (dp.get("provider") or "none").lower() if dp else "none"
+    if cfg_mp != "none" and reg_mp != "none" and cfg_mp != reg_mp:
+        conflicts.append({
+            "field": "MODEL_PROVIDER",
+            "config_value": cfg_mp,
+            "registry_value": reg_mp,
+            "message": "CLI config (%s) differs from Settings default provider (%s)." % (cfg_mp, reg_mp),
+        })
+
+    cfg_ag = (cfg.get("AGENT") or "none").lower()
+    da = provs.get(reg.get("default_agent_id") or "")
+    reg_ag = (da.get("provider") or "none").lower() if da else "none"
+    if cfg_ag != "none" and reg_ag != "none" and cfg_ag != reg_ag:
+        conflicts.append({
+            "field": "AGENT",
+            "config_value": cfg_ag,
+            "registry_value": reg_ag,
+            "message": "CLI config agent (%s) differs from Settings default agent (%s)." % (cfg_ag, reg_ag),
+        })
+    return conflicts
+
+
 def list_providers():
     reg = load_registry()
     return {
@@ -328,6 +362,7 @@ def list_providers():
         "default_agent_id": reg.get("default_agent_id", ""),
         "workflow_routing": reg.get("workflow_routing", {}),
         "providers": [_public_provider(p) for p in reg.get("providers", [])],
+        "config_conflicts": detect_config_conflicts(),
     }
 
 

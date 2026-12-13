@@ -49,6 +49,16 @@ flowchart TD
 | Interview Prep Dashboard View (`#prepare`) | **Planned** | `app/app.js` | Playbook/skill (`hireframe-review` / `playbooks/interview-story-bank.md`) works via agents; dashboard view is marked Soon. |
 | Semantic Caching | **Exploratory** | — | Evaluated; exact SHA-256 caching is implemented first to avoid false-positive reuse. |
 
+## Workspace State & Data Ownership (`v0.5+`)
+
+`GET /api/workspace/state` (`scripts/workspace_state.py`) derives a single read-only snapshot from authoritative files on disk without duplicating state:
+
+- **Tracker & follow-ups:** `tracker.csv` (authoritative).
+- **Proposals:** `proposals.csv` and `fit-proposals.csv` (authoritative).
+- **Profile & career facts:** `profile.yml` + `career-context.md` (`scripts/profile_store.py` parses both legacy top-level/bold/EN/ES formats and `## Basics`, and never overwrites non-empty fields with blanks unless explicitly cleared).
+- **Returning-user detection:** `experience_state` (`first_time_user`, `returning_user`, `incomplete_setup`, `needs_attention`, `ready`) is inferred from existing `tracker.csv`, `proposals.csv`, and profile files so returning users are never treated as first-time users when `onboarding_completed` is absent.
+- **Automation & telemetry:** `automation.json` tracks `explicitly_configured` (`False` when using defaults); `executions.jsonl` distinguishes `not_configured` (*No runs yet*) from measured zeros.
+
 ## Terminology Reference
 
 - **Local-first:** User data (`tracker.csv`, `career-context.md`, `profile.yml`, `executions.jsonl`) lives on the user's computer in a private folder outside the repo, and core workflows run locally without a SaaS backend.
@@ -62,3 +72,11 @@ flowchart TD
 - **Efficiency engine:** The combined system of `context_engine.py`, `cache_store.py`, `router.py`, prompt caching in `llm.py`, and observability in `usage.py`.
 - **Philosophical presence:** A contextual, human intervention represented by a thinker's portrait, discipline, and question/reflection (`app/philosophy.js`).
 - **Contextual guidance:** Philosophy triggered by the user's current workflow or tracker state rather than shown as static documentation.
+
+## Canonical Tracker & Multi-Client Concurrency
+
+- **Canonical tracker source of truth:** `$DATA_DIR/tracker.csv` is the single canonical tracker shared by the live Hireframe application and Claude routines. Do not introduce a second canonical tracker or migrate `tracker.csv` to another format; preserve existing columns, identifiers, and history.
+- **Derived outputs:** `shortlist.csv`, `candidates.csv`, and `today.json` are derived outputs, not competing sources of truth.
+- **Optimistic concurrency & atomic writes:** Shared file writes (`tracker.csv`, `settings.json`, `dreams.csv`, `profile.yml`, `career-context.md`) use SHA-256 file fingerprints (`X-File-Fingerprint` / `X-Expected-Fingerprint`, and `expected_fingerprints` in `profile_store.save_profile`). Concurrent external modifications return `409 Conflict` instead of silently overwriting.
+- **Workspace versioning:** `settings.json` supports an optional, backward-compatible `workspace_version` field (`1` when saved). Its absence never triggers automatic migrations or alters existing data.
+- **LIVE vs DEV separation:** Development, tests, and QA must run against an isolated DEV copy (`--data ~/Documents/CV/hireframe-dev` or `HIREFRAME_DATA`), never against the LIVE workspace.

@@ -27,6 +27,8 @@ Agents started by hireframe run inside the private folder, which has its own sho
 | `proposals.csv`, `fit-proposals.csv` | Proposed tracker changes for the person to accept | Email sweep, fit helper |
 | `cv/`, `logs/`, `reports/`, `stories/`, `mail-inbox/` | Outputs and mail exports | You and the person |
 
+`$DATA_DIR/tracker.csv` is the **single canonical tracker** shared by Hireframe and Claude routines. Do not introduce a second canonical tracker. Derived files (`shortlist.csv`, `candidates.csv`, `today.json`) are derived outputs, not competing sources of truth. Concurrent writes to shared files must use conflict detection (expected file fingerprint) and atomic writes.
+
 If `career-context.md` or `profile.yml` is missing, or the person says "start", run `playbooks/onboarding.md` before anything else.
 
 ## Flow
