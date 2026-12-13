@@ -6,7 +6,7 @@
 
 Para diseñadores UX, UI y de producto que nunca han usado Git, código ni un agente de IA. Funciona con Claude, Codex, Gemini o un modelo que corre en tu propio ordenador.
 
-[English](README.md) · [Demo](https://joselblas.github.io/hireframe/app/) · [Instalación](https://joselblas.github.io/hireframe/setup/es/) · [Diseño](https://joselblas.github.io/hireframe/design/es/) · [Historia](https://joselblas.github.io/hireframe/story/es/) · [Privacidad](docs/privacy.es.md) · [Modelos](docs/models.es.md)
+[English](README.md) · [Demo](https://joselblas.github.io/hireframe/app/) · [Instalación](https://joselblas.github.io/hireframe/setup/es/) · [Diseño](https://joselblas.github.io/hireframe/design/es/) · [Historia](https://joselblas.github.io/hireframe/story/es/) · [Arquitectura](docs/architecture.md) · [Eficiencia](docs/efficiency.md) · [Privacidad](docs/privacy.es.md) · [Modelos](docs/models.es.md)
 
 ![Hoy: cinco ofertas listas para enviar](docs/screenshots/today-es.png)
 
@@ -32,7 +32,7 @@ La instalación tarda unos dos minutos y hace algunas preguntas con respuestas p
 
 1. **Mira tu ordenador.** Qué agentes tienes (Claude Code, Codex CLI, Gemini CLI, OpenCode, Goose, Aider), qué modelos locales están en marcha (Ollama, LM Studio, llama.cpp), tus navegadores, tu correo y tu programador de tareas.
 2. **Lo prepara todo.** Una carpeta privada fuera del repo (`~/hireframe-private`), las instrucciones para el agente dentro, las skills para Claude Code, los zip de skills para Claude en la web, un comando `hireframe` y una ejecución diaria en tu ordenador (launchd, systemd, cron o el Programador de tareas).
-3. **Abre el panel** en tu propio ordenador, en `127.0.0.1`. No se sube nada.
+3. **Abre el panel** en tu propio ordenador, en `127.0.0.1` (o en la app de escritorio Tauri v2), con una **configuración inicial guiada en 5 pasos** (`#onboarding`) y un **centro de Ajustes de 7 secciones** (`#settings`). No se sube nada.
 4. **`hireframe start`: te conoce** (unos 15 minutos). Lee tu CV y tu portafolio, te pide confirmar cada dato y escribe tu archivo de datos. Revisa el CV y el portafolio y te recomienda qué arreglar primero.
 5. **Investiga dónde buscar** para tu tipo de trabajo, región e idioma: páginas de empleo de empresas, portales especializados, portales de remoto. Van a `sources.csv`, que tú apruebas.
 6. **Cada mañana busca y filtra ofertas.** Lee las fuentes, aplica primero los filtros (remoto, región, idioma, empresas descartadas) como reglas fijas con la cita como prueba, puntúa el encaje con tu CV y se queda con las cinco mejores. Menos si solo hay menos buenas.
@@ -40,7 +40,7 @@ La instalación tarda unos dos minutos y hace algunas preguntas con respuestas p
 8. **Mantiene tu CV honesto y al día.** Cuando las ofertas piden una y otra vez algo que tus datos no mencionan, te pregunta si lo tienes. No añade nada hasta que lo confirmas con tus palabras.
 9. **Te ayuda con el seguimiento.** Recordatorios a los 14 y 30 días, borradores para recruiters y responsables de contratación, y respuestas encontradas en tu correo (a mano, con una exportación del buzón o con un conector de Gmail). Cada mensaje lo envías tú.
 10. **Lo registra todo** en `activity.csv` y lo muestra en el panel, en Actividad.
-11. **Te ayuda a mantener la cabeza clara.** Un punto de vista breve al día, según tu semana, o el modo que elijas: estoico, ikigai, pensamiento crítico, equilibrio vital, socrático, pragmático y otros. No es terapia, y puedes desactivarlo.
+11. **Te ayuda a mantener la cabeza clara.** Una presencia filosófica contextual (`app/philosophy.js`) ofrece reflexiones de voces del diseño y la filosofía adaptadas a tu flujo actual y tu seguimiento. No es terapia, y puedes ocultarla o desactivarla.
 
 ## Cualquier IA, también en tu ordenador
 
@@ -49,6 +49,7 @@ La instalación tarda unos dos minutos y hace algunas preguntas con respuestas p
 | Claude Code, Codex CLI o Gemini CLI | El agente, siguiendo `playbooks/daily.md` | A ese proveedor, según la configuración de tu cuenta |
 | OpenCode, Goose o Aider con Ollama o LM Studio | El agente, con tu modelo local | A ningún sitio. Se queda en tu ordenador |
 | Solo Ollama, LM Studio o llama.cpp | hireframe lite: fuentes, filtros fijos, puntuación con tu modelo | A ningún sitio |
+| API de OpenAI, Anthropic o Google Gemini | Tu propia clave API (guardada en el llavero del sistema / archivo `0600`) | A ese proveedor, según tu cuenta |
 | Nada todavía | hireframe lite con una puntuación aproximada, o Claude en la web con los zip | A ningún sitio, o a Claude según tu cuenta |
 
 Con `PRIVACY=local-only` (lo normal si no tienes un agente en la nube), el código se niega a enviar tus archivos a cualquier modelo que no esté en tu ordenador. Detalles y modelos recomendados: [docs/models.es.md](docs/models.es.md).
@@ -99,6 +100,7 @@ Claro por defecto con opción oscura, en inglés y español, usable con teclado 
 - **Hoy**: arriba, un punto de vista para tu semana; después, hasta cinco ofertas con puntuación, filtros, encaje, hueco y el CV adaptado; recordatorios; habilidades a revisar.
 - **Resumen**: embudo, probabilidad de entrevista con un rango honesto, encaje, puntuación frente a resultado, fuentes.
 - **Seguimiento**: cada oferta vista, editable, guardada directamente en tu archivo.
+- **Ajustes (`#settings`)**: General, Perfil, Proveedores IA (con asignación por flujo), Navegador y Agentes, Automatización (4 niveles + reglas de aprobación bloqueadas), Uso y Eficiencia, y Privacidad y Seguridad.
 - **Registrar novedad**, **Retomar contacto**, **Cambios propuestos**, **CV y portafolio**, **Pruebas**, **Revisión semanal**, **Actividad**, **Calma**.
 
 ## Por dentro
@@ -110,9 +112,10 @@ Todo es contexto, escrito como texto. Claude o cualquier agente trabaja con arch
 | Reglas para cualquier agente | `AGENTS.md` |
 | Guías: inicio, diaria, búsqueda, filtros, CV y portafolio, candidatura, correo, contacto, recordatorios, perspectiva | `playbooks/` |
 | Skills de Claude (las mismas guías, resumidas) | `skills/`, comprimidas en `dist/skills/` por el instalador |
-| Scripts, solo biblioteca estándar de Python | `scripts/` |
-| Panel, sin framework | `app/` |
-| Pruebas | `python3 -m unittest discover tests` |
+| Scripts, solo biblioteca estándar de Python | `scripts/`: `hireframe.py`, `scout_feeds.py`, `llm.py`, `providers.py`, `secrets_store.py`, `profile_store.py`, `automation.py`, `context_engine.py`, `cache_store.py`, `router.py`, `usage.py`, `cv_factcheck.py`, `liveness.py`, `email_sweep.py`, `funnel.py`, `perspective.py`, `serve.py`, `privacy_check.py` |
+| Panel, sin framework | `app/` (`app.js`, `onboarding.js`, `settings.js`, `philosophy.js`, `philosophy-voices.json`, `perspective-lines.json`) |
+| App de escritorio (macOS y Windows beta) | `desktop/` (Tauri v2) |
+| Pruebas | `python3 -m unittest discover -s tests -v` |
 
 ## Principios
 

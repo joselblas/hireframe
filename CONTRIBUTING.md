@@ -33,7 +33,14 @@ The dashboard is static. From the repo folder:
 python3 -m http.server 8765
 ```
 
-Then open `http://localhost:8765/app/index.html`. The scripts in `scripts/` use only the Python standard library, except the accessibility audit, which needs Playwright and axe-core (see the top of `scripts/a11y_audit.py`).
+Then open `http://localhost:8765/app/index.html`, or run `python3 scripts/serve.py` for the full local server API. The scripts in `scripts/` use only the Python standard library, except the accessibility audit, which needs Playwright and axe-core (see the top of `scripts/a11y_audit.py`).
+
+To run tests and syntax checks:
+
+```sh
+python3 -m unittest discover -s tests -v
+node --check app/philosophy.js app/onboarding.js app/settings.js app/app.js
+```
 
 ## Before you open a pull request
 

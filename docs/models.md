@@ -43,9 +43,12 @@ Codex runs with its network turned off inside the sandbox unless you allow it in
 | `llamacpp` | `http://127.0.0.1:8080/v1` | No |
 | `openai` (or any OpenAI-compatible service, with `MODEL_URL=`) | `https://api.openai.com/v1` | Yes |
 | `anthropic` | `https://api.anthropic.com/v1` | Yes |
+| `gemini` | `https://generativelanguage.googleapis.com/v1beta` | Yes |
 | `none` | | Rough keyword score, no model |
 
-Keys come from the environment (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`) or from `~/.config/hireframe/secrets` (one `KEY=value` per line, readable only by you). Never from the repo.
+Keys come from the environment (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`), OS credential storage (`io.hireframe.secrets` in macOS Keychain or Linux `secret-tool`), or `~/.config/hireframe/secrets` (`0600` file fallback). Never from the repo.
+
+You can also manage multiple providers, test connections, assign workflow routing, and select Efficiency Engine routing policies (`local_first`, `lowest_cost`, `lowest_latency`, `quality_first`, `user_selected`) in **Settings → AI Providers** (`~/.config/hireframe/providers.json`). See [architecture.md](architecture.md) and [efficiency.md](efficiency.md).
 
 Test the model: `hireframe model --test`.
 

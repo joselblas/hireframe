@@ -19,11 +19,6 @@ npm run build
 
 On macOS this produces `desktop/src-tauri/target/release/bundle/macos/Hireframe.app` and a `.dmg` installer.
 
-## Enabling signed auto-updates later
+## Signed auto-updates
 
-1. Generate a Tauri signing keypair:
-   ```bash
-   npx tauri signer generate -w ~/.tauri/hireframe.key
-   ```
-2. Put the generated public key in `desktop/src-tauri/tauri.conf.json` under `plugins.updater.pubkey`, and set `bundle.createUpdaterArtifacts` to `true`.
-3. Add `TAURI_SIGNING_PRIVATE_KEY` (and optional `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`) to your GitHub repository secrets and uncomment them in `.github/workflows/desktop-release.yml`.
+Signed auto-updates are enabled in `desktop/src-tauri/tauri.conf.json` (`plugins.updater.pubkey` and `bundle.createUpdaterArtifacts: true`) and built via `.github/workflows/desktop-release.yml` using `TAURI_SIGNING_PRIVATE_KEY`.

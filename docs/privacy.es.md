@@ -9,11 +9,11 @@ Versión en inglés: [privacy.md](privacy.md).
 | Qué | Dónde vive | Qué sale de tu ordenador |
 |---|---|---|
 | El panel (`app/`) | Tu navegador, mediante `hireframe.command` / `scripts/serve.py` (`127.0.0.1`), desde un archivo o desde la página de demo | Nada externo. Sin analítica, sin cuentas, sin fuentes ni scripts de otros sitios |
-| `tracker.csv`, `career-context.md`, `profile.yml`, `sources.csv`, `today.json`, `activity.csv` y el resto de tus archivos | Fuera del repo en `~/hireframe-private` por defecto (instalaciones antiguas: `~/Documents/hireframe-private`; ruta guardada en `~/.config/hireframe/config`) | Nada |
+| `tracker.csv`, `career-context.md`, `profile.yml`, `sources.csv`, `today.json`, `activity.csv`, `dreams.csv`, `automation.json`, `usage-limits.json`, `executions.jsonl`, `cache/efficiency-cache.json` | Fuera del repo en `~/hireframe-private` por defecto (instalaciones antiguas: `~/Documents/hireframe-private`; ruta guardada en `~/.config/hireframe/config`) | Nada |
 | La ejecución diaria (`hireframe daily`, lanzada por el programador de tu ordenador) | Tu ordenador | Peticiones de ofertas públicas a las fuentes de `sources.csv`. No llevan nada sobre ti |
 | Un modelo local (Ollama, LM Studio, llama.cpp) | Tu ordenador, en `127.0.0.1` | Nada |
 | Los scripts (`scripts/`) | Tu terminal | Solo `liveness.py` y `scout_feeds.py`, que piden ofertas a portales públicos. No se envía nada sobre ti |
-| Ajustes del panel (tema, idioma, tu nombre para los borradores de seguimiento, marcas en Proof) | El almacenamiento local de tu navegador, en este ordenador | Nada |
+| Credenciales API (`scripts/secrets_store.py`) | Llavero de macOS (`io.hireframe.secrets`), `secret-tool` en Linux o archivo `0600` (`~/.config/hireframe/secrets`) | Nunca se devuelven al frontend ni se guardan en `localStorage`. Nota: el archivo `0600` depende de los permisos del sistema, no de cifrado de archivo |
 | El servidor local (`scripts/serve.py`) y el enlace de carpeta | Solo loopback (`127.0.0.1`) con un token aleatorio por sesión, o permiso de carpeta del navegador | Nada sale de tu ordenador |
 
 Cómo lo comprobamos: al abrirlo directamente como archivo, cargamos nueve páginas del panel y registramos todas las peticiones de red; hubo cuatro, todas a archivos locales del propio panel, sin `fetch` externos, `XMLHttpRequest` ni beacons. Al arrancarlo con `hireframe.command` o `scripts/serve.py`, la página usa `fetch` exclusivamente contra el servidor local de loopback (`127.0.0.1`) con un token aleatorio por sesión y validación de `Host`/`Origin` para leer y escribir los archivos permitidos de tu carpeta privada. Puedes comprobarlo en las herramientas de desarrollo del navegador en **Network**.

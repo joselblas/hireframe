@@ -6,7 +6,7 @@
 
 For UX, UI and product designers who have never used Git, code or an AI agent. Works with Claude, Codex, Gemini, or a model running on your own computer.
 
-[Español](README.es.md) · [Live demo](https://joselblas.github.io/hireframe/app/) · [Set up](https://joselblas.github.io/hireframe/setup/) · [Story](https://joselblas.github.io/hireframe/story/) · [Privacy](docs/privacy.md) · [Models](docs/models.md)
+[Español](README.es.md) · [Live demo](https://joselblas.github.io/hireframe/app/) · [Set up](https://joselblas.github.io/hireframe/setup/) · [Story](https://joselblas.github.io/hireframe/story/) · [Architecture](docs/architecture.md) · [Efficiency](docs/efficiency.md) · [Privacy](docs/privacy.md) · [Models](docs/models.md)
 
 ![Today: five jobs ready to send](docs/screenshots/today-light.png)
 
@@ -32,7 +32,7 @@ The install takes about two minutes and asks a few questions with sensible defau
 
 1. **It looks at your computer.** Which agents you have (Claude Code, Codex CLI, Gemini CLI, OpenCode, Goose, Aider), which local models are running (Ollama, LM Studio, llama.cpp), your browsers, your mail app, your scheduler.
 2. **It sets everything up.** A private folder outside the repo (`~/hireframe-private`), agent instructions in it, the skills for Claude Code, skill zips for Claude on the web, a `hireframe` command, and a daily run on your computer (launchd, systemd, cron or Task Scheduler).
-3. **It opens the dashboard** on your own computer, at `127.0.0.1`. Nothing is uploaded.
+3. **It opens the dashboard** on your own computer, at `127.0.0.1` (or in the Tauri v2 desktop app), with a **5-step progressive onboarding** (`#onboarding`) and a **7-section Settings hub** (`#settings`). Nothing is uploaded.
 4. **`hireframe start`: it gets to know you** (about 15 minutes). It reads your CV and portfolio, asks you to confirm each fact, and writes your fact file. It audits the CV and portfolio and recommends what to fix first.
 5. **It researches where to look** for your kind of work, region and language: company career boards, specialist boards, remote boards. They go into `sources.csv`, which you approve.
 6. **Every morning it finds and filters jobs.** It reads the feeds, checks the gates first (remote, region, language, never-apply list) as fixed rules with quoted evidence, scores fit against your CV, and keeps the five best. Fewer if only fewer are good.
@@ -40,7 +40,7 @@ The install takes about two minutes and asks a few questions with sensible defau
 8. **It keeps your CV honest and growing.** When listings keep asking for a skill your facts do not mention, it asks whether you have it. It adds nothing until you confirm, in your own words.
 9. **It helps you follow up.** Reminders at 14 and 30 days, drafts for recruiters and hiring managers, and replies found in your email (manual, a mailbox export, or a Gmail connector). You send every message.
 10. **It logs everything** in `activity.csv` and shows it in the dashboard under Activity.
-11. **It keeps your head clear.** One short point of view a day, matched to your week, or a mode you choose: Stoic, ikigai, critical thinking, life balance, Socratic, pragmatist and others. Not therapy, and you can turn it off.
+11. **It keeps your head clear.** A contextual philosophical presence (`app/philosophy.js`) offers reflections from design and philosophical voices matched to your current workflow and tracker state. Not therapy, and you can dismiss or turn it off.
 
 ## Any AI, including one on your computer
 
@@ -49,6 +49,7 @@ The install takes about two minutes and asks a few questions with sensible defau
 | Claude Code, Codex CLI or Gemini CLI | The agent, following `playbooks/daily.md` | To that provider, under your account settings |
 | OpenCode, Goose or Aider with Ollama or LM Studio | The agent, with your local model | Nowhere. It stays on your computer |
 | Only Ollama, LM Studio or llama.cpp | hireframe lite: feeds, fixed gates, scoring with your model | Nowhere |
+| OpenAI, Anthropic or Google Gemini API | Your own API key (stored in OS Keychain / `0600` file) | To that provider, under your account |
 | Nothing yet | hireframe lite with a rough keyword score, or Claude on the web with the skill zips | Nowhere, or Claude under your account |
 
 Set `PRIVACY=local-only` (the default when you have no cloud agent) and the code refuses to send your files to any model that is not on your computer. Details and model suggestions: [docs/models.md](docs/models.md).
@@ -99,6 +100,7 @@ Light by default with a dark option, English and Spanish, keyboard and screen re
 - **Today**: a point of view for your week at the top, then up to five jobs with score, gates, match, gap and the tailored CV; reminders; skills to check.
 - **Overview**: funnel, odds of an interview with an honest range, fit, score against outcome, sources.
 - **Tracker**: every listing ever seen, editable, saved straight to your file.
+- **Settings (`#settings`)**: General, Profile, AI Providers (with workflow routing), Browser & Agents, Automation (4 levels + locked approval rules), Usage & Efficiency, and Privacy & Security.
 - **Log an update**, **Follow-ups**, **Proposed updates**, **CV and portfolio**, **Proof**, **Weekly review**, **Activity**, **Steady**.
 
 ## Under the hood
@@ -110,9 +112,10 @@ Everything is context, written as text. Claude or any agent works from plain fil
 | Agent rules for any tool | `AGENTS.md` |
 | Playbooks: onboarding, daily, scout, gates, craft, CV, apply, inbox, outreach, reminders, perspective | `playbooks/` |
 | Claude skills (same playbooks, condensed) | `skills/`, zipped to `dist/skills/` by the installer |
-| Scripts, Python standard library only | `scripts/`: `hireframe.py`, `scout_feeds.py`, `llm.py`, `cv_factcheck.py`, `liveness.py`, `email_sweep.py`, `funnel.py`, `perspective.py`, `serve.py`, `privacy_check.py` |
-| Dashboard, no framework | `app/` |
-| Tests | `python3 -m unittest discover tests` |
+| Scripts, Python standard library only | `scripts/`: `hireframe.py`, `scout_feeds.py`, `llm.py`, `providers.py`, `secrets_store.py`, `profile_store.py`, `automation.py`, `context_engine.py`, `cache_store.py`, `router.py`, `usage.py`, `cv_factcheck.py`, `liveness.py`, `email_sweep.py`, `funnel.py`, `perspective.py`, `serve.py`, `privacy_check.py` |
+| Dashboard, no framework | `app/` (`app.js`, `onboarding.js`, `settings.js`, `philosophy.js`, `philosophy-voices.json`, `perspective-lines.json`) |
+| Desktop wrapper (macOS & Windows beta) | `desktop/` (Tauri v2) |
+| Tests | `python3 -m unittest discover -s tests -v` |
 
 ## Principles
 

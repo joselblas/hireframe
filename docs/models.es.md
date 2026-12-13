@@ -43,9 +43,12 @@ Codex corta la red dentro de su sandbox salvo que la permitas en su propia confi
 | `llamacpp` | `http://127.0.0.1:8080/v1` | No |
 | `openai` (o cualquier servicio compatible, con `MODEL_URL=`) | `https://api.openai.com/v1` | Sí |
 | `anthropic` | `https://api.anthropic.com/v1` | Sí |
+| `gemini` | `https://generativelanguage.googleapis.com/v1beta` | Sí |
 | `none` | | Puntuación aproximada por palabras, sin modelo |
 
-Las claves salen del entorno (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`) o de `~/.config/hireframe/secrets` (una línea `CLAVE=valor`, que solo tú puedes leer). Nunca del repo.
+Las claves salen del entorno (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`), del almacenamiento de credenciales del sistema (`io.hireframe.secrets` en el Llavero de macOS o `secret-tool` en Linux) o de `~/.config/hireframe/secrets` (archivo `0600`). Nunca del repo.
+
+También puedes gestionar múltiples proveedores, probar conexiones, asignar flujos y elegir políticas de enrutamiento del Motor de Eficiencia (`local_first`, `lowest_cost`, `lowest_latency`, `quality_first`, `user_selected`) en **Ajustes → Proveedores IA** (`~/.config/hireframe/providers.json`). Ver [architecture.md](architecture.md) y [efficiency.md](efficiency.md).
 
 Prueba el modelo: `hireframe model --test`.
 
