@@ -451,6 +451,27 @@ async fn perform_update_check(app: tauri::AppHandle, mode: CheckMode) -> UpdateS
     result
 }
 
+fn validate_external_http_url(raw: &str) -> Result<Url, String> {
+    let parsed = Url::parse(raw.trim()).map_err(|_| "Invalid job URL.".to_string())?;
+    let scheme = parsed.scheme();
+    if scheme != "http" && scheme != "https" {
+        return Err("Only http and https URLs can be opened externally.".to_string());
+    }
+    match parsed.host_str() {
+        Some(h) if !h.is_empty() => Ok(parsed),
+        _ => Err("External URL must include a host.".to_string()),
+    }
+}
+
+#[tauri::command]
+fn open_external_url(window: tauri::WebviewWindow, app: tauri::AppHandle, url: String) -> Result<(), String> {
+    verify_command_origin(&window, &app)?;
+    let parsed = validate_external_http_url(&url)?;
+    app.opener()
+        .open_url(parsed.as_str(), None::<&str>)
+        .map_err(|e| format!("Could not open link: {e}"))
+}
+
 #[tauri::command]
 fn get_update_status(window: tauri::WebviewWindow, app: tauri::AppHandle) -> Result<UpdateStatusPayload, String> {
     verify_command_origin(&window, &app)?;
@@ -513,7 +534,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_update_status,
             check_for_updates,
-            install_available_update
+            install_available_update,
+            open_external_url
         ])
         .setup(|app| {
             let menu = Menu::default(app.handle())?;
@@ -552,13 +574,19 @@ pub fn run() {
                     if is_internal_url(&url, allowed_port) {
                         true
                     } else {
-                        let _ = nav_handle.opener().open_url(url.as_str(), None::<&str>);
+                        if let Ok(parsed) = validate_external_http_url(url.as_str()) {
+                            if let Err(e) = nav_handle.opener().open_url(parsed.as_str(), None::<&str>) {
+                                eprintln!("open_url error (on_navigation): {e}");
+                            }
+                        }
                         false
                     }
                 })
                 .on_new_window(move |url, _features| {
-                    if matches!(url.scheme(), "http" | "https") {
-                        let _ = new_win_handle.opener().open_url(url.as_str(), None::<&str>);
+                    if let Ok(parsed) = validate_external_http_url(url.as_str()) {
+                        if let Err(e) = new_win_handle.opener().open_url(parsed.as_str(), None::<&str>) {
+                            eprintln!("open_url error (on_new_window): {e}");
+                        }
                     }
                     NewWindowResponse::Deny
                 })
@@ -758,5 +786,39 @@ mod tests {
         assert!(navigated);
         assert_eq!(seen_port, 41234);
         assert_eq!(cursor.position() as usize, cursor.get_ref().len());
+    }
+
+    #[test]
+    fn external_url_validator_allows_only_http_and_https() {
+        assert!(validate_external_http_url("https://example.com/jobs/1").is_ok());
+        assert!(validate_external_http_url("http://example.com/jobs/1").is_ok());
+        assert!(validate_external_http_url("file:///etc/passwd").is_err());
+        assert!(validate_external_http_url("javascript:alert(1)").is_err());
+        assert!(validate_external_http_url("mailto:test@example.com").is_err());
+        assert!(validate_external_http_url("not-a-url").is_err());
+        assert!(validate_external_http_url("https://").is_err());
+    }
+
+    #[test]
+    fn capability_allows_four_commands_on_loopback_origin_without_path() {
+        let raw = include_str!("../capabilities/default.json");
+        let cap: serde_json::Value = serde_json::from_str(raw).expect("valid default.json");
+        let urls = cap["remote"]["urls"].as_array().expect("remote.urls array");
+        assert_eq!(urls.len(), 1);
+        assert_eq!(urls[0].as_str(), Some("http://127.0.0.1:*"));
+        let perms: Vec<&str> = cap["permissions"]
+            .as_array()
+            .expect("permissions array")
+            .iter()
+            .filter_map(|v| v.as_str())
+            .collect();
+        for req in [
+            "allow-get-update-status",
+            "allow-check-for-updates",
+            "allow-install-available-update",
+            "allow-open-external-url",
+        ] {
+            assert!(perms.contains(&req), "missing permission {req}");
+        }
     }
 }

@@ -187,7 +187,8 @@
       '</aside>';
     }
 
-    return '<aside class="ph-presence ph-' + esc(v) + '" style="--ph-tint:' + tintFor(th) + '" aria-label="' + esc(th.name) + '">' +
+    var prCls = it.attribution_type === "hireframe_principle" ? " is-principle" : "";
+    return '<aside class="ph-presence ph-' + esc(v) + prCls + '" style="--ph-tint:' + tintFor(th) + '" aria-label="' + esc(th.name) + '">' +
       '<div class="ph-row">' +
         portraitSVG(th, pSize) +
         '<div class="ph-body">' + meta + quote + actions + detail + '</div>' +

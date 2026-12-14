@@ -708,3 +708,12 @@ body.no-agents .office-inspector { grid-column: 1 / -1; }
 @media (max-width: 720px) {
   .topbar .actions { flex-wrap: wrap; }
 }
+
+/* ---------- 0.6.3 Reliability & Visual Hierarchy ---------- */
+.off-recent li { flex-direction: column; align-items: flex-start; gap: 2px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.off-recent li:last-child { border-bottom: 0; }
+.off-act-lbl { font-size: var(--t-xs); color: var(--ink); }
+.ph-presence.is-principle { padding: 20px 22px; border: 1px solid var(--line-strong); border-top: 2px solid var(--accent); background: var(--surface-raised); }
+.ph-presence.is-principle .ph-quote { font-size: 23px; line-height: 1.32; max-width: 58ch; }
+.pv-top { padding: 18px 20px; border: 1px solid var(--line-strong); }
+.pv-top .pv-line { font-size: 1.3em; line-height: 1.4; }

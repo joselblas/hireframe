@@ -463,6 +463,7 @@ def build_shortlist(data, cfg, agent_ran=False):
     for r in picked:
         c = cands.get((hfcore.norm(r.get("company")), hfcore.norm(r.get("role"))), {})
         out.append({"company": r.get("company"), "role": r.get("role"), "url": r.get("url") or c.get("url", ""),
+                    "date_found": r.get("date_found", ""), "is_new_today": r.get("date_found") == date.today().isoformat(),
                     "score": r.get("score"), "gate_result": r.get("gate_result"), "match": c.get("match", ""),
                     "gap": c.get("gap", ""), "scorer": c.get("scorer", ""), "cv": "", "status": "ready to review",
                     "skills_missing": c.get("skills_missing", "")})

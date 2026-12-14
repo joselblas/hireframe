@@ -119,6 +119,98 @@ class SetupReliabilityTests(unittest.TestCase):
         self.assertEqual(len(errs), 1)
         self.assertIn("careers_url", errs[0])
 
+    def test_dreams_do_not_auto_subscribe_or_auto_tag_feed_jobs(self):
+        import hfcore
+        import scout_feeds
+        with tempfile.TemporaryDirectory() as td:
+            data = Path(td)
+            (data / "profile.yml").write_text("roles: [Designer]\n", encoding="utf-8")
+            (data / "career-context.md").write_text("# Facts\nDesigner\n", encoding="utf-8")
+            (data / "tracker.csv").write_text("date_found,company,role,source,gate_result,status,url,notes,dream\n", encoding="utf-8")
+            (data / "dreams.csv").write_text(
+                "company,careers_url,news_url,why\n"
+                "NNG,https://nng.example/careers,,Liked one article\n",
+                encoding="utf-8",
+            )
+            (data / "sources.csv").write_text(
+                "name,type,target,enabled\n"
+                "GeneralFeed,rss,https://feed.example/rss,1\n",
+                encoding="utf-8",
+            )
+            rss_body = "<rss><channel><item><title>NNG: Senior UX Designer</title><link>https://nng.example/job/1</link><description>Remote</description></item></channel></rss>"
+
+            def fake_get(url):
+                if "nng.example/careers" in url:
+                    raise AssertionError("dreams.csv without watch_feed=1 must not be scraped")
+                return rss_body
+
+            with mock.patch("scout_feeds.get", side_effect=fake_get):
+                res = scout_feeds.run(data, {"PRIVACY": "local-only"}, dry=False)
+            self.assertEqual(res["new"], 1)
+            rows = hfcore.read_csv(data / "tracker.csv")
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(rows[0].get("dream", ""), "")
+
+    def test_tolerant_xml_sanitizes_bare_ampersands_and_rejects_broken_xml(self):
+        import xml.etree.ElementTree as ET
+        import scout_feeds
+        bare_amp_rss = "<rss><channel><item><title>UX & Product Designer</title><link>https://example.com/1</link></item></channel></rss>"
+        root = scout_feeds._parse_xml_tolerant(bare_amp_rss)
+        self.assertEqual(root.find(".//title").text, "UX & Product Designer")
+        with self.assertRaises(ET.ParseError):
+            scout_feeds._parse_xml_tolerant("<rss><channel><unclosed></rss>")
+
+    def test_browser_agents_endpoint_reflects_registry_and_executable_status(self):
+        import json
+        import threading
+        import urllib.request
+        import hfcore
+        import serve
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            data = root / "data"
+            data.mkdir()
+            (data / "tracker.csv").write_text("date_found,company,role,source,gate_result,status,url,notes\n", encoding="utf-8")
+            cfg_dir = root / ".config" / "hireframe"
+            cfg_dir.mkdir(parents=True)
+            with mock.patch.dict(os.environ, {"HOME": td}), \
+                 mock.patch.object(hfcore, "CONFIG_DIR", cfg_dir), \
+                 mock.patch.object(hfcore, "CONFIG", cfg_dir / "config"):
+                providers.upsert_provider({"template": "claude", "enabled": True})
+                reg = providers.load_registry()
+                reg["providers"][0]["last_status"] = "ok"
+                reg["providers"][0]["last_tested"] = "2026-12-14 10:00"
+                providers.save_registry(reg, sync_config=False)
+                orig = (serve.Handler.data_dir, serve.Handler.token, serve.Handler.port)
+                with mock.patch("providers.cli_agent_runner._resolve_executable", return_value="/opt/homebrew/bin/claude"):
+                    httpd = serve.ThreadingHTTPServer(("127.0.0.1", 0), serve.Handler)
+                    port = httpd.server_port
+                    serve.Handler.data_dir = data
+                    serve.Handler.token = "tok-test"
+                    serve.Handler.port = port
+                    t = threading.Thread(target=httpd.serve_forever, daemon=True)
+                    t.start()
+                    try:
+                        req = urllib.request.Request(f"http://127.0.0.1:{port}/api/browser-agents", headers={"X-Hireframe-Token": "tok-test"})
+                        with urllib.request.urlopen(req, timeout=5) as resp:
+                            body = json.loads(resp.read().decode("utf-8"))
+                    finally:
+                        httpd.shutdown()
+                        httpd.server_close()
+                        serve.Handler.data_dir, serve.Handler.token, serve.Handler.port = orig
+                cl = next(a for a in body["cli_agents"] if a["provider"] == "claude")
+                self.assertTrue(cl["installed"])
+                self.assertTrue(cl["executable_ready"])
+                self.assertTrue(cl["configured"])
+                self.assertEqual(cl["last_status"], "ok")
+                self.assertTrue(cl["cli_tested_ok"])
+                self.assertFalse(cl["auth_verified"])
+                cx = next(a for a in body["cli_agents"] if a["provider"] == "codex")
+                self.assertFalse(cx["configured"])
+                self.assertEqual(cx["last_status"], "not_tested")
+                self.assertFalse(cx["cli_tested_ok"])
+                self.assertFalse(cx["auth_verified"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -40,6 +40,18 @@ import llm  # noqa: E402
 
 UA = {"User-Agent": "hireframe/1.0 (personal job search; +https://github.com/joselblas/hireframe)"}
 FETCH_ERRORS = (urllib.error.URLError, http.client.HTTPException, OSError, ValueError, ET.ParseError)
+_BAD_XML_CTRL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
+_BARE_AMP_RE = re.compile(r"&(?!amp;|lt;|gt;|quot;|apos;|#\d+;|#x[0-9a-fA-F]+;)")
+
+
+def _parse_xml_tolerant(body):
+    """Parse RSS/Atom XML, falling back to conservative sanitization on ParseError."""
+    try:
+        return ET.fromstring(body)
+    except ET.ParseError:
+        cleaned = _BAD_XML_CTRL_RE.sub("", body)
+        cleaned = _BARE_AMP_RE.sub("&amp;", cleaned)
+        return ET.fromstring(cleaned)
 CAND_HEAD = ["date_found", "company", "role", "url", "location", "source", "gate_result", "score", "scorer", "match", "gap", "skills_missing", "text"]
 
 SKILL_WORDS = [
@@ -117,7 +129,7 @@ def fetch_source(src):
         head = body[:400].lstrip().lower()
         if head.startswith("<!doctype html") or head.startswith("<html") or ("<html" in head and "<rss" not in head and "<feed" not in head):
             raise ValueError("feed returned HTML instead of XML/RSS")
-        root = ET.fromstring(body)
+        root = _parse_xml_tolerant(body)
         for it in root.iter():
             if it.tag.split("}")[-1] not in ("item", "entry"):
                 continue
@@ -158,7 +170,7 @@ def fetch_dream_company(dream_row, errors=None):
             body = get(base_url)
             head = body[:400].lower()
             if "<rss" in head or "<feed" in head:
-                root = ET.fromstring(body)
+                root = _parse_xml_tolerant(body)
                 for it in root.iter():
                     if it.tag.split("}")[-1] not in ("item", "entry"):
                         continue
@@ -422,10 +434,6 @@ def run(data, cfg, dry=False, max_score=40):
             row = {"date_found": today, "company": job["company"], "role": job["role"], "source": job["source"],
                    "gate_result": g, "status": "gated" if g.startswith("fail") else "new", "url": job["url"],
                    "notes": "auto scout"}
-            if job.get("dream") == "1" or any(hfcore.company_matches(d.get("company"), job["company"]) for d in dreams):
-                row["dream"] = "1"
-                matched_d = next((d for d in dreams if hfcore.company_matches(d.get("company"), job["company"])), None)
-                row["dream_why"] = job.get("dream_why") or (matched_d.get("why", "").strip() if matched_d else "")
             if not g.startswith("fail") and len(cands) < max_score:
                 s, who, m, gap, miss = score(job, facts, cfg, use_model)
                 row["score"] = s
@@ -436,6 +444,8 @@ def run(data, cfg, dry=False, max_score=40):
                               "text": (job.get("text") or "")[:5000]})
             new_rows.append(row)
     for d in dreams:
+        if str(d.get("watch_feed") or "").strip().lower() not in ("1", "true", "yes"):
+            continue
         try:
             djobs = fetch_dream_company(d, errors=errors)
         except FETCH_ERRORS as e:
@@ -449,11 +459,11 @@ def run(data, cfg, dry=False, max_score=40):
             g = gate(job, prof)
             row = {"date_found": today, "company": job["company"], "role": job["role"], "source": job["source"],
                    "gate_result": g, "status": "gated" if g.startswith("fail") else "new", "url": job["url"],
-                   "notes": "dream watch", "dream": "1", "dream_why": job.get("dream_why", "")}
+                   "notes": "dream watch suggestion"}
             if not g.startswith("fail") and len(cands) < max_score:
                 s, who, m, gap, miss = score(job, facts, cfg, use_model)
                 row["score"] = s
-                row["notes"] = "dream watch; score %s; %s" % (who, gap)
+                row["notes"] = "dream watch suggestion; score %s; %s" % (who, gap)
                 cands.append({"date_found": today, "company": job["company"], "role": job["role"], "url": job["url"],
                               "location": job.get("location", ""), "source": job["source"], "gate_result": g, "score": s,
                               "scorer": who, "match": m, "gap": gap, "skills_missing": "; ".join(miss),

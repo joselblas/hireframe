@@ -312,7 +312,7 @@ class Handler(BaseHTTPRequestHandler):
             prov = providers.list_providers()
             dp = next((p for p in prov["providers"] if p["id"] == prov.get("default_provider_id")), None)
             return self.send_json(200, {
-                "version": "0.6.2",
+                "version": "0.6.3",
                 "data_dir": str(data),
                 "onboarding_completed": bool(sjson.get("onboarding_completed", False)),
                 "profile_configured": profile_store.is_profile_configured(data),
@@ -420,12 +420,20 @@ class Handler(BaseHTTPRequestHandler):
         if rest == "browser-agents" and method == "GET":
             disc = providers.discover_environment()
             auto = automation.load_automation(data)
+            reg_provs = [p for p in providers.load_registry().get("providers", []) if p.get("type") == "cli_agent"]
             agents_out = []
             for a in disc["cli_agents"]:
                 item = dict(a)
-                _, contract = cli_agent_runner.get_agent_contract(a.get("provider") or a.get("template") or "")
+                prov_key = (a.get("provider") or a.get("template") or "").lower()
+                _, contract = cli_agent_runner.get_agent_contract(prov_key)
+                reg_match = next((p for p in reg_provs if (p.get("provider") or "").lower() == prov_key), None)
                 item["supported_by_runner"] = bool(contract and contract.get("supported") and contract.get("restrictions_enforceable"))
                 item["unsupported_reason"] = (contract or {}).get("unsupported_reason", "")
+                item["executable_ready"] = bool(a.get("installed"))
+                item["configured"] = bool(reg_match and reg_match.get("enabled", True))
+                item["last_status"] = (reg_match or {}).get("last_status") or "not_tested"
+                item["last_tested"] = (reg_match or {}).get("last_tested") or ""
+                item["cli_tested_ok"] = bool(reg_match and reg_match.get("last_status") == "ok")
                 item["auth_verified"] = False
                 agents_out.append(item)
             return self.send_json(200, {

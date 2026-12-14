@@ -4,7 +4,7 @@
 
   var DIMS = ["domain", "skill", "level", "evidence", "terms"];
   var EXTRA = ["cv_version", "portfolio_lead", "dream", "dream_why"];
-  var APP_META = { version: "0.6.2", date: "2026-12-14" };
+  var APP_META = { version: "0.6.3", date: "2026-12-14" };
   var DIM_KEY = { domain: "dim.domain", skill: "dim.skill", level: "dim.level", evidence: "dim.evidence", terms: "dim.terms" };
   var OUTCOMES = ["", "rejected", "rejected-auto", "interview", "offer", "withdrawn", "no-response"];
   var STATUSES = ["found", "gated", "skipped", "tailored", "applied", "closed"];
@@ -201,6 +201,7 @@
     "off.roster.h": ["Your five specialists", "Tus cinco especialistas"],
     "off.recent": ["Recent activity", "Actividad reciente"],
     "off.st.idle": ["Idle", "En espera"], "off.st.working": ["Working", "Trabajando"], "off.st.completed": ["Completed", "Completado"],
+    "off.st.partial": ["Completed with warnings", "Completado con avisos"],
     "off.st.ready": ["Active", "Activo"], "off.st.waiting_approval": ["Needs approval", "Requiere aprobación"],
     "off.st.review_proposals": ["Review proposals", "Revisar propuestas"], "off.st.followup_due": ["Follow-up due", "Seguimiento pendiente"],
     "off.st.fact_check_failed": ["Fact-check failed", "Verificación fallida"],
@@ -1137,6 +1138,29 @@
     });
     return best;
   }
+  function matchTodayRow(j) {
+    if (!j) return -1;
+    var targetUrl = String(j.url || "").trim();
+    if (targetUrl) {
+      var urlHits = [];
+      state.rows.forEach(function (r, idx) {
+        if (String((r.raw && r.raw.url) || r.url || "").trim() === targetUrl) urlHits.push(idx);
+      });
+      if (urlHits.length) {
+        var unappliedUrl = urlHits.find(function (idx) { return !state.rows[idx].applied; });
+        return unappliedUrl !== undefined ? unappliedUrl : urlHits[0];
+      }
+    }
+    var jc = normName(j.company), jr = normName(j.role);
+    if (!jc || !jr) return -1;
+    var exactHits = [];
+    state.rows.forEach(function (r, idx) {
+      if (normName(r.company) === jc && normName(r.role) === jr) exactHits.push(idx);
+    });
+    if (!exactHits.length) return -1;
+    var unappliedExact = exactHits.find(function (idx) { return !state.rows[idx].applied; });
+    return unappliedExact !== undefined ? unappliedExact : exactHits[0];
+  }
   function propKey(p) { return [p.kind, p.company, p.role, p.outcome, p.date, (p.dims || []).join("")].join("|").toLowerCase(); }
   function propMem() { try { return JSON.parse(fetchStore("jo.props.done") || "{}") || {}; } catch (e) { return {}; } }
   function propRemember() { var m = propMem(); state.props.forEach(function (p) { if (p.status !== "pending" && !p.sample) m[propKey(p)] = p.status; }); store("jo.props.done", JSON.stringify(m)); }
@@ -1423,15 +1447,21 @@
         return '<button type="button" class="chip" data-act="dream-pick-co" data-co="' + esc(r.company) + '">' + esc(r.company) + (r.role ? " · " + esc(r.role) : "") + "</button>";
       }).join("") + "</div>";
   }
+  function isLegacyDreamWatchRow(r) {
+    return /^dream:/i.test(String((r && r.source) || "")) && /^dream watch/i.test(String((r && r.notes) || ""));
+  }
   function dreamsStrip() {
     var matchedDreams = {};
     var dreamRows = [];
+    var legacySkipped = 0;
     state.rows.forEach(function (r) {
+      if (!r.dream) return;
+      if (isLegacyDreamWatchRow(r)) { legacySkipped++; return; }
       var dMatch = null;
       (state.dreams || []).forEach(function (d) {
         if (companyMatches(d.company, r.company, d, r)) { dMatch = d; matchedDreams[state.dreams.indexOf(d)] = true; }
       });
-      if (r.dream || dMatch) dreamRows.push({ r: r, d: dMatch });
+      dreamRows.push({ r: r, d: dMatch });
     });
     var watchCos = (state.dreams || []).filter(function (_d, idx) { return !matchedDreams[idx]; });
     var cards = [];
@@ -1465,8 +1495,13 @@
         (links.length ? '<div class="dream-meta">' + links.join("") + '</div>' : '') + '</article>');
     });
     var form = state.dreamForm ? '<div class="dream-form"><div class="dream-form-grid"><label>' + esc(tl("dr.co")) + '<input id="drCo" required autocomplete="off"></label><label>' + esc(tl("dr.careers")) + '<input id="drCar" type="url" placeholder="https://"></label><label>' + esc(tl("dr.news")) + '<input id="drNews" type="url" placeholder="https://"></label></div><div id="drMatches" class="dream-matches" aria-live="polite"></div><label>' + esc(tl("dr.why")) + '<textarea id="drWhy" rows="2"></textarea></label><div class="fu-actions"><button class="btn accent" type="button" data-act="dream-form-save">' + esc(tl("btn.save")) + '</button><button class="btn ghost" type="button" data-act="dream-form-cancel">' + esc(tl("btn.cancel")) + '</button></div></div>' : '';
+    var legacyNote = legacySkipped > 0
+      ? '<p class="muted small" style="margin-top:8px">' + esc(state.lang === "es"
+        ? (legacySkipped + " elementos heredados de fuentes automáticas se conservan en el registro pero no se muestran en Sueños. Marca con el corazón cualquier oferta concreta en el registro para fijarla aquí.")
+        : (legacySkipped + " legacy auto-imported feed item(s) remain preserved in Tracker and are hidden from Dreams. Heart any specific role in Tracker to pin it here.")) + "</p>"
+      : "";
     var body = cards.length ? '<div class="dreams-grid">' + cards.join("") + '</div>' : '<p class="muted">' + esc(tl("dr.empty")) + '</p>';
-    return '<section class="card c12 dreams-strip" aria-labelledby="dreamsHead"><div class="dreams-head"><div><h2 id="dreamsHead">' + esc(tl("dr.title")) + '</h2><p class="muted small">' + esc(tl("dr.sub")) + '</p></div><button class="btn sm ghost" type="button" data-act="dream-form-open">' + esc(tl("dr.add")) + '</button></div>' + body + form + '</section>';
+    return '<section class="card c12 dreams-strip" aria-labelledby="dreamsHead"><div class="dreams-head"><div><h2 id="dreamsHead">' + esc(tl("dr.title")) + '</h2><p class="muted small">' + esc(tl("dr.sub")) + '</p></div><button class="btn sm ghost" type="button" data-act="dream-form-open">' + esc(tl("dr.add")) + '</button></div>' + body + legacyNote + form + '</section>';
   }
   function isSetupMissing() {
     if (state.rows && state.rows.length > 0) return false;
@@ -1513,15 +1548,21 @@
       h += '<section class="card c12 callout info"><i>i</i><p>' + esc(tl(srv.token ? "td.setup2" : "td.setup")) + "</p></section>";
     } else {
       var top = T.top || [], body = "";
+      var todayStr = todayISO();
       if (!top.length) body = '<p class="muted">' + esc(tl("td.empty")) + "</p>";
-      else body = '<ol class="today-list">' + top.map(function (j, i) {
+      else body = '<p class="muted small" style="margin:0 0 12px">' + esc(state.lang === "es" ? "Revisa cada oferta: abre el anuncio, prepara un borrador de CV con Milo y registra cuando envíes (nunca enviamos automáticamente)." : "Review each role: open the posting, prepare a CV draft with Milo, and log when you apply (nothing is ever submitted automatically).") + '</p><ol class="today-list">' + top.map(function (j, i) {
         var g = String(j.gate_result || ""), gt = g.indexOf("pass") === 0 ? "calm" : g.indexOf("unclear") === 0 ? "caution" : "warn";
         var openCls = (!showChat && i === 0) ? "btn sm accent" : "btn sm ghost";
+        var isNew = !!(j.is_new_today || (j.date_found && j.date_found === todayStr));
+        var freshTag = '<span class="tag ' + (isNew ? "calm" : "") + '">' + esc(isNew ? (state.lang === "es" ? "Nueva hoy" : "New today") : (state.lang === "es" ? "En lista" : "Shortlisted")) + "</span> ";
         return '<li class="card"><div class="card-head" style="margin:0"><h3 style="margin:0">' + (i + 1) + ". " + esc(j.company) + " · " + esc(j.role) + "</h3><p>" +
-          '<span class="tag accent">' + esc(j.score || "-") + "</span> " + '<span class="tag ' + gt + '">' + esc(g || "-") + "</span>" + (j.scorer === "rough" ? ' <span class="tag">' + esc(tl("td.rough")) + "</span>" : "") + "</p></div>" +
+          freshTag + '<span class="tag accent">' + esc(j.score || "-") + "</span> " + '<span class="tag ' + gt + '">' + esc(g || "-") + "</span>" + (j.scorer === "rough" ? ' <span class="tag">' + esc(tl("td.rough")) + "</span>" : "") + "</p></div>" +
           (j.match ? "<p><strong>" + esc(tl("td.match")) + ":</strong> " + esc(j.match) + "</p>" : "") + (j.gap ? "<p><strong>" + esc(tl("td.gap")) + ":</strong> " + esc(j.gap) + "</p>" : "") +
           (j.cv ? '<p class="muted small">' + esc(tl("td.cv")) + ": " + esc(j.cv) + (j.status ? " · " + esc(j.status) : "") + "</p>" : "") +
-          '<p class="fd-actions">' + (/^https?:\/\//.test(j.url || "") ? '<a class="' + openCls + '" href="' + esc(j.url) + '" target="_blank" rel="noopener noreferrer">' + esc(tl("td.open")) + '<span class="sr"> ' + esc(j.company) + "</span></a> " : "") +
+          '<p class="fd-actions">' + (/^https?:\/\//.test(j.url || "") ? '<a class="' + openCls + '" href="' + esc(j.url) + '" data-ext="1" target="_blank" rel="noopener noreferrer">' + esc(tl("td.open")) + '<span class="sr"> ' + esc(j.company) + "</span></a> " : "") +
+          (srv.token ? '<button class="btn sm ghost" type="button" data-act="today-prep" data-i="' + i + '">' + esc(state.lang === "es" ? "Preparar CV" : "Prepare CV draft") + '</button> ' : "") +
+          '<button class="btn sm ghost" type="button" data-act="today-log" data-i="' + i + '">' + esc(state.lang === "es" ? "Registrar" : "Log applied") + '</button> ' +
+          '<button class="btn sm ghost" type="button" data-act="today-skip" data-i="' + i + '">' + esc(state.lang === "es" ? "Descartar" : "Skip") + "</button> " +
           (srv.token ? '<button class="btn sm ghost" type="button" data-act="chat-job" data-i="' + i + '">' + esc(tl("ch.job")) + '<span class="sr"> ' + esc(j.company) + '</span></button> <button class="btn sm ghost" type="button" data-act="chat-job-open" data-i="' + i + '" aria-expanded="' + (state.chatJob === i) + '">' + esc(tl("ch.jobpaste")) + "</button>" : "") + "</p>" +
           (state.chatJob === i ? chatJobPanel(i) : "") + "</li>";
       }).join("") + "</ol>" + '<p class="caveat">' + esc(tl("td.apply")) + "</p>";
@@ -1529,13 +1570,14 @@
       var sk = T.skills_to_check || [];
       if (sk.length) h += card("c12", tl("td.skills"), tl("td.skills.s"), '<ul class="chips" style="list-style:none;padding:0">' + sk.map(function (k) { return '<li class="chip">' + esc(k.skill) + ' <span class="muted small">' + esc(t("td.skills.n", { n: k.listings })) + "</span></li>"; }).join(" ") + "</ul>");
     }
-    h += todayFollowupsCard() + dreamsStrip();
+    var philHtml = "";
     if (window.HireframePhilosophy) {
       var tdSit = persSituation();
       var tdPhCtx = tdSit === "rejections" ? "today_rejections" : tdSit === "overload" ? "today_overload" : "today_steady";
-      h += window.HireframePhilosophy.render(tdPhCtx, "conversational");
+      philHtml = window.HireframePhilosophy.render(tdPhCtx, "conversational");
     }
-    h += persCard("top") + (showChat ? chatOnboardCard() : "") + sourcesCard();
+    h += (philHtml || persCard("top")) + todayFollowupsCard() + dreamsStrip();
+    h += (showChat ? chatOnboardCard() : "") + sourcesCard();
     return h + "</div>";
   }
   /* ---------- Chat packs: any chat, by copy and paste (scripts/chatpack.py) ---------- */
@@ -2297,6 +2339,14 @@
     if (!e.target.closest || !e.target.closest("details.pv-dd")) {
       document.querySelectorAll("details.pv-dd[open]").forEach(function (d) { d.removeAttribute("open"); });
     }
+    var extA = e.target.closest && e.target.closest('a[data-ext="1"], #view a[target="_blank"]');
+    if (extA && /^https?:\/\//i.test(extA.getAttribute("href") || "") && window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke) {
+      e.preventDefault();
+      window.__TAURI__.core.invoke("open_external_url", { url: extA.href }).catch(function (err) {
+        toast(err && err.message ? err.message : String(err));
+      });
+      return;
+    }
     var el = e.target.closest("[data-act]"); if (!el) return;
     var act = el.dataset.act, i = +el.dataset.i;
     var mo = el.closest("details.more"); if (mo) mo.removeAttribute("open");
@@ -2330,6 +2380,38 @@
         .then(function (r) { return r.json(); })
         .then(function () { toast(state.lang === "es" ? "Búsqueda iniciada en segundo plano." : "Discovery started in background."); loadTasks(); setTimeout(function () { scanFolder(true); }, 2500); })
         .catch(function (err) { toast((err && err.message) || "Error"); });
+      return;
+    }
+    if (act === "today-prep") {
+      var tjP = (state.today && state.today.top && state.today.top[i]) || null;
+      if (!tjP) return;
+      srvApi("tasks/run", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ workflow: "prepare_application", params: { company: tjP.company || "", role: tjP.role || "", url: tjP.url || "", text: tjP.match || "" } }) })
+        .then(function (r) { return r.json(); })
+        .then(function () { toast(state.lang === "es" ? "Borrador de CV iniciado en Actividad." : "CV draft started in Activity."); loadTasks(); })
+        .catch(function (err) { toast((err && err.message) || "Error"); });
+      return;
+    }
+    if (act === "today-log") {
+      var tjL = (state.today && state.today.top && state.today.top[i]) || null;
+      var idxL = matchTodayRow(tjL);
+      if (idxL >= 0) openEditor(idxL);
+      else toast(state.lang === "es" ? "No se encontró una coincidencia exacta en el registro; no se modificó ninguna fila." : "No exact match found in tracker; no row was modified.");
+      return;
+    }
+    if (act === "today-skip") {
+      var tjS = (state.today && state.today.top && state.today.top[i]) || null;
+      var idxS = matchTodayRow(tjS);
+      if (idxS >= 0 && state.rows[idxS]) {
+        state.rows[idxS].raw.status = "skipped";
+        state.rows[idxS] = normalise(state.rows[idxS].raw);
+        if (state.today && Array.isArray(state.today.top)) state.today.top.splice(i, 1);
+        state.dirty = true;
+        render();
+        persist();
+        toast(state.lang === "es" ? "Oferta descartada." : "Listing skipped.");
+      } else {
+        toast(state.lang === "es" ? "No se encontró una coincidencia exacta en el registro; no se modificó ninguna fila." : "No exact match found in tracker; no row was modified.");
+      }
       return;
     }
     if (act === "select") { state.selected = state.rows[i]; $("#view").innerHTML = viewOverview(); var sb = $('.fit-item[data-i="' + i + '"]'); if (sb) sb.focus({ preventScroll: true }); }
@@ -2468,16 +2550,6 @@
         added: todayISO()
       };
       state.dreams.push(newDream);
-      var linked = 0;
-      state.rows.forEach(function (r, idx) {
-        if (companyMatches(co, r.company, newDream, r)) {
-          r.raw.dream = "1";
-          if (newDream.why && !r.raw.dream_why) r.raw.dream_why = newDream.why;
-          state.rows[idx] = normalise(r.raw);
-          linked++;
-        }
-      });
-      if (linked) { state.dirty = true; persist(); toast(t("dr.linked", { c: co, n: linked })); }
       state.dreamForm = false; state.dreamsCleared = false;
       saveDreams(); render();
     }

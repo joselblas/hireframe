@@ -423,15 +423,22 @@
     var agents = ba.cli_agents || [];
     var cliRows = agents.map(function (a) {
       var detTag = a.installed ? '<span class="tag calm">' + esc(txt("Detected", "Detectado")) + '</span>' : '<span class="tag">' + esc(txt("Not installed", "No instalado")) + '</span>';
+      var cfgTag = a.configured ? '<span class="tag calm">' + esc(txt("Configured", "Configurado")) + '</span>' : '<span class="tag">' + esc(txt("Not configured", "Sin configurar")) + '</span>';
+      var tstTag = a.last_status === "ok"
+        ? '<span class="tag calm">' + esc(txt("Tested OK", "Probado OK")) + '</span>'
+        : (a.last_status === "error"
+          ? '<span class="tag caution">' + esc(txt("Test failed", "Prueba fallida")) + '</span>'
+          : '<span class="tag">' + esc(txt("Not tested", "Sin probar")) + '</span>');
       var supTag = a.supported_by_runner
-        ? '<span class="tag calm">' + esc(txt("Supported (text-only)", "Soportado (solo texto)")) + '</span>'
+        ? '<span class="tag calm">' + esc(txt("Text-only", "Solo texto")) + '</span>'
         : '<span class="tag">' + esc(txt("Unsupported", "No soportado")) + '</span>';
-      return '<tr><td><strong>' + esc(a.name) + '</strong></td><td>' + detTag + '</td><td>' + supTag + '</td><td><span class="tag">' + esc(txt("Auth not verified", "Auth sin verificar")) + '</span></td></tr>';
+      return '<tr><td><strong>' + esc(a.name) + '</strong></td><td>' + detTag + '</td><td>' + cfgTag + '</td><td>' + tstTag + '</td><td>' + supTag + '</td></tr>';
     }).join("");
+    var cliExecBtn = '<button type="button" class="btn sm ghost" data-act="st-tab" data-tab="automation">' + esc(txt("Configure in Automation", "Configurar en Automatización")) + '</button>';
     return '<section class="card"><div class="card-head"><h2>' + esc(txt("Browser & Agents", "Navegador y Agentes")) + '</h2><p>' + esc(txt("Detected browsers, installed CLI agents, and safety boundaries.", "Navegadores detectados, agentes CLI instalados y límites de seguridad.")) + '</p></div>' +
       '<div class="st-kv"><span>' + esc(txt("Detected browsers", "Navegadores detectados")) + '</span><span>' + esc(browsers.length ? browsers.join(", ") : txt("None detected", "Ninguno detectado")) + '</span></div>' +
-      '<div class="st-kv"><span>' + esc(txt("CLI execution (user-triggered)", "Ejecución CLI (iniciada por usuario)")) + '</span><span>' + esc(ba.cli_agent_execution_enabled ? txt("Enabled", "Activada") : txt("Disabled (default)", "Desactivada (por defecto)")) + '</span></div>' +
-      '<div class="st-kv"><span>' + esc(txt("Scheduled CLI execution (unattended)", "Ejecución CLI programada (sin supervisión)")) + '</span><span>' + esc(txt("Not available yet", "No disponible todavía")) + '</span></div>' +
+      '<div class="st-kv"><span>' + esc(txt("CLI execution (user-triggered)", "Ejecución CLI (iniciada por usuario)")) + '</span><span style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">' + esc(ba.cli_agent_execution_enabled ? txt("Enabled", "Activada") : txt("Disabled (default)", "Desactivada (por defecto)")) + ' ' + cliExecBtn + '</span></div>' +
+      '<div class="st-kv"><span>' + esc(txt("Scheduled CLI execution (unattended)", "Ejecución CLI programada (sin supervisión)")) + '</span><span>' + esc(txt("Disabled for safety (requires explicit user trigger)", "Desactivada por seguridad (requiere inicio explícito del usuario)")) + '</span></div>' +
       '<h3 class="sub-h">' + esc(txt("CLI agents", "Agentes CLI")) + '</h3>' +
       '<div class="table-wrap"><table class="craft-table"><tbody>' + cliRows + '</tbody></table></div>' +
       '<h3 class="sub-h">' + esc(txt("Safety & authentication rules", "Reglas de seguridad y autenticación")) + '</h3>' +

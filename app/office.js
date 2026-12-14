@@ -130,6 +130,28 @@
           ]
         };
       }
+      var srcErrs = (s.today && Array.isArray(s.today.source_errors) && s.today.source_errors.length)
+        ? s.today.source_errors
+        : ((done && done.result && Array.isArray(done.result.errors)) ? done.result.errors : []);
+      if (srcErrs.length) {
+        var errSum = topN > 0
+          ? (topN === 1 ? tl("off.scout.top1") : t("off.scout.top", { n: topN })) + " · " + srcErrs.length + " " + (s.lang === "es" ? "fuente(s) con error" : "source error(s)")
+          : srcErrs.length + " " + (s.lang === "es" ? "fuente(s) con error en la última búsqueda" : "source error(s) in latest discovery");
+        var errDet = (s.lang === "es"
+          ? "Algunas fuentes fallaron; las demás se procesaron. Las ofertas que no cumplen tus filtros quedan paradas en el filtro sin perderse."
+          : "Some feeds failed while other sources ran normally. Listings that miss your gates are stopped at a gate (logged, not shortlisted).") + " " + srcErrs[0];
+        return {
+          status: "needs_attention",
+          tagCls: "attn-soft",
+          tagLabel: tl("off.st.partial"),
+          summary: errSum,
+          detail: errDet,
+          actions: [
+            { type: "link", href: "#today", label: tl("nav.today"), cls: "btn accent sm" },
+            { type: "link", href: "#activity", label: tl("nav.activity"), cls: "btn ghost sm" }
+          ]
+        };
+      }
       if (topN > 0) {
         return {
           status: "completed",
@@ -610,7 +632,7 @@
 
     var recentHtml = recentRows.length
       ? '<div class="off-recent"><span class="label">' + esc(tl("off.recent")) + '</span><ul>' +
-        recentRows.map(function (r) { return "<li><span>" + esc(r.action) + "</span><span class=\"muted\">" + esc(r.detail || r.time) + "</span></li>"; }).join("") +
+        recentRows.map(function (r) { return '<li><strong class="off-act-lbl">' + esc(r.action) + '</strong><span class="muted">' + esc(r.detail || r.time) + "</span></li>"; }).join("") +
         "</ul></div>"
       : "";
 
@@ -635,7 +657,6 @@
       '<div class="off-work-box"><strong>' + esc(selSt.summary) + "</strong>" + (selSt.detail ? '<p class="muted small">' + esc(selSt.detail) + "</p>" : "") + quoteHtml + metricsHtml + "</div>" +
       '<div class="fu-actions">' + actionsHtml + "</div>" +
       recentHtml +
-      '<p class="off-wf-foot muted small"><code>' + esc(selAg.workflows) + "</code></p>" +
       "</aside>";
 
     var stageHtml = '<section class="card c8 iso-stage">' +

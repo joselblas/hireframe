@@ -4,9 +4,13 @@
   "description": "Default capability for the main Hireframe window",
   "windows": ["main"],
   "remote": {
-    "urls": ["http://127.0.0.1:*/app/*"]
+    "urls": ["http://127.0.0.1:*"]
   },
   "permissions": [
-    "core:default"
+    "core:default",
+    "allow-get-update-status",
+    "allow-check-for-updates",
+    "allow-install-available-update",
+    "allow-open-external-url"
   ]
 }

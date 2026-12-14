@@ -49,8 +49,8 @@ class DreamsScoutTests(unittest.TestCase):
             )
             (data / "career-context.md").write_text("Figma, design systems, WCAG.", encoding="utf-8")
             (data / "dreams.csv").write_text(
-                "company,careers_url,news_url,why,added\n"
-                "Fernwood Systems,https://fernwood.example/careers,https://fernwood.example/news.xml,Great craft,2026-03-01\n",
+                "company,careers_url,news_url,why,added,watch_feed\n"
+                "Fernwood Systems,https://fernwood.example/careers,https://fernwood.example/news.xml,Great craft,2026-03-01,1\n",
                 encoding="utf-8",
             )
 
@@ -70,8 +70,8 @@ class DreamsScoutTests(unittest.TestCase):
             self.assertEqual(res["new"], 2)
             rows = hfcore.read_csv(data / "tracker.csv")
             self.assertEqual(len(rows), 2)
-            self.assertTrue(all(hfcore.is_dream(r) for r in rows))
-            self.assertTrue(all(r["dream_why"] == "Great craft" for r in rows))
+            self.assertTrue(all(not hfcore.is_dream(r) for r in rows))
+            self.assertTrue(all("dream watch suggestion" in r.get("notes", "") for r in rows))
 
 
 class DreamsPerspectiveTests(unittest.TestCase):
