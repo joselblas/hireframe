@@ -694,4 +694,5 @@ body.no-agents .agent-px, body.no-agents .office-d { display: none; }
 .off-card-top { display: flex; align-items: center; gap: var(--s-2); }
 .off-card-top > div { display: flex; flex-direction: column; gap: var(--s-1); align-items: flex-start; min-width: 0; }
 body.no-agents .iso-stage { display: none; }
+body.no-agents .office-inspector { grid-column: 1 / -1; }
 @media (forced-colors: active) { .iso-wrap, .off-card[aria-pressed="true"] { border: 2px solid CanvasText; } }

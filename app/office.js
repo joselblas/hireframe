@@ -74,22 +74,35 @@
     return AGENTS[1]; // scout default
   }
 
+  function retriedSet(tasks) {
+    var m = {};
+    (tasks || []).forEach(function (tk) {
+      if (tk && tk.parent_task_id) m[tk.parent_task_id] = 1;
+    });
+    return m;
+  }
+
   function tasksFor(tasks, wfs) {
-    return (tasks || []).filter(function (tk) { return wfs.indexOf(tk.workflow) >= 0; });
+    return (tasks || []).filter(function (tk) { return wfs.indexOf(tk.workflow) >= 0; }).sort(function (a, b) {
+      var ta = a.updated_at || a.started_at || "";
+      var tb = b.updated_at || b.started_at || "";
+      return tb.localeCompare(ta);
+    });
   }
 
   function deriveAgentState(id, ctx) {
     var s = ctx.state || {};
     var es = s.lang === "es";
     var tasks = s.tasks || [];
+    var retried = retriedSet(tasks);
     var tl = ctx.tl;
     var t = ctx.t;
 
     if (id === "scout") {
       var stks = tasksFor(tasks, ["daily_scout", "analyze_job"]);
       var running = stks.find(function (tk) { return tk.status === "running"; });
-      var inter = stks.find(function (tk) { return tk.status === "interrupted"; });
-      var err = stks.find(function (tk) { return tk.status === "error"; });
+      var inter = stks.find(function (tk) { return !retried[tk.id] && tk.status === "interrupted"; });
+      var err = stks.find(function (tk) { return !retried[tk.id] && tk.status === "error"; });
       var done = stks.find(function (tk) { return tk.status === "completed"; });
       var topN = (s.today && !s.today.setup_needed && Array.isArray(s.today.top)) ? s.today.top.length : 0;
 
@@ -155,22 +168,35 @@
     if (id === "milo") {
       var mtks = tasksFor(tasks, ["prepare_application"]);
       var mRun = mtks.find(function (tk) { return tk.status === "running"; });
-      var mWait = mtks.find(function (tk) { return tk.status === "paused_for_approval" && (!tk.approval || tk.approval.state === "pending" || tk.approval.state === "expired"); });
-      var mFail = mtks.find(function (tk) { return tk.status === "fact_check_failed"; });
-      var mInt = mtks.find(function (tk) { return tk.status === "interrupted" || tk.status === "error"; });
+      var mPending = mtks.find(function (tk) { return !retried[tk.id] && tk.status === "paused_for_approval" && (!tk.approval || tk.approval.state === "pending"); });
+      var mFail = mtks.find(function (tk) { return !retried[tk.id] && tk.status === "fact_check_failed"; });
+      var mExpired = mtks.find(function (tk) { return !retried[tk.id] && tk.status === "paused_for_approval" && tk.approval && tk.approval.state === "expired"; });
+      var mInt = mtks.find(function (tk) { return !retried[tk.id] && (tk.status === "interrupted" || tk.status === "error"); });
       var mDone = mtks.find(function (tk) { return tk.status === "completed"; });
 
-      if (mWait) {
+      if (mRun) {
+        return {
+          status: "working",
+          tagCls: "live",
+          tagLabel: tl("off.st.working"),
+          summary: mRun.target_label || tl("act.wf.prepare_application"),
+          detail: mRun.summary || tl("off.milo.work_d"),
+          actions: [{ type: "link", href: "#activity", label: tl("nav.activity"), cls: "btn ghost sm" }]
+        };
+      }
+      if (mPending) {
+        var pActs = [];
+        if (mPending.result && mPending.result.draft_file) {
+          pActs.push({ type: "act", act: "office-review-draft", id: mPending.id, label: tl("act.review"), cls: "btn accent sm" });
+        }
+        pActs.push({ type: "link", href: "#craft", label: tl("nav.craft"), cls: "btn ghost sm" });
         return {
           status: "waiting_approval",
           tagCls: "attn-decision",
           tagLabel: tl("off.st.waiting_approval"),
-          summary: mWait.target_label || tl("act.wf.prepare_application"),
+          summary: mPending.target_label || tl("act.wf.prepare_application"),
           detail: tl("off.milo.wait_d"),
-          actions: [
-            { type: "act", act: "office-review-draft", id: mWait.id, label: tl("act.review"), cls: "btn accent sm" },
-            { type: "link", href: "#craft", label: tl("nav.craft"), cls: "btn ghost sm" }
-          ]
+          actions: pActs
         };
       }
       if (mFail) {
@@ -186,14 +212,19 @@
           ]
         };
       }
-      if (mRun) {
+      if (mExpired) {
+        var eActs = [];
+        if (mExpired.result && mExpired.result.draft_file) {
+          eActs.push({ type: "act", act: "office-review-draft", id: mExpired.id, label: tl("act.review"), cls: "btn accent sm" });
+        }
+        eActs.push({ type: "link", href: "#activity", label: tl("nav.activity"), cls: "btn ghost sm" });
         return {
-          status: "working",
-          tagCls: "live",
-          tagLabel: tl("off.st.working"),
-          summary: mRun.target_label || tl("act.wf.prepare_application"),
-          detail: mRun.summary || tl("off.milo.work_d"),
-          actions: [{ type: "link", href: "#activity", label: tl("nav.activity"), cls: "btn ghost sm" }]
+          status: "interrupted",
+          tagCls: "attn-soft",
+          tagLabel: tl("act.app.expired"),
+          summary: mExpired.target_label || tl("act.wf.prepare_application"),
+          detail: tl("off.milo.exp_d"),
+          actions: eActs
         };
       }
       if (mInt) {
@@ -258,7 +289,7 @@
     }
 
     if (id === "echo") {
-      var mode = (s.settings && s.settings.philosophy_mode) || "auto";
+      var mode = ctx.philosophyMode || "auto";
       if (mode === "off") {
         return {
           status: "idle",
@@ -493,7 +524,7 @@
     items.forEach(function (it) { s += it.draw(); });
 
     var alt = tl("act.office.alt");
-    return '<svg class="iso-office-svg px" viewBox="0 0 368 236" role="img" aria-label="' + alt.replace(/"/g, "&quot;") + '">' + s + "</svg>";
+    return '<svg class="iso-office-svg px" viewBox="0 0 368 236" role="group" aria-label="' + alt.replace(/"/g, "&quot;") + '">' + s + "</svg>";
   }
 
   /* ---------- Public View ---------- */
@@ -559,7 +590,11 @@
       }).join("") +
       "</div></section>";
 
-    return '<div class="grid12">' + stageHtml + inspectorHtml + rosterHtml + "</div>";
+    var corruptHtml = s.tasksCorrupted
+      ? '<div class="callout caution c12"><i>!</i><div><p>' + esc(tl("act.tasks.corrupt")) + "</p></div></div>"
+      : "";
+
+    return '<div class="grid12">' + corruptHtml + stageHtml + inspectorHtml + rosterHtml + "</div>";
   }
 
   window.HireframeOffice = {
