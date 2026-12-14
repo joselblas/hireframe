@@ -64,31 +64,45 @@
       .catch(function () { ph.loading = false; });
   }
 
+  /* Pixel busts for the voices. Stylised archetypes (hair, glasses, beard, cap), never likenesses.
+     Fixed palettes on a tradition-tinted tile, so they read the same in light and dark. */
+  var PB = ["...hhhhhh...", "..hhhhhhhh..", "..hssssssh..", "..ssksskss..", "..ssssssss..", "..sssmmsss..", "...ssssss...", "....ssss....", ".aaaaaaaaaa.", "aaaaaaaaaaaa", "aaaaaaaaaaaa", "aaaaaaaaaaaa"];
+  var PS = {
+    minimal: {},
+    glasses: { 3: "..sgkggkgs.." },
+    round: { 3: ".sgkgssgkgs." },
+    cap: { 0: "...cccccc...", 1: "..cccccccc..", 2: ".cccccccccc." },
+    beard: { 5: "..hhhmmhhh..", 6: "...hhhhhh...", 7: "....hhhh...." },
+    classical: { 0: "....hhhh....", 1: "..hhsssshh..", 5: "..hhhmmhhh..", 6: "...hhhhhh...", 7: "....hhhh...." },
+    bob: { 2: ".hhsssssshh.", 3: ".hssksskssh.", 4: ".hssssssssh.", 5: ".hhssmmsshh.", 6: "..hssssssh.." },
+    collar: { 1: "..hhhhhhhh..", 2: "..hhsssshh..", 8: ".wwwaaaawww." },
+    longbeard: { 5: "..hhhmmhhh..", 6: "..hhhhhhhh..", 7: "..hhhhhhhh..", 8: ".ahhhhhhhha." }
+  };
+  var TRAD = { critical: "#B9D6DE", pragmatist: "#EBD9A6", taoist: "#C3DCCB", ikigai: "#F0CDBF", existentialist: "#CBD0DD", socratic: "#E4D7B5", stoic: "#D2CFC6", balance: "#CBE0E8" };
+  var PEOPLE = {
+    norman: ["glasses", "#6B7780", "#E8B995", "#2E5C72"], nielsen: ["minimal", "#CFD8DC", "#EAC3A3", "#2E5C72"],
+    krug: ["cap", "#7A3B22", "#D9A27F", "#3E7A64"], cooper: ["beard", "#2B2B3A", "#B9805C", "#A8553F"],
+    jobs: ["round", "#2B2B3A", "#EAC3A3", "#17313E"], socrates: ["classical", "#E5E1D8", "#D9A27F", "#F3EEDF"],
+    epictetus: ["classical", "#8A8F94", "#B9805C", "#6E5B3A"], arendt: ["bob", "#2B2B3A", "#EAC3A3", "#5A3E6B"],
+    james: ["beard", "#7A5A3C", "#E8B995", "#2E5C72"], montaigne: ["collar", "#5B3A24", "#E8B995", "#17313E"],
+    laozi: ["longbeard", "#E5E1D8", "#D9A27F", "#3E7A64"]
+  };
+  function tintFor(thinker) { return TRAD[(thinker && thinker.tradition) || "balance"] || TRAD.balance; }
+
   function portraitSVG(thinker, size) {
-    var sz = size || 44;
-    var style = (thinker && thinker.portrait_style) || "minimal";
-    var extra = "";
-    if (style === "glasses") {
-      extra = '<circle cx="20" cy="22" r="3.5" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="28" cy="22" r="3.5" fill="none" stroke="currentColor" stroke-width="1.5"/><line x1="23.5" y1="22" x2="24.5" y2="22" stroke="currentColor" stroke-width="1.5"/>';
-    } else if (style === "cap") {
-      extra = '<path d="M15 17 Q24 12 33 17" fill="none" stroke="currentColor" stroke-width="1.6"/>';
-    } else if (style === "beard") {
-      extra = '<path d="M18 26 Q24 33 30 26" fill="none" stroke="currentColor" stroke-width="1.5"/>';
-    } else if (style === "round") {
-      extra = '<circle cx="24" cy="21" r="6.5" fill="none" stroke="currentColor" stroke-width="1.4"/>';
-    } else if (style === "mark") {
-      return '<svg class="ph-portrait" width="' + sz + '" height="' + sz + '" viewBox="0 0 48 48" aria-hidden="true">' +
-        '<circle cx="24" cy="24" r="22" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.5"/>' +
-        '<circle cx="24" cy="24" r="8" fill="none" stroke="var(--accent)" stroke-width="1.8"/>' +
-        '<circle cx="24" cy="24" r="3.5" fill="var(--gold-fill)"/>' +
-      '</svg>';
+    var sz = size || 44, bg = tintFor(thinker);
+    var open = '<svg class="ph-portrait" width="' + sz + '" height="' + sz + '" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><rect width="12" height="12" fill="' + bg + '"/>';
+    var pe = thinker && PEOPLE[thinker.id];
+    if (!pe) {
+      /* Hireframe itself: the logo mark */
+      return open + '<path d="M2 4V2h2M8 2h2v2M10 8v2H8M4 10H2V8" fill="none" stroke="#2E5C72" stroke-width="1"/><rect x="4.5" y="4.5" width="3" height="3" fill="#2E5C72"/><rect x="5.25" y="5.25" width="1.5" height="1.5" fill="#D6AA58"/></svg>';
     }
-    return '<svg class="ph-portrait" width="' + sz + '" height="' + sz + '" viewBox="0 0 48 48" aria-hidden="true">' +
-      '<circle cx="24" cy="24" r="22" fill="var(--surface-sunken)" stroke="var(--line-strong)" stroke-width="1.4"/>' +
-      '<circle cx="24" cy="20" r="7" fill="none" stroke="currentColor" stroke-width="1.5"/>' +
-      '<path d="M12 40 C13 31 35 31 36 40" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>' +
-      extra +
-    '</svg>';
+    var g = PB.slice(), ov = PS[pe[0]] || {}, r, s = "";
+    for (r in ov) g[r] = ov[r];
+    var pal = { h: pe[1], c: pe[1], s: pe[2], m: "#8A4F3A", a: pe[3], k: "#0B171E", g: "#17313E", w: "#FFFFFF" };
+    if (pe[0] === "cap") pal.c = pe[3];
+    for (var y = 0; y < 12; y++) for (var x = 0; x < 12; x++) { var c = g[y].charAt(x); if (c !== ".") s += '<rect x="' + x + '" y="' + y + '" width="1" height="1" fill="' + (pal[c] || "#000") + '"/>'; }
+    return open + s + "</svg>";
   }
 
   function attrLabel(type) {
@@ -173,7 +187,7 @@
       '</aside>';
     }
 
-    return '<aside class="ph-presence ph-' + esc(v) + '" aria-label="' + esc(th.name) + '">' +
+    return '<aside class="ph-presence ph-' + esc(v) + '" style="--ph-tint:' + tintFor(th) + '" aria-label="' + esc(th.name) + '">' +
       '<div class="ph-row">' +
         portraitSVG(th, pSize) +
         '<div class="ph-body">' + meta + quote + actions + detail + '</div>' +
