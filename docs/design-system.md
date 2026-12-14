@@ -21,8 +21,8 @@ All tokens are CSS custom properties in `:root`, with a dark set under `[data-th
 | Lines | `--line`, `--line-strong` |
 | Space | `--s-1` to `--s-9` (4, 8, 12, 16, 20, 24, 32, 48, 64 px), plus `--grid-gap` and `--stack-gap` (20 px) |
 | Type | `--t-xs` 12, `--t-sm` 13, `--t-base` 15, `--t-md` 18, `--t-lg` 28, plus the fluid h1 and KPI sizes |
-| Shape | `--r-sm` 12, `--r-md` 20, `--r-lg` 28, `--r-pill` |
-| Elevation | `--shadow` (cards), `--shadow-pop` (menus) |
+| Shape | `--r-sm` 4, `--r-md` 6, `--r-lg` 8, `--r-pill` 3. Square corners; circles only for avatars |
+| Elevation | `--shadow` is a 1 px hairline ring (cards), `--shadow-hard` and `--shadow-pop` are a hard 3 px offset (dialogs, menus). No blur shadows, no gradients |
 | Motion | `--dur-1` 120 ms, `--dur-2` 250 ms, `--ease` |
 | Targets | `--target` 40 px |
 
@@ -33,6 +33,15 @@ Every margin, padding and gap in the product and site follows a strict **4 px sp
 ### Contrast
 
 Text pairs need 4.5 to 1 and control borders 3 to 1. The design page computes every pair live in both themes. At the time of writing all pairs pass; the lowest text pair is 5.06 to 1 (tertiary text on the page background, light theme) and the lowest border is 3.44 to 1.
+
+## Blueprint Desk (December 2026)
+
+The visual direction since December 2026: a drafting table. Mist ground, hairline frames, square corners, and 2 px steel corner brackets on the one active panel (the Steady card and the step form), echoing the logo. Gold stays the core of the mark and the selected state, never small text on light.
+
+- **Agents.** Four pixel-art characters, each tied to a real feature: Scout (listings), Tailor (CV), Courier (mail proposals) and Steady (perspective). They are drawn in `app/agents.js`, 10 by 14 cells, never smoothed. They appear beside an agent's rows in Activity and in a collapsible office scene. Every row keeps its text name, so removing the portraits loses nothing. Add `no-agents` to `body` to hide them.
+- **Pixel versus vector.** Pixel art for characters and the office only. Frames, charts, tables, status marks and the logo stay vector and text.
+- **Logo.** Frame corners on an 8 unit grid with a square gold core. The previous rounded mark is retired. Source marks are in `design/brand/assets/`, the 1024 px app icon is `desktop/src-tauri/icons/app-icon-1024.png`.
+- **Not yet done.** Bundled Poppins and IBM Plex (the app still uses system fonts, so it makes no network request), a compact density setting, an inspector pane, and a command palette.
 
 ## Components
 

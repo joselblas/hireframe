@@ -21,7 +21,7 @@ hireframe, checked on 18 November 2026: search engines treat it as "wireframe", 
 
 ## Wordmark
 
-The Hireframe mark and the name, drawn as outlines so they look the same everywhere. Four wireframe corners, like the handles of a selection in a design tool, frame one gold core: hire plus wireframe, and choosing what matters. "hire" is in the accent colour. The type is Poppins Medium, all lower case. Chosen on 18 November 2026 from five proposals in `design/brand/proposals/`.
+The Hireframe mark and the name, drawn as outlines so they look the same everywhere. Four square wireframe corners on an 8 unit grid, like the handles of a selection in a design tool, frame one square gold core: hire plus wireframe, and choosing what matters. Redrawn in December 2026 from the earlier rounded mark so it sits next to the pixel-art agents and stays sharp at 16 px. "hire" is in the accent colour. The type is Poppins Medium, all lower case. Chosen on 18 November 2026 from five proposals in `design/brand/proposals/`; the mark was squared on 14 December 2026.
 
 - On light, the gold core sits inside a deep steel ring (`#2E5C72`), because gold on mist is under 3 to 1. On dark and on deep ink the core stands alone.
 

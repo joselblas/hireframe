@@ -260,6 +260,7 @@
     "pm.auto": ["Auto (matched to your week)", "Auto (según tu semana)"], "pm.off": ["Off", "Desactivado"], "pm.stoic": ["What you control", "Lo que controlas"], "pm.ikigai": ["Work that fits", "Trabajo con sentido"],
     "pm.critical": ["Check the evidence", "Comprobar los datos"], "pm.balance": ["Pace and rest", "Ritmo y descanso"], "pm.socratic": ["Question assumptions", "Cuestionar suposiciones"],
     "pm.pragmatist": ["Small experiments", "Pequeños experimentos"], "pm.epicurean": ["Simple and calm", "Calma y sencillez"], "pm.taoist": ["Easy things first", "Lo fácil primero"], "pm.existentialist": ["Own your next move", "Tu próximo paso"], "pm.ubuntu": ["Through people", "A través de personas"],
+    "act.office": ["Office view", "Vista de oficina"], "act.office.alt": ["Pixel office with four agents at their desks: Scout, Tailor, Courier and Steady.", "Oficina pixel con cuatro agentes en sus mesas: Scout, Tailor, Courier y Steady."], "act.office.note": ["A quiet view of who does what. The table below has the same facts in words.", "Una vista tranquila de quién hace qué. La tabla de abajo tiene los mismos datos en palabras."],
     "act.none": ["No activity yet. Every action by hireframe, your agent and the dashboard is written to activity.csv in your folder and shows here.", "Aún no hay actividad. Cada acción de hireframe, tu agente y el panel se escribe en activity.csv en tu carpeta y aparece aquí."],
     "act.tasks.h": ["Tasks & work history", "Tareas e historial de trabajo"],
     "act.attn.h": ["Needs your attention", "Requiere tu atención"],
@@ -1713,8 +1714,9 @@
     var list = state.actWho === "all" ? rows : rows.filter(function (r) { return (r.actor || "-") === state.actWho; });
     var chips = '<div class="chips" role="group" aria-label="' + esc(tl("act.th.a")) + '">' + ["all"].concat(Object.keys(who)).map(function (w) { return '<button type="button" class="chip" data-act="act-who" data-w="' + esc(w) + '" aria-pressed="' + (state.actWho === w) + '">' + esc(w === "all" ? tl("act.all") : w) + "</button>"; }).join("") + "</div>";
     var tb = '<div class="table-wrap"><table class="craft-table"><caption class="sr">' + esc(tl("title.activity")) + "</caption><thead><tr><th>" + ["act.th.t", "act.th.a", "act.th.x", "act.th.d", "act.th.f"].map(function (k) { return esc(tl(k)); }).join("</th><th>") + "</th></tr></thead><tbody>" +
-      list.slice(0, 300).map(function (r) { return "<tr><td>" + esc(r.time) + "</td><td>" + esc(r.actor) + "</td><td>" + esc(r.action) + "</td><td>" + esc(r.detail) + "</td><td>" + esc(r.file) + "</td></tr>"; }).join("") + "</tbody></table></div>";
-    return '<div class="grid12">' + tasksHtml + '<section class="card c12"><div class="card-head"><h2>' + esc(tl("act.audit.h")) + '</h2></div>' + chips + '<p class="muted small" style="margin:12px 0">' + esc(t("act.count", { n: list.length })) + "</p>" + tb + "</section></div>";
+      list.slice(0, 300).map(function (r) { return "<tr><td>" + esc(r.time) + "</td><td>" + (window.HFAgents ? HFAgents.portrait(r.actor, 3) : "") + esc(r.actor) + "</td><td>" + esc(r.action) + "</td><td>" + esc(r.detail) + "</td><td>" + esc(r.file) + "</td></tr>"; }).join("") + "</tbody></table></div>";
+    var officeHtml = window.HFAgents ? '<details class="office-d c12"><summary>' + esc(tl("act.office")) + '</summary><div class="office" role="img" aria-label="' + esc(tl("act.office.alt")) + '">' + HFAgents.office() + '</div><p class="muted small">' + esc(tl("act.office.note")) + "</p></details>" : "";
+    return '<div class="grid12">' + tasksHtml + officeHtml + '<section class="card c12"><div class="card-head"><h2>' + esc(tl("act.audit.h")) + '</h2></div>' + chips + '<p class="muted small" style="margin:12px 0">' + esc(t("act.count", { n: list.length })) + "</p>" + tb + "</section></div>";
   }
 
   /* ---------- Soon ---------- */
