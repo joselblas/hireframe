@@ -206,6 +206,7 @@
     "off.scout.idle": ["Standing by for discovery", "Listo para buscar ofertas"],
     "off.scout.idle_d": ["No active discovery or screening task right now.", "No hay ninguna búsqueda o cribado activo ahora mismo."],
     "off.milo.wait_d": ["CV draft passed fact-check and awaits your approval.", "El borrador de CV pasó la verificación y espera tu aprobación."],
+    "off.milo.exp_d": ["Draft or profile changed since generation. Open Activity to inspect or regenerate.", "El borrador o tu perfil cambiaron tras generarse. Abre Actividad para revisar o regenerar."],
     "off.milo.fail_d": ["Fact-check flagged unverified claims. Draft withheld.", "La verificación detectó datos sin respaldo. Borrador retenido."],
     "off.milo.work_d": ["Tailoring CV and checking claims against your vault.", "Adaptando el CV y comprobando datos contra tu archivo."],
     "off.milo.int_d": ["CV preparation was interrupted and can be retried.", "La preparación del CV se interrumpió y puede reintentarse."],
@@ -405,7 +406,7 @@
     filter: "all", q: "", sortKey: "date_found", sortDir: -1, ref: new Date(), label: "",
     view: "overview", lang: "en", theme: "light", limit: 3, wiz: null, props: [], rev: null, craft: { by: "cv_version", pick: -1 }, fu: { open: -1, lang: "", tone: "", text: "", edited: false }, fb: null, proof: { hooks: null, vault: null, hl: "", vl: "" },
     today: null, activity: [], settings: null, lines: null, actWho: "all", dreams: [], dreamForm: false, dreamsCleared: false,
-    tasks: [], tasksAttention: 0, tasksCorrupted: false, tasksError: "", openDraft: null, taskNote: "", officeAgent: "scout"
+    tasks: [], tasksAttention: 0, tasksCorrupted: false, tasksError: "", openDraft: null, taskNote: "", officeAgent: "scout", pendingDraftId: null
   };
 
   state.dir = null; state.dirName = ""; state.dirState = "none"; state.fstat = {}; state.stale = false; state.trackerMtime = 0; state.backed = ""; state.lastScan = 0; state.scanning = false;
@@ -1759,7 +1760,17 @@
 
   function viewOffice() {
     if (!window.HireframeOffice) return "";
-    return window.HireframeOffice.view({ state: state, stats: stats(), followups: followList(), tl: tl, t: t, esc: esc });
+    return window.HireframeOffice.view({ state: state, stats: stats(), followups: followList(), philosophyMode: persMode(), tl: tl, t: t, esc: esc });
+  }
+  function selectOfficeAgent(agId, triggerEl) {
+    state.officeAgent = agId || "scout";
+    var fromRoster = !!(triggerEl && triggerEl.classList && triggerEl.classList.contains("off-card"));
+    if (state.view === "office") {
+      $("#view").innerHTML = viewOffice();
+      var sel = (fromRoster ? "button.off-card" : "g.iso-agent") + '[data-agent="' + state.officeAgent + '"]';
+      var nextEl = document.querySelector(sel);
+      if (nextEl) nextEl.focus({ preventScroll: true });
+    }
   }
 
   /* ---------- Soon ---------- */
@@ -2204,6 +2215,11 @@
       window.HireframeSettings.refresh();
     }
     render(); window.scrollTo(0, 0);
+    if (state.view === "activity" && state.pendingDraftId) {
+      var pid = state.pendingDraftId;
+      state.pendingDraftId = null;
+      openTaskDraft(pid);
+    }
   }
   window.addEventListener("hashchange", function () { route(); var h1 = $("#title"); h1.setAttribute("tabindex", "-1"); h1.focus({ preventScroll: true }); });
 
@@ -2229,25 +2245,23 @@
     if (act.indexOf("st-") === 0 && window.HireframeSettings && window.HireframeSettings.handleAction(act, el)) return;
     if (act.indexOf("ph-") === 0 && window.HireframePhilosophy && window.HireframePhilosophy.handleAction(act, el)) return;
     if (act === "office-select") {
-      var agId = el.getAttribute("data-agent") || "scout";
-      state.officeAgent = agId;
-      if (state.view === "office") {
-        $("#view").innerHTML = viewOffice();
-        var nextEl = document.querySelector('[data-act="office-select"][data-agent="' + agId + '"]');
-        if (nextEl) nextEl.focus({ preventScroll: true });
-      }
+      selectOfficeAgent(el.getAttribute("data-agent") || "scout", el);
       return;
     }
     if (act === "office-review-draft") {
       var tidOff = el.getAttribute("data-id") || "";
-      location.hash = "#activity";
-      if (tidOff) openTaskDraft(tidOff);
+      if (state.view === "activity") {
+        if (tidOff) openTaskDraft(tidOff);
+      } else {
+        state.pendingDraftId = tidOff || null;
+        location.hash = "#activity";
+      }
       return;
     }
     if (act === "run-discovery") {
       srvApi("tasks/run", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ workflow: "daily_scout" }) })
         .then(function (r) { return r.json(); })
-        .then(function () { toast(state.lang === "es" ? "Búsqueda iniciada en segundo plano." : "Discovery started in background."); setTimeout(function () { scanFolder(true); }, 2500); })
+        .then(function () { toast(state.lang === "es" ? "Búsqueda iniciada en segundo plano." : "Discovery started in background."); loadTasks(); setTimeout(function () { scanFolder(true); }, 2500); })
         .catch(function (err) { toast((err && err.message) || "Error"); });
       return;
     }
@@ -2417,9 +2431,9 @@
       }
     }
     if ((e.key === "Enter" || e.key === " ") && el.matches && el.matches("th[data-sort]")) { e.preventDefault(); el.click(); return; }
-    if ((e.key === "Enter" || e.key === " ") && el.getAttribute && el.getAttribute("data-act") === "office-select") {
+    if ((e.key === "Enter" || e.key === " ") && el.getAttribute && el.getAttribute("data-act") === "office-select" && el.tagName !== "BUTTON") {
       e.preventDefault();
-      el.click();
+      selectOfficeAgent(el.getAttribute("data-agent") || "scout", el);
       return;
     }
     if (e.key === "Enter" && state.view === "log" && state.wiz && !state.wiz.done && el.id === "wizIn" && (el.tagName !== "TEXTAREA" || e.metaKey || e.ctrlKey)) { e.preventDefault(); wizNext(); }
