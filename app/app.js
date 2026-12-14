@@ -1767,8 +1767,7 @@
     var chips = '<div class="chips" role="group" aria-label="' + esc(tl("act.th.a")) + '">' + ["all"].concat(Object.keys(who)).map(function (w) { return '<button type="button" class="chip" data-act="act-who" data-w="' + esc(w) + '" aria-pressed="' + (state.actWho === w) + '">' + esc(w === "all" ? tl("act.all") : w) + "</button>"; }).join("") + "</div>";
     var tb = '<div class="table-wrap"><table class="craft-table"><caption class="sr">' + esc(tl("title.activity")) + "</caption><thead><tr><th>" + ["act.th.t", "act.th.a", "act.th.x", "act.th.d", "act.th.f"].map(function (k) { return esc(tl(k)); }).join("</th><th>") + "</th></tr></thead><tbody>" +
       list.slice(0, 300).map(function (r) { return "<tr><td>" + esc(r.time) + "</td><td>" + (window.HFAgents ? HFAgents.portrait(r.actor, 3) : "") + esc(r.actor) + "</td><td>" + esc(r.action) + "</td><td>" + esc(r.detail) + "</td><td>" + esc(r.file) + "</td></tr>"; }).join("") + "</tbody></table></div>";
-    var officeHtml = window.HFAgents ? '<details class="office-d c12"><summary>' + esc(tl("act.office")) + '</summary><div class="office" role="img" aria-label="' + esc(tl("act.office.alt")) + '">' + HFAgents.office() + '</div><p class="muted small">' + esc(tl("act.office.note")) + ' <a class="btn ghost sm" href="#office" style="margin-left:8px">' + esc(tl("off.open")) + "</a></p></details>" : "";
-    return '<div class="grid12">' + tasksHtml + officeHtml + '<section class="card c12"><div class="card-head"><h2>' + esc(tl("act.audit.h")) + '</h2></div>' + chips + '<p class="muted small" style="margin:12px 0">' + esc(t("act.count", { n: list.length })) + "</p>" + tb + "</section></div>";
+    return '<div class="grid12">' + tasksHtml + '<section class="card c12"><div class="card-head"><h2>' + esc(tl("act.audit.h")) + '</h2></div>' + chips + '<p class="muted small" style="margin:12px 0">' + esc(t("act.count", { n: list.length })) + "</p>" + tb + "</section></div>";
   }
 
   function viewOffice() {

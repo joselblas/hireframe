@@ -479,6 +479,7 @@
 
     // Depth-sorted items (props + 5 stations + 5 characters)
     var items = [];
+    var plates = [];
     // Corner plant
     items.push({
       depth: 0.6,
@@ -542,22 +543,23 @@
           // 4. Subtle in-room nameplate
           var np = iso(ag.gx + 0.35, ag.gy + 0.95, 0);
           var npW = ag.name.length * 4 + 8;
-          var plate = '<g class="iso-nameplate">' +
+          plates.push('<g class="iso-nameplate' + (isSel ? " is-selected" : "") + '">' +
             '<rect x="' + Math.round(np[0] - npW / 2) + '" y="' + Math.round(np[1] - 3) + '" width="' + npW + '" height="9" rx="1"/>' +
-            '<text class="iso-name" x="' + np[0] + '" y="' + Math.round(np[1] + 4) + '" text-anchor="middle">' + ag.name + "</text></g>";
+            '<text class="iso-name" x="' + np[0] + '" y="' + Math.round(np[1] + 4) + '" text-anchor="middle">' + ag.name + "</text></g>");
           var cls = "iso-station" + (isSel ? " is-selected" : "");
-          var lbl = ag.name + " — " + st.tagLabel;
+          var lbl = ag.name + ", " + st.tagLabel;
           return '<g class="' + cls + '" role="button" tabindex="0" data-act="office-select" data-agent="' + ag.id + '" aria-label="' + lbl.replace(/"/g, "&quot;") + '" aria-pressed="' + isSel + '">' +
-            tile + furn + spHtml + plate + "</g>";
+            tile + furn + spHtml + "</g>";
         }
       });
     });
 
     items.sort(function (a, b) { return a.depth - b.depth; });
     items.forEach(function (it) { s += it.draw(); });
+    s += plates.join("");
 
     var alt = tl("act.office.alt");
-    return '<svg class="iso-office-svg px" viewBox="0 0 368 236" role="group" aria-label="' + alt.replace(/"/g, "&quot;") + '">' + s + "</svg>";
+    return '<svg class="iso-office-svg px" viewBox="36 8 296 214" role="group" aria-label="' + alt.replace(/"/g, "&quot;") + '">' + s + "</svg>";
   }
 
   function countActionableItems(ctx) {
