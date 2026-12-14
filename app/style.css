@@ -699,3 +699,12 @@ body.no-agents .office-inspector { grid-column: 1 / -1; }
 @media (forced-colors: active) { .iso-wrap, .off-card[aria-pressed="true"] { border: 2px solid CanvasText; } }
 
 @media (max-width: 520px) { .iso-nameplate { display: none; } }
+
+/* ---------- Navigation & Workspace Switch (0.6.2) ---------- */
+.nav-group { margin: 14px 12px 6px; }
+#nav a { padding-top: 9px; padding-bottom: 9px; }
+.ws-switch { border-radius: var(--r-sm); padding: 2px; background: var(--surface-sunken); }
+.ws-switch button { border-radius: 2px; padding: 6px 12px; font-size: 13px; white-space: nowrap; }
+@media (max-width: 720px) {
+  .topbar .actions { flex-wrap: wrap; }
+}

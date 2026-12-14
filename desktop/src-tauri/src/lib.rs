@@ -116,6 +116,31 @@ struct ReadyPayload {
     data: String,
 }
 
+fn drain_stdout<R: BufRead, F: FnMut(ReadyPayload)>(mut reader: R, mut on_ready: F) -> bool {
+    let mut navigated = false;
+    let mut buf = Vec::new();
+    loop {
+        buf.clear();
+        match reader.read_until(b'\n', &mut buf) {
+            Ok(0) => break,
+            Ok(_) => {
+                if !navigated {
+                    let line = String::from_utf8_lossy(&buf);
+                    let trimmed = line.trim_end_matches(&['\r', '\n'][..]);
+                    if let Some(json_str) = trimmed.strip_prefix("HIREFRAME_READY ") {
+                        if let Ok(payload) = serde_json::from_str::<ReadyPayload>(json_str) {
+                            on_ready(payload);
+                            navigated = true;
+                        }
+                    }
+                }
+            }
+            Err(_) => break,
+        }
+    }
+    navigated
+}
+
 fn find_repo_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     if let Ok(res_dir) = app.path().resource_dir() {
         let bundled = res_dir.join("repo");
@@ -140,6 +165,34 @@ fn find_repo_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     }
 
     Err("Could not locate Hireframe scripts/serve.py.".to_string())
+}
+
+#[cfg(not(target_os = "windows"))]
+fn enriched_unix_path() -> String {
+    let current = std::env::var("PATH").unwrap_or_default();
+    let mut parts: Vec<String> = current
+        .split(':')
+        .filter(|s| !s.is_empty())
+        .map(|s| s.to_string())
+        .collect();
+    let mut candidates: Vec<String> = vec![
+        "/opt/homebrew/bin".to_string(),
+        "/opt/homebrew/sbin".to_string(),
+        "/usr/local/bin".to_string(),
+    ];
+    if let Ok(home) = std::env::var("HOME") {
+        if !home.is_empty() {
+            candidates.push(format!("{home}/.local/bin"));
+            candidates.push(format!("{home}/.npm-global/bin"));
+            candidates.push(format!("{home}/.cargo/bin"));
+        }
+    }
+    for dir in candidates {
+        if !parts.iter().any(|p| p == &dir) && Path::new(&dir).is_dir() {
+            parts.push(dir);
+        }
+    }
+    parts.join(":")
 }
 
 fn spawn_serve(repo_dir: &Path) -> Result<Child, String> {
@@ -176,6 +229,9 @@ fn spawn_serve(repo_dir: &Path) -> Result<Child, String> {
             .env("PYTHONUNBUFFERED", "1")
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
+
+        #[cfg(not(target_os = "windows"))]
+        cmd.env("PATH", enriched_unix_path());
 
         #[cfg(target_os = "windows")]
         cmd.creation_flags(0x08000000); // CREATE_NO_WINDOW
@@ -544,12 +600,19 @@ pub fn run() {
             if let Some(err) = stderr {
                 let stderr_buf_clone = Arc::clone(&stderr_buf);
                 std::thread::spawn(move || {
-                    let reader = BufReader::new(err);
-                    for line in reader.lines().map_while(Result::ok) {
-                        if let Ok(mut buf) = stderr_buf_clone.lock() {
-                            if buf.len() < 4000 {
-                                buf.push_str(&line);
-                                buf.push('\n');
+                    let mut reader = BufReader::new(err);
+                    let mut buf = Vec::new();
+                    loop {
+                        buf.clear();
+                        match reader.read_until(b'\n', &mut buf) {
+                            Ok(0) | Err(_) => break,
+                            Ok(_) => {
+                                let line = String::from_utf8_lossy(&buf);
+                                if let Ok(mut out) = stderr_buf_clone.lock() {
+                                    if out.len() < 4000 {
+                                        out.push_str(&line);
+                                    }
+                                }
                             }
                         }
                     }
@@ -559,23 +622,17 @@ pub fn run() {
             let win_clone = window.clone();
             let port_handle = handle.clone();
             std::thread::spawn(move || {
-                let mut navigated = false;
-                if let Some(out) = stdout {
+                let navigated = if let Some(out) = stdout {
                     let reader = BufReader::new(out);
-                    for line in reader.lines().map_while(Result::ok) {
-                        if !navigated {
-                            if let Some(json_str) = line.strip_prefix("HIREFRAME_READY ") {
-                                if let Ok(payload) = serde_json::from_str::<ReadyPayload>(json_str) {
-                                    port_handle.state::<BackendPort>().0.store(payload.port, Ordering::SeqCst);
-                                    if let Ok(parsed) = Url::parse(&payload.url) {
-                                        let _ = win_clone.navigate(parsed);
-                                        navigated = true;
-                                    }
-                                }
-                            }
+                    drain_stdout(reader, |payload| {
+                        port_handle.state::<BackendPort>().0.store(payload.port, Ordering::SeqCst);
+                        if let Ok(parsed) = Url::parse(&payload.url) {
+                            let _ = win_clone.navigate(parsed);
                         }
-                    }
-                }
+                    })
+                } else {
+                    false
+                };
                 if !navigated {
                     let err_text = stderr_buf
                         .lock()
@@ -685,5 +742,21 @@ mod tests {
         let _ig = AtomicResetGuard::try_acquire(&st.installing).expect("first install");
         assert!(st.installing.load(Ordering::SeqCst));
         assert!(AtomicResetGuard::try_acquire(&st.installing).is_none());
+    }
+
+    #[test]
+    fn drain_stdout_survives_invalid_utf8_and_drains_to_eof() {
+        let mut raw = Vec::new();
+        raw.extend_from_slice(b"pre-\xff-invalid\n");
+        raw.extend_from_slice(b"HIREFRAME_READY {\"url\":\"http://127.0.0.1:41234/app/\",\"port\":41234,\"data\":\"/tmp/d\"}\n");
+        raw.extend_from_slice(b"post-\xfe-\x80-invalid\nfinal-line");
+        let mut cursor = std::io::Cursor::new(raw);
+        let mut seen_port = 0u16;
+        let navigated = drain_stdout(&mut cursor, |p| {
+            seen_port = p.port;
+        });
+        assert!(navigated);
+        assert_eq!(seen_port, 41234);
+        assert_eq!(cursor.position() as usize, cursor.get_ref().len());
     }
 }

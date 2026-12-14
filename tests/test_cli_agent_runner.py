@@ -48,10 +48,14 @@ class CliAgentRunnerTests(unittest.TestCase):
         payload = json.loads(res["output"])
         self.assertEqual(payload["prompt"], "Analyze this role")
         argv = payload["argv"]
-        for req_flag in ("--print", "--bare", "--no-session-persistence", "--tools", "--strict-mcp-config", "--disable-slash-commands", "--permission-prompts"):
+        for req_flag in ("--print", "--no-session-persistence", "--tools", "--strict-mcp-config", "--disable-slash-commands", "--permission-mode", "--setting-sources", "--no-chrome", "--output-format"):
             self.assertIn(req_flag, argv)
         self.assertEqual(argv[argv.index("--tools") + 1], "")
-        self.assertEqual(argv[argv.index("--permission-prompts") + 1], "none")
+        self.assertEqual(argv[argv.index("--permission-mode") + 1], "dontAsk")
+        self.assertEqual(argv[argv.index("--setting-sources") + 1], "")
+        self.assertEqual(argv[argv.index("--output-format") + 1], "text")
+        self.assertNotIn("--bare", argv)
+        self.assertNotIn("--permission-prompts", argv)
         self.assertNotIn("acceptEdits", argv)
         self.assertNotIn("auto_edit", argv)
         self.assertNotIn("--yes-always", argv)
@@ -277,6 +281,28 @@ class CliAgentRunnerTests(unittest.TestCase):
                         os.kill(int(pf.read_text().strip()), 9)
                     except OSError:
                         pass
+
+
+    def test_17_nonzero_exit_stdout_fallback(self):
+        exe = self._make_fake_exe(
+            "fake_stdout_fail",
+            "import sys\n"
+            "sys.stdout.write('claude login expired\\n')\n"
+            "sys.exit(1)\n",
+        )
+        res = self._run_with_exe(exe, "claude", "Hello")
+        self.assertFalse(res["ok"])
+        self.assertEqual(res["error_code"], "nonzero_exit")
+        self.assertEqual(res["error"], "claude login expired")
+
+    def test_18_augmented_path_no_duplicates(self):
+        if os.name == "nt":
+            self.skipTest("Unix PATH augmentation only")
+        p1 = cli_agent_runner._augmented_path("/usr/bin:/bin")
+        parts1 = p1.split(os.pathsep)
+        self.assertEqual(len(parts1), len(set(parts1)))
+        p2 = cli_agent_runner._augmented_path(p1)
+        self.assertEqual(p1, p2)
 
 
 if __name__ == "__main__":

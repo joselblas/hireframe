@@ -21,6 +21,7 @@ import urllib.request
 from datetime import datetime
 from pathlib import Path
 
+import cli_agent_runner
 import hfcore
 import llm
 import secrets_store
@@ -504,7 +505,7 @@ def discover_environment():
     for tkey in ("claude", "codex", "gemini_cli", "opencode", "goose", "aider"):
         tpl = PROVIDER_TEMPLATES[tkey]
         exe = tpl["executable"]
-        path = shutil.which(exe)
+        path = cli_agent_runner._resolve_executable(exe)
         cli_agents.append({
             "template": tkey,
             "name": tpl["name"],
@@ -545,9 +546,17 @@ def test_provider(pid):
     try:
         if p["type"] == "cli_agent":
             exe = p.get("executable") or p.get("provider")
-            if not shutil.which(exe):
+            resolved = cli_agent_runner._resolve_executable(exe)
+            if not resolved:
                 raise RuntimeError("Executable '%s' not found on PATH." % exe)
-            r = subprocess.run([exe, "--version"], capture_output=True, text=True, timeout=5)
+            env = dict(os.environ)
+            if os.name != "nt":
+                env["PATH"] = cli_agent_runner._augmented_path(env.get("PATH", ""))
+            r = subprocess.run([resolved, "--version"], capture_output=True, text=True, timeout=5, env=env)
+            if r.returncode != 0:
+                err_txt = (r.stderr or r.stdout or "").strip()
+                last_line = err_txt.splitlines()[-1] if err_txt else ("Exited with code %d." % r.returncode)
+                raise RuntimeError(last_line[:240])
             ver = (r.stdout or r.stderr or "").strip().splitlines()[0] if (r.stdout or r.stderr) else "installed"
             status = "ok"
             models = [ver[:80]]

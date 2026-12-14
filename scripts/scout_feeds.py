@@ -23,6 +23,7 @@ about you is sent to them.
 """
 import argparse
 import html
+import http.client
 import json
 import re
 import sys
@@ -38,6 +39,7 @@ import hfcore  # noqa: E402
 import llm  # noqa: E402
 
 UA = {"User-Agent": "hireframe/1.0 (personal job search; +https://github.com/joselblas/hireframe)"}
+FETCH_ERRORS = (urllib.error.URLError, http.client.HTTPException, OSError, ValueError, ET.ParseError)
 CAND_HEAD = ["date_found", "company", "role", "url", "location", "source", "gate_result", "score", "scorer", "match", "gap", "skills_missing", "text"]
 
 SKILL_WORDS = [
@@ -111,7 +113,11 @@ def fetch_source(src):
             out.append(dict(company=x.get("company", ""), role=x.get("position", ""), url=x.get("url", ""),
                             location=x.get("location", ""), text=text_of(x.get("description", "")), remote_flag=True))
     elif kind == "rss":
-        root = ET.fromstring(get(target))
+        body = get(target)
+        head = body[:400].lstrip().lower()
+        if head.startswith("<!doctype html") or head.startswith("<html") or ("<html" in head and "<rss" not in head and "<feed" not in head):
+            raise ValueError("feed returned HTML instead of XML/RSS")
+        root = ET.fromstring(body)
         for it in root.iter():
             if it.tag.split("}")[-1] not in ("item", "entry"):
                 continue
@@ -137,7 +143,7 @@ DREAM_LINK_RE = re.compile(r'(?is)<a\b[^>]*href=["\']([^"\']+)["\'][^>]*>(.*?)</
 DREAM_ROLE_SIGNALS = ("career", "job", "hiring", "opening", "position", "role", "design", "designer", "ux", "product", "join", "vacante", "empleo")
 
 
-def fetch_dream_company(dream_row):
+def fetch_dream_company(dream_row, errors=None):
     """Check careers_url and news_url for a dream company. Returns candidate job dicts."""
     company = (dream_row.get("company") or "").strip()
     why = (dream_row.get("why") or "").strip()
@@ -148,44 +154,49 @@ def fetch_dream_company(dream_row):
         base_url = (dream_row.get(kind_col) or "").strip()
         if not base_url:
             continue
-        body = get(base_url)
-        head = body[:400].lower()
-        if "<rss" in head or "<feed" in head:
-            root = ET.fromstring(body)
-            for it in root.iter():
-                if it.tag.split("}")[-1] not in ("item", "entry"):
-                    continue
-                f = {c.tag.split("}")[-1]: (c.text or c.get("href") or "") for c in it}
-                title = (f.get("title") or "").strip()
-                link = (f.get("link") or "").strip()
-                if not title or (link and link in seen_u):
-                    continue
-                if link:
-                    seen_u.add(link)
-                out.append(dict(
-                    company=company, role=title, url=link, location=f.get("region", ""),
-                    text=text_of(f.get("description") or f.get("summary") or f.get("content", "")),
-                    remote_flag=None, source="dream:" + company, dream="1", dream_why=why,
-                ))
-        else:
-            for href, raw_txt in DREAM_LINK_RE.findall(body):
-                href = href.strip()
-                if not href or href.startswith(("#", "mailto:", "javascript:")):
-                    continue
-                full = urljoin(base_url, href)
-                if full in seen_u:
-                    continue
-                label = text_of(raw_txt)
-                hay = (label + " " + full).lower()
-                if not any(sig in hay for sig in DREAM_ROLE_SIGNALS):
-                    continue
-                if not label or len(label) < 4:
-                    continue
-                seen_u.add(full)
-                out.append(dict(
-                    company=company, role=label[:140], url=full, location="",
-                    text=label, remote_flag=None, source="dream:" + company, dream="1", dream_why=why,
-                ))
+        try:
+            body = get(base_url)
+            head = body[:400].lower()
+            if "<rss" in head or "<feed" in head:
+                root = ET.fromstring(body)
+                for it in root.iter():
+                    if it.tag.split("}")[-1] not in ("item", "entry"):
+                        continue
+                    f = {c.tag.split("}")[-1]: (c.text or c.get("href") or "") for c in it}
+                    title = (f.get("title") or "").strip()
+                    link = (f.get("link") or "").strip()
+                    if not title or (link and link in seen_u):
+                        continue
+                    if link:
+                        seen_u.add(link)
+                    out.append(dict(
+                        company=company, role=title, url=link, location=f.get("region", ""),
+                        text=text_of(f.get("description") or f.get("summary") or f.get("content", "")),
+                        remote_flag=None, source="dream:" + company, dream="1", dream_why=why,
+                    ))
+            else:
+                for href, raw_txt in DREAM_LINK_RE.findall(body):
+                    href = href.strip()
+                    if not href or href.startswith(("#", "mailto:", "javascript:")):
+                        continue
+                    full = urljoin(base_url, href)
+                    if full in seen_u:
+                        continue
+                    label = text_of(raw_txt)
+                    hay = (label + " " + full).lower()
+                    if not any(sig in hay for sig in DREAM_ROLE_SIGNALS):
+                        continue
+                    if not label or len(label) < 4:
+                        continue
+                    seen_u.add(full)
+                    out.append(dict(
+                        company=company, role=label[:140], url=full, location="",
+                        text=label, remote_flag=None, source="dream:" + company, dream="1", dream_why=why,
+                    ))
+        except FETCH_ERRORS as e:
+            if errors is not None:
+                errors.append("dream %s (%s): %s" % (company, kind_col, str(e)[:80]))
+            continue
     return out
 
 
@@ -399,7 +410,7 @@ def run(data, cfg, dry=False, max_score=40):
         src["_data"] = str(data)
         try:
             jobs = fetch_source(src)
-        except (urllib.error.URLError, OSError, ValueError, ET.ParseError) as e:
+        except FETCH_ERRORS as e:
             errors.append("%s: %s" % (src.get("name") or src.get("target"), str(e)[:80]))
             continue
         for job in jobs:
@@ -426,8 +437,8 @@ def run(data, cfg, dry=False, max_score=40):
             new_rows.append(row)
     for d in dreams:
         try:
-            djobs = fetch_dream_company(d)
-        except (urllib.error.URLError, OSError, ValueError, ET.ParseError) as e:
+            djobs = fetch_dream_company(d, errors=errors)
+        except FETCH_ERRORS as e:
             errors.append("dream %s: %s" % (d.get("company"), str(e)[:80]))
             continue
         for job in djobs:

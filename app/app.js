@@ -4,7 +4,7 @@
 
   var DIMS = ["domain", "skill", "level", "evidence", "terms"];
   var EXTRA = ["cv_version", "portfolio_lead", "dream", "dream_why"];
-  var APP_META = { version: "0.6.1", date: "2026-12-14" };
+  var APP_META = { version: "0.6.2", date: "2026-12-14" };
   var DIM_KEY = { domain: "dim.domain", skill: "dim.skill", level: "dim.level", evidence: "dim.evidence", terms: "dim.terms" };
   var OUTCOMES = ["", "rejected", "rejected-auto", "interview", "offer", "withdrawn", "no-response"];
   var STATUSES = ["found", "gated", "skipped", "tailored", "applied", "closed"];
@@ -178,8 +178,9 @@
     "soon.prepare.b": [["A story bank: situation, action, result, and the claim each one proves.", "Practice questions for the stage you are about to face.", "A short debrief after each interview, saved to the tracker."], ["Un banco de historias: situación, acción, resultado y qué afirmación prueba cada una.", "Preguntas de práctica para la fase que vas a afrontar.", "Un breve repaso tras cada entrevista, guardado en el seguimiento."]]
   };
   var NAV = [
-    ["grp.work", [["today", "live"], ["overview", "live"], ["tracker", "live"], ["log", "live"], ["followups", "live"], ["inbox", "live"], ["craft", "live"], ["proof", "live"], ["review", "live"], ["activity", "live"], ["office", "live"], ["steady", "preview"], ["settings", "live"]]],
-    ["grp.soon", [["prepare", "soon"]]]
+    ["grp.daily", [["today", "live"], ["workspace", "live"], ["activity", "live"], ["inbox", "live"], ["followups", "live"]]],
+    ["grp.tools", [["overview", "live"], ["log", "live"], ["craft", "live"], ["proof", "live"], ["review", "live"], ["steady", "preview"], ["prepare", "soon"]]],
+    ["grp.app", [["settings", "live"], ["about", "live"]]]
   ];
   var PHASE = { scout: "5", craft: "3", apply: "4", prepare: "3" };
 
@@ -188,6 +189,10 @@
     "nav.today": ["Today", "Hoy"], "title.today": ["Ready to send today.", "Listo para enviar hoy."],
     "nav.activity": ["Activity", "Actividad"], "title.activity": ["What was done, and by whom.", "Qué se ha hecho, y quién."],
     "nav.office": ["Office", "Oficina"], "title.office": ["Your recruitment office.", "Tu oficina de selección."],
+    "grp.daily": ["Daily", "Diario"], "grp.tools": ["Tools", "Herramientas"], "grp.app": ["App", "Aplicación"],
+    "nav.workspace": ["Workspace", "Espacio"],
+    "nav.about": ["About", "Acerca de"], "title.about": ["About Hireframe.", "Acerca de Hireframe."],
+    "ws.switch": ["Workspace view", "Vista del espacio"],
     "off.open": ["Open full office", "Abrir oficina completa"],
     "off.room.h": ["Your recruitment team", "Tu equipo de selección"],
     "off.team.quiet": ["All quiet — no items need your review.", "Todo en calma — nada requiere tu revisión."],
@@ -419,7 +424,8 @@
     filter: "all", q: "", sortKey: "date_found", sortDir: -1, ref: new Date(), label: "",
     view: "overview", lang: "en", theme: "light", limit: 3, wiz: null, props: [], rev: null, craft: { by: "cv_version", pick: -1 }, fu: { open: -1, lang: "", tone: "", text: "", edited: false }, fb: null, proof: { hooks: null, vault: null, hl: "", vl: "" },
     today: null, activity: [], settings: null, lines: null, actWho: "all", dreams: [], dreamForm: false, dreamsCleared: false,
-    tasks: [], tasksAttention: 0, tasksCorrupted: false, tasksError: "", openDraft: null, taskNote: "", officeAgent: "scout", pendingDraftId: null
+    tasks: [], tasksAttention: 0, tasksCorrupted: false, tasksError: "", openDraft: null, taskNote: "", officeAgent: "scout", pendingDraftId: null,
+    wsView: (function () { try { return localStorage.getItem("jo.wsView") || "office"; } catch (e) { return "office"; } })()
   };
 
   state.dir = null; state.dirName = ""; state.dirState = "none"; state.fstat = {}; state.stale = false; state.trackerMtime = 0; state.backed = ""; state.lastScan = 0; state.scanning = false;
@@ -548,12 +554,15 @@
     NAV.forEach(function (g) {
       h += '<p class="label nav-group">' + esc(tl(g[0])) + "</p>";
       g[1].forEach(function (it) {
-        var pend = it[0] === "inbox" ? state.props.filter(function (p) { return p.status === "pending"; }).length : it[0] === "followups" ? followList().length : it[0] === "activity" ? (state.tasksAttention || 0) : 0;
+        var id = it[0];
+        var isWs = id === "workspace";
+        var href = isWs ? ("#" + (state.wsView === "tracker" ? "tracker" : "office")) : ("#" + id);
+        var active = isWs ? (state.view === "office" || state.view === "tracker") : (state.view === id);
+        var pend = id === "inbox" ? state.props.filter(function (p) { return p.status === "pending"; }).length : id === "followups" ? followList().length : id === "activity" ? (state.tasksAttention || 0) : 0;
         var tag = pend ? '<span class="tag accent">' + pend + "</span>" : it[1] === "soon" ? '<span class="tag">' + esc(tl("tag.soon")) + "</span>" : it[1] === "preview" ? '<span class="tag calm">' + esc(tl("tag.preview")) + "</span>" : "";
-        h += '<a href="#' + it[0] + '"' + (state.view === it[0] ? ' aria-current="page"' : "") + ">" + esc(tl("nav." + it[0])) + tag + "</a>";
+        h += '<a href="' + href + '"' + (active ? ' aria-current="page"' : "") + ">" + esc(tl("nav." + id)) + tag + "</a>";
       });
     });
-    h += '<p class="label nav-group">' + esc(tl("grp.about")) + '</p><a href="../design/' + (state.lang === "es" ? "es/" : "") + '" target="_blank" rel="noopener noreferrer">' + esc(tl("nav.design")) + "</a>";
     $("#nav").innerHTML = h;
     $("#themeSeg").innerHTML = ["light", "dark"].map(function (m) { return '<button type="button" data-theme-set="' + m + '" aria-pressed="' + (state.theme === m) + '">' + (m === "light" ? (state.lang === "es" ? "Claro" : "Light") : (state.lang === "es" ? "Oscuro" : "Dark")) + "</button>"; }).join("");
     $("#langSeg").innerHTML = ["en", "es"].map(function (m) { return '<button type="button" data-lang-set="' + m + '" aria-pressed="' + (state.lang === m) + '">' + m.toUpperCase() + "</button>"; }).join("");
@@ -599,6 +608,12 @@
     }
     var a = "";
     var ready = state.dirState === "ready";
+    if (state.view === "office" || state.view === "tracker") {
+      a += '<div class="seg ws-switch" role="group" aria-label="' + esc(tl("ws.switch")) + '">' +
+        '<button type="button" data-act="ws-switch" data-ws="office" aria-pressed="' + (state.view === "office") + '">' + esc(tl("nav.office")) + '</button>' +
+        '<button type="button" data-act="ws-switch" data-ws="tracker" aria-pressed="' + (state.view === "tracker") + '">' + esc(tl("nav.tracker")) + '</button>' +
+        "</div>";
+    }
     if (state.view === "overview" || state.view === "tracker") {
       var more = "";
       if (state.view === "tracker") a += '<button class="btn accent" type="button" data-act="add">' + esc(tl("btn.add")) + "</button>";
@@ -635,21 +650,26 @@
   function render() {
     renderNav(); renderTop();
     var v = state.view, box = $("#view");
-    if (v === "today") box.innerHTML = viewToday();
-    else if (v === "onboarding") box.innerHTML = window.HireframeOnboarding ? window.HireframeOnboarding.view() : "";
-    else if (v === "settings") { loadTasks(); box.innerHTML = window.HireframeSettings ? window.HireframeSettings.view() : ""; }
-    else if (v === "activity") { loadTasks(); box.innerHTML = viewActivity(); }
-    else if (v === "office") { loadTasks(); loadLines(); box.innerHTML = viewOffice(); }
-    else if (v === "overview") box.innerHTML = viewOverview();
-    else if (v === "tracker") { box.innerHTML = viewTracker(); renderTableBody(); }
-    else if (v === "log") { box.innerHTML = viewLog(); }
-    else if (v === "inbox") box.innerHTML = viewInbox();
-    else if (v === "review") box.innerHTML = viewReview();
-    else if (v === "followups") box.innerHTML = viewFollowups();
-    else if (v === "craft") box.innerHTML = viewCraft();
-    else if (v === "proof") box.innerHTML = viewProof();
-    else if (v === "steady") box.innerHTML = viewSteady();
-    else box.innerHTML = viewSoon(v);
+    try {
+      if (v === "today") box.innerHTML = viewToday();
+      else if (v === "onboarding") box.innerHTML = window.HireframeOnboarding ? window.HireframeOnboarding.view() : "";
+      else if (v === "settings") { loadTasks(); box.innerHTML = window.HireframeSettings ? window.HireframeSettings.view() : ""; }
+      else if (v === "activity") { loadTasks(); box.innerHTML = viewActivity(); }
+      else if (v === "office") { loadTasks(); loadLines(); box.innerHTML = viewOffice(); }
+      else if (v === "overview") box.innerHTML = viewOverview();
+      else if (v === "tracker") { box.innerHTML = viewTracker(); renderTableBody(); }
+      else if (v === "log") { box.innerHTML = viewLog(); }
+      else if (v === "inbox") box.innerHTML = viewInbox();
+      else if (v === "review") box.innerHTML = viewReview();
+      else if (v === "followups") box.innerHTML = viewFollowups();
+      else if (v === "craft") box.innerHTML = viewCraft();
+      else if (v === "proof") box.innerHTML = viewProof();
+      else if (v === "steady") box.innerHTML = viewSteady();
+      else if (v === "about") box.innerHTML = viewAbout();
+      else box.innerHTML = viewSoon(v);
+    } catch (err) {
+      box.innerHTML = '<section class="card c12"><h2>' + esc(state.lang === "es" ? "No se pudo cargar esta vista" : "Could not render this view") + '</h2><p class="muted">' + esc(err && err.message ? err.message : String(err)) + "</p></section>";
+    }
   }
 
   /* ---------- Shared pieces ---------- */
@@ -1093,7 +1113,7 @@
     h += '<section class="card c6"><span class="label" style="color:var(--calm)">' + esc(tl("pace.s")) + '</span><div class="card-head" style="margin:8px 0 0"><h2>' + esc(tl("pace.k")) + '</h2></div><div class="dots" role="img" aria-label="' + a + " / " + L + '">' + dots + "</div><p>" + esc(msg) + '</p><p class="caveat">' + esc(tl("pace.note")) + "</p></section>";
     h += '<section class="card c6"><span class="label" style="color:var(--calm)">' + esc(tl("tag.soon")) + '</span><div class="card-head" style="margin:8px 0 0"><h2>' + esc(tl("conf.k")) + "</h2></div><p class=\"muted\">" + esc(tl("conf.t")) + "</p>" + winsHTML() + "</section>";
     if (window.HireframePhilosophy) {
-      var sit = situation();
+      var sit = persSituation();
       var phCtx = sit === "rejections" ? "today_rejections" : sit === "overload" ? "today_overload" : "today_steady";
       h += window.HireframePhilosophy.render(phCtx, "editorial") + window.HireframePhilosophy.renderSaved();
     }
@@ -1476,11 +1496,9 @@
     var T = state.today;
     var setupMiss = isSetupMissing();
     var showChat = setupMiss && !!srv.token;
-    if (srv.token) {
-      h += '<p style="margin-bottom:12px"><button type="button" class="btn accent" data-act="run-discovery">' + esc(state.lang === "es" ? "Buscar ofertas ahora" : "Run discovery now") + '</button></p>';
-    }
+    var runBtn = srv.token ? '<p style="margin-bottom:12px"><button type="button" class="btn accent" data-act="run-discovery">' + esc(state.lang === "es" ? "Buscar ofertas ahora" : "Run discovery now") + '</button></p>' : "";
     if (!T) {
-      return '<div class="grid12">' +
+      return runBtn + '<div class="grid12">' +
         '<section class="card c12"><p>' + esc(tl("td.none")) + '</p><p class="muted small">' + esc(tl("td.cmd")) + ' <code>hireframe daily</code></p><div class="fd-actions" style="margin-top:12px"><button class="btn-link" type="button" data-act="today-sample">' + esc(tl("td.sample")) + "</button></div></section>" +
         todayFollowupsCard() +
         dreamsStrip() +
@@ -1489,7 +1507,7 @@
         "</div>";
     }
     var local = T.privacy === "local-only";
-    var h = '<p class="muted small" style="margin-bottom:12px">' + esc(t("td.meta", { d: T.generated || T.date, m: T.mode || "", s: T.scorer === "rough" ? tl("td.rough") : (T.scorer || "-"), p: local ? tl("td.local") : tl("td.cloud") })) + "</p>";
+    var h = runBtn + '<p class="muted small" style="margin-bottom:12px">' + esc(t("td.meta", { d: T.generated || T.date, m: T.mode || "", s: T.scorer === "rough" ? tl("td.rough") : (T.scorer || "-"), p: local ? tl("td.local") : tl("td.cloud") })) + "</p>";
     h += '<div class="grid12">';
     if (T.setup_needed) {
       h += '<section class="card c12 callout info"><i>i</i><p>' + esc(tl(srv.token ? "td.setup2" : "td.setup")) + "</p></section>";
@@ -1513,7 +1531,7 @@
     }
     h += todayFollowupsCard() + dreamsStrip();
     if (window.HireframePhilosophy) {
-      var tdSit = situation();
+      var tdSit = persSituation();
       var tdPhCtx = tdSit === "rejections" ? "today_rejections" : tdSit === "overload" ? "today_overload" : "today_steady";
       h += window.HireframePhilosophy.render(tdPhCtx, "conversational");
     }
@@ -1783,6 +1801,30 @@
       var nextEl = document.querySelector(sel);
       if (nextEl) nextEl.focus({ preventScroll: true });
     }
+  }
+
+  function viewAbout() {
+    var es = state.lang === "es";
+    var modeTxt = state.dirState === "ready" ? (es ? "Carpeta privada conectada" : "Connected private folder") : (es ? "Modo de ejemplo / archivo local" : "Sample / local file mode");
+    var specs = [
+      ["Scout", es ? "Descubre y evalúa ofertas desde tus fuentes." : "Discovers and screens listings from your sources."],
+      ["Milo", es ? "Prepara CVs adaptados y portafolio verificados con tus hechos." : "Prepares tailored CVs and portfolio notes fact-checked against your career context."],
+      ["Iris", es ? "Revisa alertas de correo y propone actualizaciones al seguimiento." : "Reads mail alerts and proposes tracker updates."],
+      ["Echo", es ? "Aporta perspectiva y calma en momentos difíciles." : "Brings perspective and steady reflection."],
+      ["Piper", es ? "Analiza el embudo, seguimientos y repasos semanales." : "Reviews funnel numbers, follow-ups, and weekly progress."]
+    ];
+    return '<div class="grid12">' +
+      '<section class="card c12"><div class="card-head"><h2>Hireframe ' + esc(APP_META.version) + '</h2><p>' + esc(APP_META.date) + " · " + esc(modeTxt) + "</p></div>" +
+      "<p>" + esc(es ? "Tu oficina personal de búsqueda de empleo, local en tu ordenador. Tú eres quien dirige y aprueba cada candidatura; los agentes preparan borradores sin enviar nada por su cuenta." : "Your personal job-search office, running locally on your computer. You stay in control and approve every application; agents prepare drafts without ever submitting on your behalf.") + "</p>" +
+      '<p class="fd-actions" style="margin-top:12px"><a class="btn accent" href="#office">' + esc(tl("nav.office")) + '</a> <a class="btn ghost" href="#tracker">' + esc(tl("nav.tracker")) + '</a> <a class="btn ghost" href="#settings">' + esc(tl("nav.settings")) + "</a></p></section>" +
+      '<section class="card c6"><div class="card-head"><h2>' + esc(es ? "Principios" : "Principles") + '</h2></div><ul class="muted" style="margin:0;padding-left:18px;display:grid;gap:8px">' +
+      "<li>" + esc(es ? "Local primero: tus datos y tu tracker.csv viven en tu carpeta privada." : "Local-first: your facts and canonical tracker.csv live in your private folder.") + "</li>" +
+      "<li>" + esc(es ? "Aprobación humana: ninguna candidatura ni mensaje se envía sin tu revisión." : "Human-in-the-loop: nothing is submitted or sent without your explicit approval.") + "</li>" +
+      "<li>" + esc(es ? "Cero invención: los borradores de CV se verifican contra career-context.md." : "Zero fabrication: CV drafts are fact-checked against career-context.md.") + "</li>" +
+      "</ul></section>" +
+      '<section class="card c6"><div class="card-head"><h2>' + esc(es ? "Tu equipo" : "Your team") + '</h2></div><ul style="margin:0;padding-left:18px;display:grid;gap:8px">' +
+      specs.map(function (s) { return "<li><strong>" + esc(s[0]) + ":</strong> " + esc(s[1]) + "</li>"; }).join("") +
+      "</ul></section></div>";
   }
 
   /* ---------- Soon ---------- */
@@ -2219,9 +2261,14 @@
 
   /* ---------- Events ---------- */
   function route() {
-    var v = (location.hash || "#today").slice(1), ok = ["today", "activity", "office", "overview", "tracker", "log", "inbox", "review", "followups", "steady", "craft", "proof", "prepare", "settings", "onboarding"];
+    var v = (location.hash || "#today").slice(1), ok = ["today", "activity", "office", "overview", "tracker", "log", "inbox", "review", "followups", "steady", "craft", "proof", "prepare", "settings", "onboarding", "about"];
     if (v === "scout" || v === "apply") v = "today";
+    if (v === "workspace") v = state.wsView === "tracker" ? "tracker" : "office";
     state.view = ok.indexOf(v) >= 0 ? v : "today";
+    if (state.view === "office" || state.view === "tracker") {
+      state.wsView = state.view;
+      store("jo.wsView", state.wsView);
+    }
     if (state.view !== "log") state.wiz = state.wiz && state.wiz.done ? null : state.wiz;
     if (state.view === "settings" && window.HireframeSettings && window.HireframeSettings.refresh) {
       window.HireframeSettings.refresh();
@@ -2256,6 +2303,14 @@
     if (act.indexOf("ob-") === 0 && window.HireframeOnboarding && window.HireframeOnboarding.handleAction(act, el)) return;
     if (act.indexOf("st-") === 0 && window.HireframeSettings && window.HireframeSettings.handleAction(act, el)) return;
     if (act.indexOf("ph-") === 0 && window.HireframePhilosophy && window.HireframePhilosophy.handleAction(act, el)) return;
+    if (act === "ws-switch") {
+      var nextWs = el.getAttribute("data-ws") === "tracker" ? "tracker" : "office";
+      state.wsView = nextWs;
+      store("jo.wsView", nextWs);
+      if (location.hash === "#" + nextWs) route();
+      else location.hash = "#" + nextWs;
+      return;
+    }
     if (act === "office-select") {
       selectOfficeAgent(el.getAttribute("data-agent") || "scout", el);
       return;

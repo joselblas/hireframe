@@ -56,7 +56,7 @@ AGENT_CONTRACTS = {
         "modes": ("text_only",),
         "restrictions_enforceable": True,
         "prompt_via": "stdin",
-        "version_assumption": "Claude Code CLI >= 2.1.x (--print, --bare, --no-session-persistence, --tools \"\", --strict-mcp-config, --disable-slash-commands, --permission-prompts none)",
+        "version_assumption": "Claude Code CLI >= 2.1.x (--print, --no-session-persistence, --tools \"\", --strict-mcp-config, --disable-slash-commands, --permission-mode dontAsk, --setting-sources \"\", --no-chrome)",
         "unsupported_reason": "",
     },
     "gemini": {
@@ -118,9 +118,37 @@ def get_agent_contract(agent_id):
     return key, (dict(c) if c else None)
 
 
+def _augmented_path(path_val=""):
+    """Append standard Unix user/Homebrew bin directories if missing and existing."""
+    parts = [p for p in str(path_val or "").split(os.pathsep) if p]
+    if os.name == "nt":
+        return os.pathsep.join(parts)
+    seen = set(parts)
+    home = os.environ.get("HOME", "")
+    candidates = [
+        "/opt/homebrew/bin",
+        "/opt/homebrew/sbin",
+        "/usr/local/bin",
+    ]
+    if home:
+        candidates.extend([
+            os.path.join(home, ".local", "bin"),
+            os.path.join(home, ".npm-global", "bin"),
+            os.path.join(home, ".cargo", "bin"),
+        ])
+    for d in candidates:
+        if d not in seen and os.path.isdir(d):
+            parts.append(d)
+            seen.add(d)
+    return os.pathsep.join(parts)
+
+
 def sanitized_env():
     """Return a minimal environment dict containing only SAFE_ENV_KEYS."""
-    return {k: os.environ[k] for k in SAFE_ENV_KEYS if k in os.environ}
+    env = {k: os.environ[k] for k in SAFE_ENV_KEYS if k in os.environ}
+    if os.name != "nt":
+        env["PATH"] = _augmented_path(env.get("PATH", ""))
+    return env
 
 
 def _resolve_executable(exe):
@@ -129,7 +157,7 @@ def _resolve_executable(exe):
     p = Path(exe)
     if p.is_absolute() or os.sep in exe:
         return str(p) if (p.is_file() and os.access(str(p), os.X_OK)) else None
-    return shutil.which(exe)
+    return shutil.which(exe, path=_augmented_path(os.environ.get("PATH", "")))
 
 
 def _build_argv(agent_key, exe_path, mode):
@@ -137,14 +165,16 @@ def _build_argv(agent_key, exe_path, mode):
         return [
             exe_path,
             "--print",
-            "--bare",
             "--no-session-persistence",
             "--tools",
             "",
             "--strict-mcp-config",
             "--disable-slash-commands",
-            "--permission-prompts",
-            "none",
+            "--permission-mode",
+            "dontAsk",
+            "--setting-sources",
+            "",
+            "--no-chrome",
             "--output-format",
             "text",
         ]
@@ -355,7 +385,9 @@ def run_agent_prompt(agent_id, prompt, mode="text_only", timeout=DEFAULT_TIMEOUT
             truncated = out_trunc or err_trunc
 
             if rc != 0:
-                msg = (stderr_txt.strip().splitlines()[-1] if stderr_txt.strip() else "Process exited with code %d." % rc)[:240]
+                err_lines = stderr_txt.strip().splitlines()
+                out_lines = stdout_txt.strip().splitlines()
+                msg = (err_lines[-1] if err_lines else (out_lines[-1] if out_lines else "Process exited with code %d." % rc))[:240]
                 return _err(agent_key, mode, "nonzero_exit", msg, duration_ms=dur, exit_code=rc, stderr=stderr_txt, output=stdout_txt, truncated=truncated)
             if not stdout_txt.strip():
                 return _err(agent_key, mode, "empty_output", "Agent returned empty output.", duration_ms=dur, exit_code=rc, stderr=stderr_txt, truncated=truncated)
