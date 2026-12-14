@@ -636,8 +636,10 @@ li.b-row { position: relative; }
    Pixel art is used only for the agents (agents.js). Everything functional stays vector and text. */
 .dot, .dots i, .chk i, .callout > i { border-radius: 2px; }
 .steady .k::before { border-radius: 2px; }
-#nav a { border-radius: var(--r-sm); border-left: 2px solid transparent; padding-left: 14px; }
-#nav a[aria-current="page"] { box-shadow: none; border-left-color: var(--accent); background: var(--surface-raised); }
+#nav a { position: relative; border-radius: var(--r-sm); padding-left: 24px; }
+#nav a[aria-current="page"] { background: var(--surface-raised); box-shadow: 0 0 0 1px var(--line-strong); }
+/* The selected marker is the logo core: a small gold square in a steel frame. */
+#nav a[aria-current="page"]::before { content: ""; position: absolute; left: 9px; top: 50%; width: 10px; height: 10px; margin-top: -5px; box-sizing: border-box; border: 2px solid var(--accent); background: var(--gold-fill, #D6AA58); border-radius: 1px; }
 .card, .steady, .wiz, .start, .folder { box-shadow: var(--shadow); }
 dialog { box-shadow: var(--shadow-hard); border: 1px solid var(--ink); border-radius: var(--r-lg); }
 .btn:hover { box-shadow: var(--shadow-hard); }
@@ -656,3 +658,40 @@ td .agent-px { margin-right: 8px; }
 .office .pxw { fill: var(--px-wall); } .office .pxf { fill: var(--px-floor); } .office .pxl { fill: var(--px-dark); opacity: .35; } .office .pxd { fill: var(--px-desk); }
 body.no-agents .agent-px, body.no-agents .office-d { display: none; }
 @media (forced-colors: active) { .agent-px, .office-d .office { border: 1px solid CanvasText; } }
+
+/* ---------- Recruitment Office (#office) ---------- */
+.iso-wrap { border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface-sunken); overflow: hidden; }
+.iso-office-svg { width: 100%; height: auto; display: block; }
+.iso-agent { cursor: pointer; outline: none; }
+.iso-agent:hover rect { opacity: .92; }
+.iso-agent:focus-visible { outline: 2px solid var(--focus); }
+@media (prefers-reduced-motion: no-preference) {
+  .iso-agent.is-working { animation: iso-bob 1.1s steps(2, end) infinite; }
+  .iso-badge { animation: iso-bob 1.4s steps(2, end) infinite; }
+}
+@keyframes iso-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1px); } }
+
+.office-inspector { position: relative; display: flex; flex-direction: column; gap: var(--s-3); }
+.office-inspector::before, .office-inspector::after { content: ""; position: absolute; width: 14px; height: 14px; border: 2px solid var(--accent); pointer-events: none; }
+.office-inspector::before { top: 0; left: 0; border-right: 0; border-bottom: 0; }
+.office-inspector::after { bottom: 0; right: 0; border-left: 0; border-top: 0; }
+.off-insp-head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--s-3); flex-wrap: wrap; }
+.off-insp-id { display: flex; align-items: center; gap: var(--s-2); min-width: 0; }
+.off-insp-id h2 { font-size: var(--t-md); line-height: 1.2; }
+.off-wf { margin: 0; }
+.off-work-box { padding: var(--s-3); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface-sunken); display: grid; gap: var(--s-1); }
+.off-recent { border-top: 1px solid var(--line); padding-top: var(--s-3); display: grid; gap: var(--s-2); }
+.off-recent ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-1); font-size: var(--t-xs); }
+.off-recent li { display: flex; justify-content: space-between; gap: var(--s-2); }
+
+.office-roster { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--s-3); }
+@media (max-width: 1080px) { .office-roster { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 639px) { .office-roster { grid-template-columns: minmax(0, 1fr); } }
+.off-card { text-align: left; font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-sm); padding: var(--s-3); cursor: pointer; display: grid; gap: var(--s-2); align-content: start; min-height: var(--target); min-width: 0; overflow: hidden; }
+.off-card .tag { white-space: normal; line-height: 1.25; max-width: 100%; }
+.off-card:hover { border-color: var(--line-strong); }
+.off-card[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); background: var(--surface-raised); }
+.off-card-top { display: flex; align-items: center; gap: var(--s-2); }
+.off-card-top > div { display: flex; flex-direction: column; gap: var(--s-1); align-items: flex-start; min-width: 0; }
+body.no-agents .iso-stage { display: none; }
+@media (forced-colors: active) { .iso-wrap, .off-card[aria-pressed="true"] { border: 2px solid CanvasText; } }

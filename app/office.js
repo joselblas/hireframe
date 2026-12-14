@@ -1,0 +1,570 @@
+/* hireframe Recruitment Office: isometric ZX Spectrum-inspired 5-character workspace.
+   All character states are derived strictly from real application state (tasks, today, props, followups, stats, settings). */
+(function () {
+  "use strict";
+
+  var AGENTS = [
+    {
+      id: "echo",
+      actor: "perspective",
+      name: "Echo",
+      gx: 1.3,
+      gy: 1.2,
+      role: ["Perspective & reflection", "Perspectiva y reflexión"],
+      workflows: "perspective · steady",
+      pal: { h: "#CFD8DC", s: "#E8B995", m: "#B8725A", a: "#1D5F6B", d: "#17313E", k: "#0B171E", w: "#FFFFFF", p: "#D6AA58" },
+      ov: { 3: ".hwkwwkwsh" }
+    },
+    {
+      id: "scout",
+      actor: "scout",
+      name: "Scout",
+      gx: 5.4,
+      gy: 1.1,
+      role: ["Job discovery & screening", "Búsqueda y cribado de ofertas"],
+      workflows: "daily_scout · analyze_job",
+      pal: { h: "#17313E", s: "#E8B995", m: "#B8725A", a: "#477A91", d: "#17313E", k: "#0B171E", w: "#FFFFFF", p: "#D6AA58" },
+      ov: { 0: "..aaaaaa..", 1: ".aaaaaaaaa" }
+    },
+    {
+      id: "iris",
+      actor: "inbox",
+      name: "Iris",
+      gx: 1.3,
+      gy: 4.5,
+      role: ["Inbox triage & proposals", "Bandeja de entrada y propuestas"],
+      workflows: "inbox · proposals",
+      pal: { h: "#D6AA58", s: "#EAC3A3", m: "#B8725A", a: "#A9CDD4", d: "#477A91", k: "#0B171E", w: "#FFFFFF", p: "#8A5D0A" },
+      ov: { 7: ".aaaaaapa.", 8: "saaaaapaas", 9: "wwaaaaaaas", 10: "wwaaaaaaa." }
+    },
+    {
+      id: "milo",
+      actor: "craft",
+      name: "Milo",
+      gx: 5.8,
+      gy: 4.5,
+      role: ["CV, portfolio & fact-check", "CV, portafolio y verificación"],
+      workflows: "prepare_application · cv_factcheck",
+      pal: { h: "#7A3B22", s: "#D9A27F", m: "#9A5A44", a: "#2E5C72", d: "#244757", k: "#0B171E", w: "#FFFFFF", p: "#D6AA58" },
+      ov: { 2: "hhssssssh.", 3: "hhsksskssh", 4: "hhssssssh.", 7: ".apppppaa.", 8: "saapaaaaas" }
+    },
+    {
+      id: "piper",
+      actor: "review",
+      name: "Piper",
+      gx: 3.5,
+      gy: 6.2,
+      role: ["Pipeline, follow-ups & review", "Embudo, seguimientos y repaso"],
+      workflows: "review · followups",
+      pal: { h: "#2B2B3A", s: "#B9805C", m: "#8A4F3A", a: "#A8553F", d: "#244757", k: "#0B171E", w: "#FFFFFF", p: "#D6AA58" },
+      ov: { 1: "hhhhhhhhhh", 2: ".hhsssshh.", 7: ".aaapaapaa", 8: "saaappapas", 9: "saaaaaaaas" }
+    }
+  ];
+
+  var BASE_GRID = [
+    "..hhhhhh..", ".hhhhhhhh.", ".hssssssh.", ".hsksskssh", ".hssssssh.",
+    "..sssmss..", "..aaaaaa..", ".aaaaaaaa.", "saaaaaaaas", "saaaaaaaas",
+    ".aaaaaaaa.", "..dd..dd..", "..dd..dd..", ".kkk..kkk."
+  ];
+
+  function agentById(id) {
+    for (var i = 0; i < AGENTS.length; i++) {
+      if (AGENTS[i].id === id) return AGENTS[i];
+    }
+    return AGENTS[1]; // scout default
+  }
+
+  function tasksFor(tasks, wfs) {
+    return (tasks || []).filter(function (tk) { return wfs.indexOf(tk.workflow) >= 0; });
+  }
+
+  function deriveAgentState(id, ctx) {
+    var s = ctx.state || {};
+    var es = s.lang === "es";
+    var tasks = s.tasks || [];
+    var tl = ctx.tl;
+    var t = ctx.t;
+
+    if (id === "scout") {
+      var stks = tasksFor(tasks, ["daily_scout", "analyze_job"]);
+      var running = stks.find(function (tk) { return tk.status === "running"; });
+      var inter = stks.find(function (tk) { return tk.status === "interrupted"; });
+      var err = stks.find(function (tk) { return tk.status === "error"; });
+      var done = stks.find(function (tk) { return tk.status === "completed"; });
+      var topN = (s.today && !s.today.setup_needed && Array.isArray(s.today.top)) ? s.today.top.length : 0;
+
+      if (running) {
+        return {
+          status: "working",
+          tagCls: "live",
+          tagLabel: tl("off.st.working"),
+          summary: running.target_label || tl("act.wf." + running.workflow),
+          detail: running.summary || tl("off.scout.working"),
+          actions: [{ type: "link", href: "#activity", label: tl("nav.activity"), cls: "btn ghost sm" }]
+        };
+      }
+      if (inter || err) {
+        var tk = inter || err;
+        return {
+          status: "interrupted",
+          tagCls: "attn-soft",
+          tagLabel: tl(inter ? "off.st.interrupted" : "off.st.failed"),
+          summary: tk.target_label || tl("act.wf." + tk.workflow),
+          detail: tk.error || tk.summary || tl("off.scout.interrupted"),
+          actions: [
+            { type: "act", act: "task-resume", id: tk.id, label: tl("act.retry"), cls: "btn accent sm" },
+            { type: "link", href: "#activity", label: tl("nav.activity"), cls: "btn ghost sm" }
+          ]
+        };
+      }
+      if (topN > 0) {
+        return {
+          status: "completed",
+          tagCls: "calm",
+          tagLabel: tl("off.st.completed"),
+          summary: t("off.scout.top", { n: topN }),
+          detail: tl("off.scout.top_d"),
+          actions: [
+            { type: "link", href: "#today", label: tl("nav.today"), cls: "btn accent sm" },
+            { type: "link", href: "#tracker", label: tl("nav.tracker"), cls: "btn ghost sm" }
+          ]
+        };
+      }
+      if (done) {
+        return {
+          status: "completed",
+          tagCls: "calm",
+          tagLabel: tl("off.st.completed"),
+          summary: done.target_label || tl("act.wf." + done.workflow),
+          detail: done.summary || tl("off.scout.done_d"),
+          actions: [{ type: "link", href: "#today", label: tl("nav.today"), cls: "btn ghost sm" }]
+        };
+      }
+      var idleActs = [{ type: "link", href: "#today", label: tl("nav.today"), cls: "btn ghost sm" }];
+      if (s.dir && s.dir.server) idleActs.unshift({ type: "act", act: "run-discovery", label: tl("off.scout.run"), cls: "btn accent sm" });
+      return {
+        status: "idle",
+        tagCls: "",
+        tagLabel: tl("off.st.idle"),
+        summary: tl("off.scout.idle"),
+        detail: tl("off.scout.idle_d"),
+        actions: idleActs
+      };
+    }
+
+    if (id === "milo") {
+      var mtks = tasksFor(tasks, ["prepare_application"]);
+      var mRun = mtks.find(function (tk) { return tk.status === "running"; });
+      var mWait = mtks.find(function (tk) { return tk.status === "paused_for_approval" && (!tk.approval || tk.approval.state === "pending" || tk.approval.state === "expired"); });
+      var mFail = mtks.find(function (tk) { return tk.status === "fact_check_failed"; });
+      var mInt = mtks.find(function (tk) { return tk.status === "interrupted" || tk.status === "error"; });
+      var mDone = mtks.find(function (tk) { return tk.status === "completed"; });
+
+      if (mWait) {
+        return {
+          status: "waiting_approval",
+          tagCls: "attn-decision",
+          tagLabel: tl("off.st.waiting_approval"),
+          summary: mWait.target_label || tl("act.wf.prepare_application"),
+          detail: tl("off.milo.wait_d"),
+          actions: [
+            { type: "act", act: "office-review-draft", id: mWait.id, label: tl("act.review"), cls: "btn accent sm" },
+            { type: "link", href: "#craft", label: tl("nav.craft"), cls: "btn ghost sm" }
+          ]
+        };
+      }
+      if (mFail) {
+        return {
+          status: "fact_check_failed",
+          tagCls: "attn-err",
+          tagLabel: tl("off.st.fact_check_failed"),
+          summary: mFail.target_label || tl("act.wf.prepare_application"),
+          detail: mFail.error || mFail.summary || tl("off.milo.fail_d"),
+          actions: [
+            { type: "act", act: "task-resume", id: mFail.id, label: tl("act.retry"), cls: "btn accent sm" },
+            { type: "link", href: "#activity", label: tl("nav.activity"), cls: "btn ghost sm" }
+          ]
+        };
+      }
+      if (mRun) {
+        return {
+          status: "working",
+          tagCls: "live",
+          tagLabel: tl("off.st.working"),
+          summary: mRun.target_label || tl("act.wf.prepare_application"),
+          detail: mRun.summary || tl("off.milo.work_d"),
+          actions: [{ type: "link", href: "#activity", label: tl("nav.activity"), cls: "btn ghost sm" }]
+        };
+      }
+      if (mInt) {
+        return {
+          status: "interrupted",
+          tagCls: "attn-soft",
+          tagLabel: tl("off.st.interrupted"),
+          summary: mInt.target_label || tl("act.wf.prepare_application"),
+          detail: mInt.error || mInt.summary || tl("off.milo.int_d"),
+          actions: [
+            { type: "act", act: "task-resume", id: mInt.id, label: tl("act.retry"), cls: "btn accent sm" },
+            { type: "link", href: "#activity", label: tl("nav.activity"), cls: "btn ghost sm" }
+          ]
+        };
+      }
+      if (mDone) {
+        return {
+          status: "completed",
+          tagCls: "calm",
+          tagLabel: tl("off.st.completed"),
+          summary: mDone.target_label || tl("act.wf.prepare_application"),
+          detail: tl("off.milo.done_d"),
+          actions: [
+            { type: "link", href: "#craft", label: tl("nav.craft"), cls: "btn ghost sm" },
+            { type: "link", href: "#proof", label: tl("nav.proof"), cls: "btn ghost sm" }
+          ]
+        };
+      }
+      return {
+        status: "idle",
+        tagCls: "",
+        tagLabel: tl("off.st.idle"),
+        summary: tl("off.milo.idle"),
+        detail: tl("off.milo.idle_d"),
+        actions: [
+          { type: "link", href: "#craft", label: tl("nav.craft"), cls: "btn ghost sm" },
+          { type: "link", href: "#proof", label: tl("nav.proof"), cls: "btn ghost sm" }
+        ]
+      };
+    }
+
+    if (id === "iris") {
+      var pend = (s.props || []).filter(function (p) { return p.status === "pending"; });
+      if (pend.length > 0) {
+        return {
+          status: "needs_attention",
+          tagCls: "attn-decision",
+          tagLabel: tl("off.st.needs_attention"),
+          summary: t("off.iris.pend", { n: pend.length }),
+          detail: tl("off.iris.pend_d"),
+          actions: [{ type: "link", href: "#inbox", label: tl("nav.inbox"), cls: "btn accent sm" }]
+        };
+      }
+      return {
+        status: "idle",
+        tagCls: "",
+        tagLabel: tl("off.st.idle"),
+        summary: tl("off.iris.idle"),
+        detail: tl("off.iris.idle_d"),
+        actions: [{ type: "link", href: "#inbox", label: tl("nav.inbox"), cls: "btn ghost sm" }]
+      };
+    }
+
+    if (id === "echo") {
+      var mode = (s.settings && s.settings.philosophy_mode) || "auto";
+      if (mode === "off") {
+        return {
+          status: "idle",
+          tagCls: "",
+          tagLabel: tl("off.st.idle"),
+          summary: tl("off.echo.off"),
+          detail: tl("off.echo.off_d"),
+          actions: [{ type: "link", href: "#steady", label: tl("nav.steady"), cls: "btn ghost sm" }]
+        };
+      }
+      var modeLabel = tl("pm." + mode);
+      if (modeLabel === "pm." + mode) modeLabel = mode;
+      return {
+        status: "completed",
+        tagCls: "calm",
+        tagLabel: tl("off.st.ready"),
+        summary: modeLabel,
+        detail: tl("off.echo.ready_d"),
+        actions: [
+          { type: "link", href: "#steady", label: tl("nav.steady"), cls: "btn ghost sm" },
+          { type: "link", href: "#today", label: tl("nav.today"), cls: "btn ghost sm" }
+        ]
+      };
+    }
+
+    // piper
+    var fu = ctx.followups || [];
+    var rems = (s.today && Array.isArray(s.today.reminders)) ? s.today.reminders : [];
+    var totalRows = (s.rows || []).length;
+    if (fu.length > 0 || rems.length > 0) {
+      return {
+        status: "needs_attention",
+        tagCls: "attn-soft",
+        tagLabel: tl("off.st.needs_attention"),
+        summary: fu.length > 0 ? t("off.piper.fu", { n: fu.length }) : t("off.piper.rem", { n: rems.length }),
+        detail: tl("off.piper.attn_d"),
+        actions: [
+          { type: "link", href: "#followups", label: tl("nav.followups"), cls: "btn accent sm" },
+          { type: "link", href: "#review", label: tl("nav.review"), cls: "btn ghost sm" }
+        ]
+      };
+    }
+    return {
+      status: "idle",
+      tagCls: "",
+      tagLabel: tl("off.st.idle"),
+      summary: totalRows > 0 ? (es ? totalRows + " candidaturas en seguimiento" : totalRows + " tracked applications") : tl("off.piper.idle"),
+      detail: tl("off.piper.idle_d"),
+      actions: [
+        { type: "link", href: "#overview", label: tl("nav.overview"), cls: "btn ghost sm" },
+        { type: "link", href: "#review", label: tl("nav.review"), cls: "btn ghost sm" }
+      ]
+    };
+  }
+
+  /* ---------- 2:1 Isometric SVG Primitives ---------- */
+  var TW = 16, TH = 8, OX = 176, OY = 68;
+
+  function iso(gx, gy, gz) {
+    return [Math.round(OX + (gx - gy) * TW), Math.round(OY + (gx + gy) * TH - (gz || 0))];
+  }
+
+  function ptsStr(arr) {
+    return arr.map(function (p) { return p[0] + "," + p[1]; }).join(" ");
+  }
+
+  function svgPoly(pts, fill, stroke, cls) {
+    return '<polygon' + (cls ? ' class="' + cls + '"' : "") + ' points="' + ptsStr(pts) + '"' + (fill ? ' fill="' + fill + '"' : "") + (stroke ? ' stroke="' + stroke + '" stroke-width="1"' : "") + "/>";
+  }
+
+  function svgRect(x, y, w, h, fill, cls) {
+    return '<rect' + (cls ? ' class="' + cls + '"' : "") + ' x="' + Math.round(x) + '" y="' + Math.round(y) + '" width="' + Math.round(w) + '" height="' + Math.round(h) + '"' + (fill ? ' fill="' + fill + '"' : "") + "/>";
+  }
+
+  function isoDiamond(gx, gy, gz, w, d, fill, stroke, cls) {
+    return svgPoly([iso(gx, gy, gz), iso(gx + w, gy, gz), iso(gx + w, gy + d, gz), iso(gx, gy + d, gz)], fill, stroke, cls);
+  }
+
+  function isoBox(gx, gy, gz, w, d, h, cTop, cLeft, cRight, cInk) {
+    var t0 = iso(gx, gy, gz + h), t1 = iso(gx + w, gy, gz + h), t2 = iso(gx + w, gy + d, gz + h), t3 = iso(gx, gy + d, gz + h);
+    var b1 = iso(gx + w, gy, gz), b2 = iso(gx + w, gy + d, gz), b3 = iso(gx, gy + d, gz);
+    return svgPoly([t3, t2, b2, b3], cLeft, cInk) +
+      svgPoly([t1, t2, b2, b1], cRight, cInk) +
+      svgPoly([t0, t1, t2, t3], cTop, cInk);
+  }
+
+  function spriteAt(cx, cy, ag, st) {
+    var g = BASE_GRID.slice();
+    for (var r in ag.ov) g[r] = ag.ov[r];
+    if (st.status === "working") { g[3] = ".hssssssh."; g[4] = ".hsksskssh"; }
+    if (st.status === "completed") { g[5] = "..ssmmss.."; }
+    var out = "";
+    // Shadow
+    out += svgRect(cx - 4, cy - 1, 8, 2, "var(--px-dark)");
+    for (var y = 0; y < 14; y++) {
+      for (var x = 0; x < 10; x++) {
+        var c = g[y][x];
+        if (c !== ".") {
+          out += svgRect(cx - 5 + x, cy - 14 + y, 1, 1, ag.pal[c] || "#000");
+        }
+      }
+    }
+    // Actionable status badge above head
+    if (st.status === "waiting_approval" || st.status === "needs_attention") {
+      out += '<g class="iso-badge">' + svgRect(cx - 2, cy - 20, 4, 4, "var(--gold-fill)") + svgRect(cx - 1, cy - 19, 2, 2, "var(--px-dark)") + "</g>";
+    } else if (st.status === "fact_check_failed" || st.status === "interrupted") {
+      out += '<g class="iso-badge">' + svgRect(cx - 2, cy - 20, 4, 4, "var(--caution)") + svgRect(cx - 1, cy - 19, 2, 2, "#fff") + "</g>";
+    }
+    return out;
+  }
+
+  function renderIsometricSvg(agentStates, selectedId, lang, tl) {
+    var ink = "var(--px-dark)";
+    var wallL = "var(--px-wall)";
+    var wallR = "var(--px-floor)";
+    var floorA = "var(--surface-raised)";
+    var floorB = "var(--px-floor)";
+    var deskTop = "var(--px-desk)";
+    var deskSide = "var(--px-dark)";
+    var s = "";
+
+    // Cutaway 9x8 floor slab
+    var f0 = iso(0, 8, 0), f1 = iso(9, 8, 0), f2 = iso(9, 0, 0);
+    var fb0 = iso(0, 8, -7), fb1 = iso(9, 8, -7), fb2 = iso(9, 0, -7);
+    s += svgPoly([f0, f1, fb1, fb0], "var(--px-desk)", ink);
+    s += svgPoly([f1, f2, fb2, fb1], "var(--px-dark)", ink);
+
+    // Checkered 9x8 diamond floor
+    for (var gx = 0; gx < 9; gx++) {
+      for (var gy = 0; gy < 8; gy++) {
+        s += isoDiamond(gx, gy, 0, 1, 1, (gx + gy) % 2 === 0 ? floorA : floorB, "var(--line)");
+      }
+    }
+
+    // Selected floor highlight
+    var selAg = agentById(selectedId);
+    s += isoDiamond(selAg.gx - 0.5, selAg.gy - 0.5, 0.5, 1.4, 1.4, null, "var(--gold-fill)");
+
+    // Back-Left Wall (gx = 0, gy = 0..8, h = 48)
+    var wl0 = iso(0, 0, 0), wl1 = iso(0, 8, 0), wl2 = iso(0, 8, 48), wl3 = iso(0, 0, 48);
+    s += svgPoly([wl0, wl1, wl2, wl3], wallL, ink);
+    s += isoBox(0, 0, 48, 0.25, 8, 2, "var(--surface-raised)", wallL, wallR, ink);
+
+    // Back-Right Wall (gy = 0, gx = 0..9, h = 48)
+    var wr0 = iso(0, 0, 0), wr1 = iso(9, 0, 0), wr2 = iso(9, 0, 48), wr3 = iso(0, 0, 48);
+    s += svgPoly([wr0, wr1, wr2, wr3], wallR, ink);
+    s += isoBox(0, 0, 48, 9, 0.25, 2, "var(--surface-raised)", wallL, wallR, ink);
+
+    // Window (gy = 0, gx = 1.2..3.2, gz = 18..40)
+    s += svgPoly([iso(1.2, 0.05, 40), iso(3.2, 0.05, 40), iso(3.2, 0.05, 18), iso(1.2, 0.05, 18)], "var(--accent-soft)", ink);
+    var wc = iso(1.7, 0.05, 33);
+    s += svgRect(wc[0], wc[1], 7, 2, "var(--surface-raised)");
+
+    // Framed Blueprint Hireframe mark on Back-Right Wall (gx = 3.8..4.6, gz = 26..36)
+    s += svgPoly([iso(3.8, 0.05, 36), iso(4.6, 0.05, 36), iso(4.6, 0.05, 26), iso(3.8, 0.05, 26)], "var(--surface-raised)", ink);
+    var mk = iso(4.1, 0.05, 32);
+    s += svgRect(mk[0], mk[1], 3, 3, "var(--gold-fill)");
+
+    // Scout's Corkboard (gy = 0, gx = 5.2..7.8, gz = 20..38)
+    s += svgPoly([iso(5.2, 0.05, 38), iso(7.8, 0.05, 38), iso(7.8, 0.05, 20), iso(5.2, 0.05, 20)], "#C9A56B", ink);
+    [[5.5, 33, "var(--gold-fill)"], [6.3, 32, "var(--calm)"], [7.1, 34, "var(--caution)"], [5.9, 26, "var(--surface-raised)"]].forEach(function (c) {
+      var cp = iso(c[0], 0.05, c[1]);
+      s += svgRect(cp[0], cp[1], 4, 4, c[2]);
+    });
+
+    // Director's Whiteboard on Back-Left Wall (gx = 0.05, gy = 1.4..3.6, gz = 19..39)
+    s += svgPoly([iso(0.05, 1.4, 39), iso(0.05, 3.6, 39), iso(0.05, 3.6, 19), iso(0.05, 1.4, 19)], "var(--surface-raised)", ink);
+    var wb = iso(0.05, 1.7, 33);
+    s += svgRect(wb[0] + 2, wb[1], 9, 2, "var(--calm)") + svgRect(wb[0] + 2, wb[1] + 4, 6, 2, "var(--gold-fill)");
+
+    // Wall Clock & Calendar
+    var ck = iso(0.05, 4.4, 35);
+    s += svgRect(ck[0] - 3, ck[1] - 3, 6, 6, "var(--surface-raised)") + svgRect(ck[0], ck[1] - 1, 1, 2, ink);
+
+    // Depth-sorted items (props + 5 stations + 5 characters)
+    var items = [];
+    // Corner plant
+    items.push({
+      depth: 0.6,
+      draw: function () {
+        var p = iso(0.35, 0.35, 6);
+        return isoBox(0.15, 0.15, 0, 0.5, 0.5, 5, "#A8553F", "#8A3F33", "#6B2E24", ink) +
+          svgRect(p[0] - 3, p[1] - 4, 7, 3, "#2E8B57") + svgRect(p[0] - 1, p[1] - 7, 3, 3, "#3B8C68");
+      }
+    });
+    // Filing cabinet
+    items.push({
+      depth: 8.2,
+      draw: function () {
+        return isoBox(7.8, 0.3, 0, 0.8, 0.8, 15, "var(--line-strong)", "var(--px-desk)", "var(--px-dark)", ink);
+      }
+    });
+
+    AGENTS.forEach(function (ag) {
+      var st = agentStates[ag.id];
+      var isSel = ag.id === selectedId;
+      // Station furniture
+      items.push({
+        depth: ag.gx + ag.gy,
+        draw: function () {
+          if (ag.id === "echo") {
+            // Reading nook: armchair + side table
+            return isoBox(ag.gx - 0.3, ag.gy - 0.3, 0, 0.9, 0.9, 5, "var(--calm)", "var(--px-desk)", "var(--px-dark)", ink) +
+              isoBox(ag.gx + 0.7, ag.gy - 0.2, 0, 0.5, 0.5, 6, "#C9A56B", "#9B6D38", "#785125", ink);
+          }
+          var desk = isoBox(ag.gx - 0.4, ag.gy - 0.35, 0, 1.3, 0.85, 8, "#C79658", "#9B6D38", "#785125", ink);
+          var crt = isoBox(ag.gx - 0.15, ag.gy - 0.2, 8, 0.5, 0.4, 5, "var(--surface-raised)", "var(--line-strong)", "var(--px-dark)", ink);
+          var scr = iso(ag.gx - 0.05, ag.gy + 0.21, 11);
+          var scrCol = st.status === "working" ? "var(--calm)" : (st.status === "fact_check_failed" ? "var(--caution)" : "var(--px-dark)");
+          var prop = "";
+          if (ag.id === "milo" && st.status === "waiting_approval") {
+            prop = isoDiamond(ag.gx + 0.2, ag.gy + 0.05, 8.2, 0.4, 0.3, "var(--gold-fill)", ink);
+          }
+          return desk + crt + svgRect(scr[0], scr[1], 4, 2, scrCol) + prop;
+        }
+      });
+      // Character sprite (clickable)
+      var cgx = ag.gx - 0.45, cgy = ag.gy + 0.55;
+      items.push({
+        depth: cgx + cgy + 0.2,
+        draw: function () {
+          var pos = iso(cgx, cgy, 0);
+          var cls = "iso-agent" + (isSel ? " is-selected" : "") + (st.status === "working" ? " is-working" : "");
+          var lbl = ag.name + " — " + st.tagLabel;
+          return '<g class="' + cls + '" role="button" tabindex="0" data-act="office-select" data-agent="' + ag.id + '" aria-label="' + lbl.replace(/"/g, "&quot;") + '" aria-pressed="' + isSel + '">' +
+            spriteAt(pos[0], pos[1], ag, st) + "</g>";
+        }
+      });
+    });
+
+    items.sort(function (a, b) { return a.depth - b.depth; });
+    items.forEach(function (it) { s += it.draw(); });
+
+    var alt = tl("act.office.alt");
+    return '<svg class="iso-office-svg px" viewBox="0 0 368 236" role="img" aria-label="' + alt.replace(/"/g, "&quot;") + '">' + s + "</svg>";
+  }
+
+  /* ---------- Public View ---------- */
+  function view(ctx) {
+    var s = ctx.state || {};
+    var es = s.lang === "es";
+    var tl = ctx.tl;
+    var esc = ctx.esc;
+    var selectedId = s.officeAgent || "scout";
+
+    var agentStates = {};
+    AGENTS.forEach(function (ag) {
+      agentStates[ag.id] = deriveAgentState(ag.id, ctx);
+    });
+
+    var selAg = agentById(selectedId);
+    var selSt = agentStates[selAg.id];
+    var portraitHtml = window.HFAgents ? window.HFAgents.sprite(selAg.id, 4, 0, 13, selSt.status === "working" ? "working" : (selSt.status === "completed" ? "pleased" : "idle")) : "";
+
+    var recentRows = (s.activity || []).filter(function (r) {
+      return window.HFAgents ? window.HFAgents.key(r.actor) === selAg.id : (r.actor || "").toLowerCase() === selAg.actor;
+    }).slice(-3).reverse();
+
+    var actionsHtml = selSt.actions.map(function (a) {
+      if (a.type === "link") return '<a class="' + a.cls + '" href="' + esc(a.href) + '">' + esc(a.label) + "</a>";
+      return '<button type="button" class="' + a.cls + '" data-act="' + esc(a.act) + '"' + (a.id ? ' data-id="' + esc(a.id) + '"' : "") + ">" + esc(a.label) + "</button>";
+    }).join("");
+
+    var recentHtml = recentRows.length
+      ? '<div class="off-recent"><span class="label">' + esc(tl("off.recent")) + '</span><ul>' +
+        recentRows.map(function (r) { return "<li><span>" + esc(r.action) + "</span><span class=\"muted\">" + esc(r.detail || r.time) + "</span></li>"; }).join("") +
+        "</ul></div>"
+      : "";
+
+    var inspectorHtml = '<aside class="card c4 office-inspector" aria-live="polite">' +
+      '<div class="off-insp-head">' +
+      '<div class="off-insp-id">' + (portraitHtml ? '<span class="agent-px">' + portraitHtml + "</span>" : "") +
+      '<div><h2>' + esc(selAg.name) + '</h2><p class="muted small">' + esc(selAg.role[es ? 1 : 0]) + "</p></div></div>" +
+      '<span class="tag ' + esc(selSt.tagCls) + '">' + esc(selSt.tagLabel) + "</span>" +
+      "</div>" +
+      '<p class="off-wf muted small"><code>' + esc(selAg.workflows) + "</code></p>" +
+      '<div class="off-work-box"><strong>' + esc(selSt.summary) + '</strong><p class="muted small">' + esc(selSt.detail) + "</p></div>" +
+      '<div class="fu-actions">' + actionsHtml + "</div>" +
+      recentHtml +
+      "</aside>";
+
+    var stageHtml = '<section class="card c8 iso-stage">' +
+      '<div class="card-head"><h2>' + esc(tl("off.room.h")) + '</h2><p>' + esc(tl("off.room.s")) + "</p></div>" +
+      '<div class="iso-wrap">' + renderIsometricSvg(agentStates, selAg.id, s.lang, tl) + "</div>" +
+      "</section>";
+
+    var rosterHtml = '<section class="card c12"><div class="card-head"><h2>' + esc(tl("off.roster.h")) + '</h2></div>' +
+      '<div class="office-roster" role="group" aria-label="' + esc(tl("off.roster.h")) + '">' +
+      AGENTS.map(function (ag) {
+        var st = agentStates[ag.id];
+        var isSel = ag.id === selAg.id;
+        var sp = window.HFAgents ? window.HFAgents.sprite(ag.id, 3, 0, 10, st.status === "working" ? "working" : "idle") : "";
+        return '<button type="button" class="off-card" data-act="office-select" data-agent="' + ag.id + '" aria-pressed="' + isSel + '">' +
+          '<div class="off-card-top">' + (sp ? '<span class="agent-px">' + sp + "</span>" : "") +
+          '<div><strong>' + esc(ag.name) + '</strong><span class="tag ' + esc(st.tagCls) + '">' + esc(st.tagLabel) + "</span></div></div>" +
+          '<p class="muted small">' + esc(st.summary) + "</p>" +
+          "</button>";
+      }).join("") +
+      "</div></section>";
+
+    return '<div class="grid12">' + stageHtml + inspectorHtml + rosterHtml + "</div>";
+  }
+
+  window.HireframeOffice = {
+    agents: AGENTS,
+    deriveAgentState: deriveAgentState,
+    view: view
+  };
+})();
