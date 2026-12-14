@@ -178,7 +178,7 @@
     "soon.prepare.b": [["A story bank: situation, action, result, and the claim each one proves.", "Practice questions for the stage you are about to face.", "A short debrief after each interview, saved to the tracker."], ["Un banco de historias: situación, acción, resultado y qué afirmación prueba cada una.", "Preguntas de práctica para la fase que vas a afrontar.", "Un breve repaso tras cada entrevista, guardado en el seguimiento."]]
   };
   var NAV = [
-    ["grp.work", [["today", "live"], ["overview", "live"], ["tracker", "live"], ["log", "live"], ["followups", "live"], ["inbox", "live"], ["craft", "live"], ["proof", "live"], ["review", "live"], ["activity", "live"], ["steady", "preview"], ["settings", "live"]]],
+    ["grp.work", [["today", "live"], ["overview", "live"], ["tracker", "live"], ["log", "live"], ["followups", "live"], ["inbox", "live"], ["craft", "live"], ["proof", "live"], ["review", "live"], ["activity", "live"], ["office", "live"], ["steady", "preview"], ["settings", "live"]]],
     ["grp.soon", [["prepare", "soon"]]]
   ];
   var PHASE = { scout: "5", craft: "3", apply: "4", prepare: "3" };
@@ -187,6 +187,43 @@
   var I2 = {
     "nav.today": ["Today", "Hoy"], "title.today": ["Ready to send today.", "Listo para enviar hoy."],
     "nav.activity": ["Activity", "Actividad"], "title.activity": ["What was done, and by whom.", "Qué se ha hecho, y quién."],
+    "nav.office": ["Office", "Oficina"], "title.office": ["Your recruitment office.", "Tu oficina de selección."],
+    "off.open": ["Open full office", "Abrir oficina completa"],
+    "off.room.h": ["Isometric workspace", "Espacio isométrico"],
+    "off.room.s": ["Each specialist reflects real tasks, drafts, proposals, and follow-ups.", "Cada especialista refleja tareas, borradores, propuestas y seguimientos reales."],
+    "off.roster.h": ["Your five specialists", "Tus cinco especialistas"],
+    "off.recent": ["Recent activity", "Actividad reciente"],
+    "off.st.idle": ["Idle", "En espera"], "off.st.working": ["Working", "Trabajando"], "off.st.completed": ["Completed", "Completado"],
+    "off.st.ready": ["Active", "Activo"], "off.st.waiting_approval": ["Needs approval", "Requiere aprobación"],
+    "off.st.needs_attention": ["Needs attention", "Requiere atención"], "off.st.fact_check_failed": ["Fact-check failed", "Verificación fallida"],
+    "off.st.interrupted": ["Interrupted", "Interrumpido"], "off.st.failed": ["Error", "Error"],
+    "off.scout.working": ["Running job discovery or analysis.", "Ejecutando búsqueda o análisis de ofertas."],
+    "off.scout.interrupted": ["A discovery or analysis task was interrupted.", "Una tarea de búsqueda o análisis se interrumpió."],
+    "off.scout.top": ["{n} jobs shortlisted today", "{n} ofertas seleccionadas hoy"],
+    "off.scout.top_d": ["Gates checked first, then fit. Review before applying.", "Filtros comprobados primero, luego encaje. Revisa antes de enviar."],
+    "off.scout.done_d": ["Latest discovery run finished cleanly.", "La última búsqueda terminó correctamente."],
+    "off.scout.run": ["Run discovery", "Buscar ofertas"],
+    "off.scout.idle": ["Standing by for discovery", "Listo para buscar ofertas"],
+    "off.scout.idle_d": ["No active discovery or screening task right now.", "No hay ninguna búsqueda o cribado activo ahora mismo."],
+    "off.milo.wait_d": ["CV draft passed fact-check and awaits your approval.", "El borrador de CV pasó la verificación y espera tu aprobación."],
+    "off.milo.fail_d": ["Fact-check flagged unverified claims. Draft withheld.", "La verificación detectó datos sin respaldo. Borrador retenido."],
+    "off.milo.work_d": ["Tailoring CV and checking claims against your vault.", "Adaptando el CV y comprobando datos contra tu archivo."],
+    "off.milo.int_d": ["CV preparation was interrupted and can be retried.", "La preparación del CV se interrumpió y puede reintentarse."],
+    "off.milo.done_d": ["Latest CV draft completed and reviewed.", "El último borrador de CV se completó y revisó."],
+    "off.milo.idle": ["Standing by for CV & vault work", "Listo para CV y portafolio"],
+    "off.milo.idle_d": ["No CV draft is running or awaiting approval.", "Ningún borrador está en curso ni pendiente de aprobación."],
+    "off.iris.pend": ["{n} proposed updates", "{n} propuestas pendientes"],
+    "off.iris.pend_d": ["Email-derived updates waiting for your review. Nothing is applied automatically.", "Actualizaciones desde tu correo esperando revisión. Nada se aplica solo."],
+    "off.iris.idle": ["Inbox clear", "Bandeja al día"],
+    "off.iris.idle_d": ["No pending proposals from mail sweeps.", "Sin propuestas pendientes del correo."],
+    "off.echo.off": ["Perspective off", "Perspectiva desactivada"],
+    "off.echo.off_d": ["Enable a mode on Steady or Today to see one grounded line a day.", "Activa un modo en Calma o Hoy para ver una frase al día."],
+    "off.echo.ready_d": ["Providing grounded perspective matched to your search.", "Aportando perspectiva ajustada a tu búsqueda."],
+    "off.piper.fu": ["{n} follow-ups due", "{n} seguimientos pendientes"],
+    "off.piper.rem": ["{n} reminders due", "{n} recordatorios pendientes"],
+    "off.piper.attn_d": ["Applications waiting 21+ days or scheduled reminders.", "Candidaturas con 21+ días sin respuesta o recordatorios."],
+    "off.piper.idle": ["Pipeline on track", "Seguimiento al día"],
+    "off.piper.idle_d": ["Review your funnel, probabilities, and weekly progress.", "Revisa tu embudo, probabilidades y progreso semanal."],
     "td.none": ["No daily run yet. After install it runs every morning on your computer and leaves up to five jobs here.", "Aún no hay ejecución diaria. Tras instalar, se ejecuta cada mañana en tu ordenador y deja aquí hasta cinco ofertas."],
     "td.cmd": ["To run it now:", "Para ejecutarla ahora:"], "td.sample": ["See a sample day", "Ver un día de ejemplo"],
     "td.setup2": ["Finish setup first: run hireframe start if you have an agent, or use Start with any chat below. Either one writes your facts and finds your sources.", "Primero termina la configuración: ejecuta hireframe start si tienes un agente, o usa Empieza con cualquier chat, aquí debajo. Cualquiera de los dos escribe tus datos y busca tus fuentes."],
@@ -368,7 +405,7 @@
     filter: "all", q: "", sortKey: "date_found", sortDir: -1, ref: new Date(), label: "",
     view: "overview", lang: "en", theme: "light", limit: 3, wiz: null, props: [], rev: null, craft: { by: "cv_version", pick: -1 }, fu: { open: -1, lang: "", tone: "", text: "", edited: false }, fb: null, proof: { hooks: null, vault: null, hl: "", vl: "" },
     today: null, activity: [], settings: null, lines: null, actWho: "all", dreams: [], dreamForm: false, dreamsCleared: false,
-    tasks: [], tasksAttention: 0, tasksCorrupted: false, tasksError: "", openDraft: null, taskNote: ""
+    tasks: [], tasksAttention: 0, tasksCorrupted: false, tasksError: "", openDraft: null, taskNote: "", officeAgent: "scout"
   };
 
   state.dir = null; state.dirName = ""; state.dirState = "none"; state.fstat = {}; state.stale = false; state.trackerMtime = 0; state.backed = ""; state.lastScan = 0; state.scanning = false;
@@ -588,6 +625,7 @@
     else if (v === "onboarding") box.innerHTML = window.HireframeOnboarding ? window.HireframeOnboarding.view() : "";
     else if (v === "settings") box.innerHTML = window.HireframeSettings ? window.HireframeSettings.view() : "";
     else if (v === "activity") { loadTasks(); box.innerHTML = viewActivity(); }
+    else if (v === "office") { loadTasks(); box.innerHTML = viewOffice(); }
     else if (v === "overview") box.innerHTML = viewOverview();
     else if (v === "tracker") { box.innerHTML = viewTracker(); renderTableBody(); }
     else if (v === "log") { box.innerHTML = viewLog(); }
@@ -1579,10 +1617,10 @@
       state.tasksCorrupted = !!d.corrupted;
       state.tasksError = d.error || "";
       renderNav();
-      if (state.view === "activity") {
-        $("#view").innerHTML = viewActivity();
+      if (state.view === "activity" || state.view === "office") {
+        $("#view").innerHTML = state.view === "office" ? viewOffice() : viewActivity();
         if (d.running_count > 0 && !_tasksPoll) {
-          _tasksPoll = setTimeout(function () { _tasksPoll = null; if (state.view === "activity") loadTasks(); }, 3000);
+          _tasksPoll = setTimeout(function () { _tasksPoll = null; if (state.view === "activity" || state.view === "office") loadTasks(); }, 3000);
         }
       }
     }).catch(function () {});
@@ -1715,8 +1753,13 @@
     var chips = '<div class="chips" role="group" aria-label="' + esc(tl("act.th.a")) + '">' + ["all"].concat(Object.keys(who)).map(function (w) { return '<button type="button" class="chip" data-act="act-who" data-w="' + esc(w) + '" aria-pressed="' + (state.actWho === w) + '">' + esc(w === "all" ? tl("act.all") : w) + "</button>"; }).join("") + "</div>";
     var tb = '<div class="table-wrap"><table class="craft-table"><caption class="sr">' + esc(tl("title.activity")) + "</caption><thead><tr><th>" + ["act.th.t", "act.th.a", "act.th.x", "act.th.d", "act.th.f"].map(function (k) { return esc(tl(k)); }).join("</th><th>") + "</th></tr></thead><tbody>" +
       list.slice(0, 300).map(function (r) { return "<tr><td>" + esc(r.time) + "</td><td>" + (window.HFAgents ? HFAgents.portrait(r.actor, 3) : "") + esc(r.actor) + "</td><td>" + esc(r.action) + "</td><td>" + esc(r.detail) + "</td><td>" + esc(r.file) + "</td></tr>"; }).join("") + "</tbody></table></div>";
-    var officeHtml = window.HFAgents ? '<details class="office-d c12"><summary>' + esc(tl("act.office")) + '</summary><div class="office" role="img" aria-label="' + esc(tl("act.office.alt")) + '">' + HFAgents.office() + '</div><p class="muted small">' + esc(tl("act.office.note")) + "</p></details>" : "";
+    var officeHtml = window.HFAgents ? '<details class="office-d c12"><summary>' + esc(tl("act.office")) + '</summary><div class="office" role="img" aria-label="' + esc(tl("act.office.alt")) + '">' + HFAgents.office() + '</div><p class="muted small">' + esc(tl("act.office.note")) + ' <a class="btn ghost sm" href="#office" style="margin-left:8px">' + esc(tl("off.open")) + "</a></p></details>" : "";
     return '<div class="grid12">' + tasksHtml + officeHtml + '<section class="card c12"><div class="card-head"><h2>' + esc(tl("act.audit.h")) + '</h2></div>' + chips + '<p class="muted small" style="margin:12px 0">' + esc(t("act.count", { n: list.length })) + "</p>" + tb + "</section></div>";
+  }
+
+  function viewOffice() {
+    if (!window.HireframeOffice) return "";
+    return window.HireframeOffice.view({ state: state, stats: stats(), followups: followList(), tl: tl, t: t, esc: esc });
   }
 
   /* ---------- Soon ---------- */
@@ -2153,7 +2196,7 @@
 
   /* ---------- Events ---------- */
   function route() {
-    var v = (location.hash || "#today").slice(1), ok = ["today", "activity", "overview", "tracker", "log", "inbox", "review", "followups", "steady", "craft", "proof", "prepare", "settings", "onboarding"];
+    var v = (location.hash || "#today").slice(1), ok = ["today", "activity", "office", "overview", "tracker", "log", "inbox", "review", "followups", "steady", "craft", "proof", "prepare", "settings", "onboarding"];
     if (v === "scout" || v === "apply") v = "today";
     state.view = ok.indexOf(v) >= 0 ? v : "today";
     if (state.view !== "log") state.wiz = state.wiz && state.wiz.done ? null : state.wiz;
@@ -2185,6 +2228,22 @@
     if (act.indexOf("ob-") === 0 && window.HireframeOnboarding && window.HireframeOnboarding.handleAction(act, el)) return;
     if (act.indexOf("st-") === 0 && window.HireframeSettings && window.HireframeSettings.handleAction(act, el)) return;
     if (act.indexOf("ph-") === 0 && window.HireframePhilosophy && window.HireframePhilosophy.handleAction(act, el)) return;
+    if (act === "office-select") {
+      var agId = el.getAttribute("data-agent") || "scout";
+      state.officeAgent = agId;
+      if (state.view === "office") {
+        $("#view").innerHTML = viewOffice();
+        var nextEl = document.querySelector('[data-act="office-select"][data-agent="' + agId + '"]');
+        if (nextEl) nextEl.focus({ preventScroll: true });
+      }
+      return;
+    }
+    if (act === "office-review-draft") {
+      var tidOff = el.getAttribute("data-id") || "";
+      location.hash = "#activity";
+      if (tidOff) openTaskDraft(tidOff);
+      return;
+    }
     if (act === "run-discovery") {
       srvApi("tasks/run", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ workflow: "daily_scout" }) })
         .then(function (r) { return r.json(); })
@@ -2358,6 +2417,11 @@
       }
     }
     if ((e.key === "Enter" || e.key === " ") && el.matches && el.matches("th[data-sort]")) { e.preventDefault(); el.click(); return; }
+    if ((e.key === "Enter" || e.key === " ") && el.getAttribute && el.getAttribute("data-act") === "office-select") {
+      e.preventDefault();
+      el.click();
+      return;
+    }
     if (e.key === "Enter" && state.view === "log" && state.wiz && !state.wiz.done && el.id === "wizIn" && (el.tagName !== "TEXTAREA" || e.metaKey || e.ctrlKey)) { e.preventDefault(); wizNext(); }
   });
   document.addEventListener("input", function (e) {
