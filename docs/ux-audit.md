@@ -1,5 +1,7 @@
 # UX audit of the dashboard
 
+> **Historical document.** This audit describes the dashboard as it was on 13 November 2026. The menu, the "Soon" pages and the visual style have changed since (see [CHANGELOG.md](../CHANGELOG.md) and [architecture.md](architecture.md)). Kept as a record of the decisions made.
+
 Date: 2026-11-13. Scope: the static dashboard in `app/` (desktop 1440 px and phone 390 px), judged against one question: can a designer who has never seen this open it and know what to do in under a minute?
 
 ## Method

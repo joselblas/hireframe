@@ -1,29 +1,50 @@
 # Dashboard
 
-A full-screen, no-dependency dashboard for `tracker.csv`. Rounded cards, a left menu, light by default with a dark option, English and Spanish. Everything runs in your browser. Nothing is uploaded.
+A full-screen, no-dependency dashboard for `tracker.csv`. Blueprint Desk style (square corners, hairline frames), a left menu in three groups, light by default with a dark option, English and Spanish. It runs in the desktop app or your browser, against a local server on `127.0.0.1`. Nothing is uploaded.
+
+> Screenshots on this page are from v0.5 (earlier rounded style, older menu). They will be refreshed.
 
 ![Overview, light](../docs/screenshots/overview-light.png)
 
 ## Use
 
 1. **Recommended (any browser, auto-connected):** Install once (`curl -fsSL https://raw.githubusercontent.com/joselblas/hireframe/master/install.sh | bash`), then run `hireframe serve` or double-click `hireframe.command` on macOS. It starts a local-only Python server (`127.0.0.1`) with a per-session token and opens the dashboard already connected to your private folder (`~/hireframe-private` by default, configured in `~/.config/hireframe/config`). No folder permission prompts after restarts, and it works in Safari, Firefox, Chrome, or Edge.
-2. **Direct file mode (Chrome or Edge):** Open `index.html` directly, press **Connect folder** in the left menu, and pick the folder that holds your `tracker.csv`.
-3. **Demo / other browsers without `serve.py`:** First load shows fictional sample data (`sample-tracker.csv`). Use **Load tracker.csv** or drop the file on the page.
+2. **Desktop app (macOS; Windows beta):** download it from [Releases](https://github.com/joselblas/hireframe/releases/latest). It starts the same local server for you.
+3. **Direct file mode (Chrome or Edge):** Open `index.html` directly, press **Connect folder** in the left menu, and pick the folder that holds your `tracker.csv`.
+4. **Demo / other browsers without `serve.py`:** First load shows fictional sample data (`sample-tracker.csv`). Use **Load tracker.csv** or drop the file on the page.
 
 ## Menu
+
+Three groups since v0.6.2.
+
+**Daily**
+
+| Page | State | What it does |
+|---|---|---|
+| Today | Live | A point of view for the week, then up to five jobs with score, gates, match and gap. Actions per job: Prepare CV draft, Log applied, Skip. Dreams and follow-ups due |
+| Workspace | Live | Two views of the same workspace: **Office** (the Recruitment Office, five agents with states from real tasks, see [docs/recruitment-office.md](../docs/recruitment-office.md)) and **Tracker** (filter, search, sort and edit every listing, or add one). Switching keeps your data |
+| Activity | Live | Everything done and by whom, persistent tasks, and the approval queue |
+| Proposed updates | Live | Load a `proposals.csv` from an email sweep. Each change shows the evidence. Accept or skip, one by one or all matched at once |
+| Follow-ups | Live | Applications silent for 21 days or more, with an editable draft. Copy it and send it yourself |
+
+**Tools**
 
 | Page | State | What it does |
 |---|---|---|
 | Overview | Live | Key numbers, funnel, odds of an interview, fit radar, score against outcome, waiting list, gates, sources |
-| Tracker | Live | Filter, search, sort and edit every listing, or add one |
 | Log an update | Live | One question per step: a reply arrived, I applied, an interview happened |
-| CV and portfolio | Live | Tag applications with `cv_version` and `portfolio_lead` in the tracker editor. The page groups them and shows reply rate with a range, leaves out applications under 21 days old with no reply, and says when there are too few to compare. It also gives copy-ready prompts for the hireframe-craft skill: audit the CV, audit the portfolio, tune for a listing |
-| Follow-ups | Live | Applications silent for 21 days or more. Each has an editable draft in English or Spanish, a check-in or close-the-loop tone, and your name and portfolio link (kept in this browser only). Copy it and send it yourself. Mark as sent adds a dated note to the row, or close it as no reply |
-| Proposed updates | Live | Load a `proposals.csv` from an email sweep. Each change shows the evidence. Accept or skip, one by one or all matched at once |
-| Weekly review | Live | Four steps: the week in numbers, what is still waiting (close old ones as no reply), one thing that went well, next week's focus. Wins show in Steady, stored in this browser only |
-| Proof | Live | A six-point checklist, your career vault by evidence grade with the high-relevance facts to firm up first, and your hook ledger with checks (placed on an unconfirmed fact, strength under 4, no story, fact missing or graded differently in the vault, too many plants). Load `career-vault.md` and `hooks.csv`. Your ticks are kept in this browser only |
-| Steady | Preview | Your own odds in plain words, a pacing guard, a dated trail and one dry line after a rejection, and a feedback request draft you copy and send yourself |
-| Scout, Apply, Interview prep | Coming | Placeholder pages showing what each will do and in which roadmap phase |
+| CV and portfolio | Live | Groups applications by `cv_version` and `portfolio_lead`, shows reply rate with a range, and says when there are too few to compare. Copy-ready prompts for the hireframe-craft skill |
+| Proof | Live | A six-point checklist, your career vault by evidence grade, and your hook ledger with checks |
+| Weekly review | Live | Four steps: the week in numbers, what is still waiting, one thing that went well, next week's focus |
+| Steady | Preview | Your own odds in plain words, a pacing guard, a dated trail, and a feedback request draft |
+| Interview prep | Soon | Describes what it will do; the skill works through an agent today |
+
+**App**
+
+| Page | State | What it does |
+|---|---|---|
+| Settings | Live | General, Profile, AI Providers, Browser & Agents (Detected, Configured, Test status, Text-only), Automation, Usage & Efficiency, Privacy & Security, and a first-run setup checklist |
+| About | Live | Version and credits, inside the app |
 
 ## Log an update
 

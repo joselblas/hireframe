@@ -21,7 +21,7 @@ hireframe, comprobado el 18 de noviembre de 2026: los buscadores lo tratan como 
 
 ## Logotipo
 
-La marca Hireframe y el nombre, dibujados como curvas para que se vean igual en todas partes. Cuatro esquinas de wireframe, como los tiradores de una selección en una herramienta de diseño, encuadran un núcleo dorado: hire más wireframe, y elegir lo que importa. "hire" va en el color de acento. La letra es Poppins Medium, todo en minúscula. Elegida el 18 de noviembre de 2026 entre cinco propuestas en `design/brand/proposals/`.
+La marca Hireframe y el nombre, dibujados como curvas para que se vean igual en todas partes. Cuatro esquinas de wireframe rectas sobre una retícula de 8 unidades, como los tiradores de una selección en una herramienta de diseño, encuadran un núcleo dorado cuadrado: hire más wireframe, y elegir lo que importa. Se redibujó en diciembre de 2026 a partir de la marca redondeada anterior, para que encaje con los agentes en pixel art y se vea nítida a 16 px. "hire" va en el color de acento. La letra es Poppins Medium, todo en minúscula. Elegida el 18 de noviembre de 2026 entre cinco propuestas en `design/brand/proposals/`; la marca pasó a esquinas rectas el 14 de diciembre de 2026.
 
 - Sobre claro, el núcleo dorado va dentro de un anillo de acero profundo (`#2E5C72`), porque el dorado sobre bruma no llega a 3 a 1. Sobre oscuro y sobre tinta profunda, el núcleo va solo.
 

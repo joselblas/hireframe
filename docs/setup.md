@@ -43,6 +43,12 @@ You should see the dashboard on the Today page, saying setup is not finished yet
 
 To accept every default without questions: `curl -fsSL .../install.sh | bash -s -- --yes`.
 
+### Or use the desktop app
+
+Download the app from the [latest release](https://github.com/joselblas/hireframe/releases/latest): `.dmg` for macOS (Apple silicon), `.msi` or `-setup.exe` for Windows. It opens the same dashboard with its own local server. It checks for updates when it starts and from **Check for Updates…** in the menu, and always asks before installing. The app is not notarized by Apple yet, so macOS may warn you the first time. The Windows app has not been tested by hand yet.
+
+The app needs Python 3.8 or later on your computer, because it runs the same local server. The `hireframe` terminal command, the agent instructions and the Claude skills come from the install command above.
+
 ## 2. Say start (about 15 minutes)
 
 In Terminal:
@@ -89,7 +95,7 @@ Everything the assistant and hireframe do is listed under **Activity**.
 | Where it looks | Say it to your agent, or edit `sources.csv` |
 | Stop the daily run | `hireframe schedule remove` |
 
-Update hireframe by running the install command again. Your folder is never touched.
+Update hireframe by running the install command again. Your folder is never touched. The desktop app updates itself, after asking you.
 
 ## The rules the assistant follows
 

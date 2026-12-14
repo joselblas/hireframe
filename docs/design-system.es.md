@@ -21,8 +21,8 @@ Todos los tokens son propiedades CSS en `:root`, con un conjunto oscuro bajo `[d
 | Líneas | `--line`, `--line-strong` |
 | Espacio | `--s-1` a `--s-9` (4, 8, 12, 16, 20, 24, 32, 48, 64 px), más `--grid-gap` y `--stack-gap` (20 px) |
 | Tipografía | `--t-xs` 12, `--t-sm` 13, `--t-base` 15, `--t-md` 18, `--t-lg` 28, más los tamaños fluidos de h1 y KPI |
-| Forma | `--r-sm` 12, `--r-md` 20, `--r-lg` 28, `--r-pill` |
-| Elevación | `--shadow` (tarjetas), `--shadow-pop` (menús) |
+| Forma | `--r-sm` 4, `--r-md` 6, `--r-lg` 8, `--r-pill` 3. Esquinas rectas; círculos solo para avatares |
+| Elevación | `--shadow` es un anillo de 1 px (tarjetas); `--shadow-hard` y `--shadow-pop` son un desplazamiento duro de 3 px (diálogos, menús). Sin sombras difuminadas ni degradados |
 | Movimiento | `--dur-1` 120 ms, `--dur-2` 250 ms, `--ease` |
 | Áreas táctiles | `--target` 40 px |
 
@@ -33,6 +33,16 @@ Cada margen, relleno y separación en el producto y en la web sigue una **retíc
 ### Contraste
 
 Los pares de texto necesitan 4,5 a 1 y los bordes de controles 3 a 1. La página de diseño calcula cada par en vivo en los dos temas. Hoy todos pasan; el par de texto más bajo es 5,06 a 1 (texto terciario sobre el fondo de página, tema claro) y el borde más bajo es 3,44 a 1.
+
+## Blueprint Desk (diciembre de 2026)
+
+La dirección visual desde diciembre de 2026: una mesa de dibujo técnico. Fondo bruma, marcos de línea fina, esquinas rectas y escuadras de acero de 2 px en las esquinas del único panel activo (la tarjeta de Calma y el formulario por pasos), como en el logotipo. El dorado sigue siendo el centro de la marca y el estado seleccionado, nunca texto pequeño sobre fondo claro.
+
+- **Agentes.** Cinco personajes en pixel art, cada uno ligado a una función real: **Scout** encuentra y criba ofertas, **Milo** trabaja el CV, el portfolio y el vault, **Iris** lee el correo y propone cambios, **Echo** aporta perspectiva (Calma) y **Piper** revisa los números (embudo, seguimientos, revisión semanal, preparación de entrevistas). Apply aún no tiene personaje porque esa fase no está construida en la app. Los nombres solo se muestran en pantalla: `activity.csv` mantiene los ids funcionales (`scout`, `craft`, `inbox`, `perspective`, `review`) y `app/agents.js` los asocia a cada personaje. Piper da los datos, Echo da la perspectiva. Se dibujan en `app/agents.js`, de 10 por 14 celdas, sin suavizar. La Oficina (Diario → Espacio → Oficina, `app/office.js`) los muestra en una sala isométrica, un puesto cada uno, con estados que salen de datos reales; las placas con el nombre se dibujan al final para que nunca se solapen, y el inspector y la lista del equipo dan la misma información en texto. Cada fila mantiene el nombre en texto, así que sin los retratos no se pierde nada. Añade `no-agents` a `body` para ocultarlos. Más en [recruitment-office.es.md](recruitment-office.es.md).
+- **Pixel frente a vector.** Pixel art solo para los personajes y la oficina. Marcos, gráficos, tablas, marcas de estado y logotipo siguen siendo vectoriales y texto.
+- **Logotipo.** Esquinas de marco sobre una retícula de 8 unidades con un centro dorado cuadrado. La marca redondeada anterior queda retirada. Las fuentes están en `design/brand/assets/` y el icono de la app de 1024 px es `desktop/src-tauri/icons/app-icon-1024.png`.
+- **Pendiente.** Incluir Poppins e IBM Plex en el paquete (la app sigue usando fuentes del sistema, así que no hace peticiones de red), un ajuste de densidad compacta, un panel inspector general y una paleta de comandos.
+- **Páginas de GitHub Pages.** Setup, Historia y Diseño tienen el contenido al día, pero su estilo sigue siendo el redondeado anterior. Pendiente de pasar a Blueprint Desk.
 
 ## Componentes
 

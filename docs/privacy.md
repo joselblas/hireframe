@@ -9,12 +9,14 @@ Spanish version: [privacy.es.md](privacy.es.md).
 | Thing | Where it lives | What leaves your computer |
 |---|---|---|
 | The dashboard (`app/`) | Your browser, via `hireframe.command` / `scripts/serve.py` (`127.0.0.1`), from a file, or from the demo page | Nothing external. No analytics, no accounts, no fonts or scripts from other sites |
-| `tracker.csv`, `career-context.md`, `profile.yml`, `sources.csv`, `today.json`, `activity.csv`, `dreams.csv`, `automation.json`, `usage-limits.json`, `executions.jsonl`, `cache/efficiency-cache.json` | Outside the repo at `~/hireframe-private` by default (older installs: `~/Documents/hireframe-private`; path stored in `~/.config/hireframe/config`) | Nothing |
+| `tracker.csv`, `career-context.md`, `profile.yml`, `sources.csv`, `today.json`, `activity.csv`, `dreams.csv`, `automation.json`, `usage-limits.json`, `executions.jsonl`, `tasks.json`, `cache/efficiency-cache.json` | Outside the repo at `~/hireframe-private` by default (older installs: `~/Documents/hireframe-private`; path stored in `~/.config/hireframe/config`) | Nothing |
 | The daily run (`hireframe daily`, started by your computer's own scheduler) | Your computer | Requests for public job listings to the sources in `sources.csv`. They carry nothing about you |
 | A local model (Ollama, LM Studio, llama.cpp) | Your computer, at `127.0.0.1` | Nothing |
 | The scripts (`scripts/`) | Your terminal | Only `liveness.py` and `scout_feeds.py`, which ask public job boards for postings. Nothing about you is sent |
 | API credentials (`scripts/secrets_store.py`) | macOS Keychain (`io.hireframe.secrets`), Linux `secret-tool`, or `0600` file fallback (`~/.config/hireframe/secrets`) | Never returned to the frontend or stored in `localStorage`. Note: the `0600` file fallback relies on OS file permissions, not file-level encryption |
 | The local server (`scripts/serve.py`) and folder link | Loopback only (`127.0.0.1`) with a per-session random token, or browser file handle | Nothing leaves your computer |
+| The desktop app (`desktop/`, Tauri v2) | Your computer; runs the same local server | One request to GitHub Releases to check for updates (at start and when you ask). Nothing about you is sent. Updates install only after you confirm |
+| CLI agents started by the app (`scripts/cli_agent_runner.py`) | A throwaway temporary folder on your computer, tools turned off (Claude Code only) | The prompt goes to that agent's provider under your account. Your Hireframe API keys are not passed to it. Refused with `PRIVACY=local-only` |
 
 How we checked: when opened directly as a file, we loaded nine dashboard pages and recorded every network request; there were four, all to the dashboard's own local files, with no external `fetch`, `XMLHttpRequest` or beacon. When launched via `hireframe.command` or `scripts/serve.py`, the page uses `fetch` strictly against the local loopback server (`127.0.0.1`) with a random per-session token and `Host`/`Origin` validation to read and write whitelisted files in your private folder. You can verify this in your browser's developer tools under **Network**.
 

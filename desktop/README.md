@@ -1,6 +1,28 @@
-# Hireframe Desktop (Phase 1)
+# Hireframe Desktop
 
-Thin Tauri v2 wrapper around `app/` and `scripts/serve.py` for macOS and Windows.
+Tauri v2 app for macOS and Windows that wraps the dashboard (`app/`) and the local server (`scripts/serve.py`). Current version: 0.6.3.
+
+## What it does
+
+- Starts `scripts/serve.py` on `127.0.0.1` and opens the dashboard in the app window once the server reports it is ready.
+- Bundles `app/`, `scripts/`, `design/`, `story/` and `templates/` as resources (see `bundle.resources` in `src-tauri/tauri.conf.json`). Your data stays in your private folder, never inside the app.
+- Native menu with **Check for Updates…** (macOS: app menu; Windows: Help menu).
+- Opens external links (postings, careers pages) in your default browser.
+
+## Updates
+
+- The app checks for an update when it starts, and when you choose Check for Updates.
+- If one is found, a dialog asks you first. Nothing is downloaded or installed without your confirmation.
+- Updates come from `https://github.com/joselblas/hireframe/releases/latest/download/latest.json` and must match the signing key in `plugins.updater.pubkey`.
+
+## Security (Tauri ACL)
+
+- Capability file: `src-tauri/capabilities/default.json`. Window `main`, remote URL pattern `http://127.0.0.1:*`.
+- Why the pattern has no path: Tauri 2.13 compares the IPC origin from the HTTP `Origin` header, which never includes `/app/`. A pattern with a path caused `Command ... not allowed by ACL` (fixed in 0.6.3).
+- Exactly four commands, each with an explicit permission: `get_update_status`, `check_for_updates`, `install_available_update`, `open_external_url`.
+- Every command calls `verify_command_origin(&window, &app)?` first.
+- `open_external_url` accepts only `http` and `https` (`validate_external_http_url()`).
+- Rust tests: `cd src-tauri && cargo test` (6 tests in 0.6.3).
 
 ## Local development
 
@@ -17,8 +39,15 @@ cd desktop
 npm run build
 ```
 
-On macOS this produces `desktop/src-tauri/target/release/bundle/macos/Hireframe.app` and a `.dmg` installer.
+On macOS this produces `desktop/src-tauri/target/release/bundle/macos/Hireframe.app` and a `.dmg`. Use it for manual testing. The DMG, installers and updater artifacts people download are built by GitHub Actions, not locally. See [docs/release-process.md](../docs/release-process.md).
 
-## Signed auto-updates
+## Signing
 
-Signed auto-updates are enabled in `desktop/src-tauri/tauri.conf.json` (`plugins.updater.pubkey` and `bundle.createUpdaterArtifacts: true`) and built via `.github/workflows/desktop-release.yml` using `TAURI_SIGNING_PRIVATE_KEY`.
+- Updater artifacts are signed in CI with `TAURI_SIGNING_PRIVATE_KEY` (`.github/workflows/desktop-release.yml`, `bundle.createUpdaterArtifacts: true`).
+- Apple code signing and notarization are not configured (the variables are commented out in the workflow). Windows builds are not code-signed.
+
+## Platform status
+
+- macOS (Apple silicon): packaged app tested by hand for 0.6.3.
+- Windows 10/11: builds are produced, but the runtime has not been tested by hand. Beta.
+- Linux: no desktop build. Use `install.sh` and the browser dashboard.

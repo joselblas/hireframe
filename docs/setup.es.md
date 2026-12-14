@@ -43,6 +43,12 @@ Deberías ver el panel en la página Hoy, diciendo que la configuración aún no
 
 Para aceptar todo sin preguntas: `curl -fsSL .../install.sh | bash -s -- --yes`.
 
+### O usa la app de escritorio
+
+Descarga la app desde la [última versión publicada](https://github.com/joselblas/hireframe/releases/latest): `.dmg` para macOS (Apple silicon), `.msi` o `-setup.exe` para Windows. Abre el mismo panel con su propio servidor local. Comprueba si hay actualizaciones al arrancar y desde **Check for Updates…** en el menú, y siempre pregunta antes de instalar. La app aún no está notarizada por Apple, así que macOS puede avisarte la primera vez. La app de Windows aún no se ha probado a mano.
+
+La app necesita Python 3.8 o superior en tu ordenador, porque usa el mismo servidor local. El comando `hireframe` de Terminal, las instrucciones para agentes y las skills de Claude vienen del comando de instalación de arriba.
+
 ## 2. Di start (unos 15 minutos)
 
 En Terminal:
@@ -89,7 +95,7 @@ Todo lo que hacen el asistente y hireframe aparece en **Actividad**.
 | Dónde busca | Díselo a tu agente, o edita `sources.csv` |
 | Parar la ejecución diaria | `hireframe schedule remove` |
 
-Para actualizar hireframe, vuelve a ejecutar el comando de instalación. Tu carpeta nunca se toca.
+Para actualizar hireframe, vuelve a ejecutar el comando de instalación. Tu carpeta nunca se toca. La app de escritorio se actualiza sola, después de preguntarte.
 
 ## Las reglas del asistente
 

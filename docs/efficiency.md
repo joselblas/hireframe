@@ -1,6 +1,6 @@
 # Hireframe Efficiency Engine
 
-The Efficiency Engine (`v0.4.0+`) maximizes useful work per token and per unit of compute without adding external dependencies or mandatory paid services.
+The Efficiency Engine (`v0.4.0+`, refined in v0.6.0) maximizes useful work per token and per unit of compute without adding external dependencies or mandatory paid services.
 
 ## Components
 
@@ -15,6 +15,7 @@ The Efficiency Engine (`v0.4.0+`) maximizes useful work per token and per unit o
    - Stores results in `<DATA_DIR>/cache/efficiency-cache.json` (max 500 entries, LRU eviction, 7-day TTL) keyed by SHA-256 over task, normalized payload (including job identity, normalized URL, provider, and model), `profile_signature(data_dir)`, and `PROMPT_VERSION`.
    - Automatically invalidates when `profile.yml` or `career-context.md` changes. Never caches failed/empty outputs or consequential actions (`submit_application`, `send_message`, `create_account`, `make_payment`).
    - `prepare_application` still runs `cv_factcheck` and pauses at `paused_for_approval` on both cache misses and cache hits.
+   - Since v0.6.0, only drafts that passed the fact check are cached, and `fact_check_failed` runs are left out of usage success metrics, so metrics reflect real, usable work.
 
 3. **Intelligent Task Router (`scripts/router.py`)**
    - Routes deterministic tasks (`url_normalization`, `deduplication`, `gate_filtering`) to code, never to an LLM.
@@ -41,4 +42,4 @@ Run the offline fixture benchmark:
 python3 scripts/benchmark_efficiency.py
 ```
 
-This compares naive full-context uncached scoring against the Efficiency Engine on representative fixture data (3 listings, 1 weak match pre-filtered, 1 duplicate normalized URL). Note: benchmark figures reflect the offline fixture scenario rather than universal production guarantees.
+This compares naive full-context uncached scoring against the Efficiency Engine on representative fixture data (3 listings, 1 weak match pre-filtered, 1 duplicate normalized URL). Note: benchmark figures reflect the offline fixture scenario rather than universal production guarantees. hireframe does not claim any measured token or cost saving on real use.

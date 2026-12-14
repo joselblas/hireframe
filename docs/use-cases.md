@@ -1,6 +1,6 @@
 # Use cases: what hireframe does with what you have
 
-Spanish version: [use-cases.es.md](use-cases.es.md). Review of 5 December 2026, before testing with the first users.
+Spanish version: [use-cases.es.md](use-cases.es.md). Review of 5 December 2026, before testing with the first users. Since then the desktop app, the Recruitment Office and the in-app CLI runner were added (v0.6); see [roadmap-and-limitations.md](roadmap-and-limitations.md) for the current limits.
 
 hireframe has to serve someone who pays for no AI at all and someone who already has a plan with an agent and a browser. This page says, case by case, what works today in each setup, what you do by hand, and what is still to build. It is the checklist for the onboarding review.
 
