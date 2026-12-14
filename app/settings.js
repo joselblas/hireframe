@@ -15,6 +15,9 @@
     efficiency: null,
     privacy: null,
     addFormOpen: false,
+    addTpl: "ollama",
+    addDraft: { name: "My Ollama", model: "", url: "http://127.0.0.1:11434/v1", key: "" },
+    setupChkSkip: (function () { try { return localStorage.getItem("hf.setup_chk_skip") === "1"; } catch (e) { return false; } })(),
     editProvider: null,
     testingId: "",
     updater: { checking: false, installing: false, status: null }
@@ -240,6 +243,100 @@
     return '<section class="card"><div class="card-head"><h2>' + esc(title) + '</h2><p>' + esc(sub) + '</p></div>' + rows + '</section>';
   }
 
+  var TPL_META = {
+    ollama: { label: "Local: Ollama", type: "local", name: "My Ollama", modelPh: "qwen3:14b", urlPh: "http://127.0.0.1:11434/v1", defUrl: "http://127.0.0.1:11434/v1" },
+    lmstudio: { label: "Local: LM Studio", type: "local", name: "My LM Studio", modelPh: "qwen2.5-14b-instruct", urlPh: "http://127.0.0.1:1234/v1", defUrl: "http://127.0.0.1:1234/v1" },
+    llamacpp: { label: "Local: llama.cpp", type: "local", name: "My llama.cpp", modelPh: "local-model", urlPh: "http://127.0.0.1:8080/v1", defUrl: "http://127.0.0.1:8080/v1" },
+    local_openai: { label: "Local: OpenAI-compatible", type: "local", name: "Local OpenAI-compatible", modelPh: "local-model", urlPh: "http://127.0.0.1:8000/v1", defUrl: "http://127.0.0.1:8000/v1" },
+    openai: { label: "External API: OpenAI", type: "api", name: "OpenAI", modelPh: "gpt-4o-mini", urlPh: "https://api.openai.com/v1", defUrl: "https://api.openai.com/v1", defModel: "gpt-4o-mini" },
+    anthropic: { label: "External API: Anthropic", type: "api", name: "Anthropic", modelPh: "claude-sonnet-4-20250514", urlPh: "https://api.anthropic.com/v1", defUrl: "https://api.anthropic.com/v1", defModel: "claude-sonnet-4-20250514" },
+    gemini: { label: "External API: Google Gemini", type: "api", name: "Google Gemini", modelPh: "gemini-2.5-flash", urlPh: "", defUrl: "", defModel: "gemini-2.5-flash" },
+    custom_api: { label: "External API: Custom OpenAI-compatible", type: "api", name: "Custom API", modelPh: "model-id", urlPh: "https://api.example.com/v1", defUrl: "" },
+    claude: { label: "CLI Agent: Claude Code", type: "cli_agent", name: "Claude Code" },
+    codex: { label: "CLI Agent: Codex CLI", type: "cli_agent", name: "Codex CLI" },
+    gemini_cli: { label: "CLI Agent: Gemini CLI", type: "cli_agent", name: "Gemini CLI" },
+    opencode: { label: "CLI Agent: OpenCode", type: "cli_agent", name: "OpenCode" },
+    goose: { label: "CLI Agent: Goose", type: "cli_agent", name: "Goose" },
+    aider: { label: "CLI Agent: Aider", type: "cli_agent", name: "Aider" }
+  };
+
+  function defaultDraftFor(tpl) {
+    var m = TPL_META[tpl] || TPL_META.ollama;
+    return {
+      name: m.name || "",
+      model: m.type === "cli_agent" ? "" : (m.defModel || ""),
+      url: m.type === "cli_agent" ? "" : (m.defUrl || ""),
+      key: ""
+    };
+  }
+
+  function renderSetupChecklist(reg, detItems) {
+    var list = reg.providers || [];
+    var hasProvider = list.length > 0;
+    var testedOk = list.find(function (p) { return p.last_status === "ok"; });
+    var testedErr = !testedOk ? list.find(function (p) { return p.last_status === "error"; }) : null;
+    var tasks = (window.HireframeCtx && window.HireframeCtx.tasks) || [];
+    var hasDoneTask = tasks.some(function (t) { return t.status === "completed" || t.status === "paused_for_approval"; });
+    var hasRunningTask = tasks.some(function (t) { return t.status === "running"; });
+    var latestFailedTask = !hasDoneTask && !hasRunningTask ? tasks.find(function (t) { return t.status === "error" || t.status === "fact_check_failed"; }) : null;
+    var allDone = hasProvider && !!testedOk && hasDoneTask;
+
+    if (allDone) {
+      return '<section class="card" style="margin-bottom:16px"><div class="st-prov-head">' +
+        '<div><strong>' + esc(txt("AI setup ready", "Configuración de IA lista")) + '</strong> <span class="tag calm">' + esc(txt("Complete", "Completa")) + '</span>' +
+        '<p class="muted small">' + esc(txt(list.length + " integration(s) configured and verified.", list.length + " integración(es) configurada(s) y verificada(s).")) + "</p></div>" +
+        "</div></section>";
+    }
+
+    if (st.setupChkSkip) {
+      return '<div style="margin-bottom:12px"><button type="button" class="btn sm ghost" data-act="st-chk-show">' + esc(txt("Show setup checklist", "Mostrar lista de configuración")) + "</button></div>";
+    }
+
+    var detCount = (detItems || []).length;
+    var s1Note = detCount > 0
+      ? txt(detCount + " local/CLI option(s) detected on this computer.", detCount + " opción(es) local/CLI detectada(s) en este equipo.")
+      : txt("No local models or CLI agents detected yet. You can install Ollama, a CLI agent, or add an API key.", "No se detectaron modelos locales ni agentes CLI aún. Puedes instalar Ollama, un agente CLI o añadir una clave API.");
+
+    var s2Act = !hasProvider
+      ? (detCount > 0
+        ? '<button type="button" class="btn sm accent" data-act="st-prov-quick-add" data-tpl="' + esc(detItems[0].tpl) + '" data-model="' + esc(detItems[0].model || "") + '" data-type="' + esc(detItems[0].type || "local") + '">' + esc(txt("Enable " + detItems[0].label, "Activar " + detItems[0].label)) + "</button>"
+        : '<button type="button" class="btn sm accent" data-act="st-prov-add-open">' + esc(txt("Add integration", "Añadir integración")) + "</button>")
+      : "";
+
+    var firstProv = list[0];
+    var s3Act = hasProvider && !testedOk
+      ? '<button type="button" class="btn sm accent" data-act="st-prov-test" data-id="' + esc(firstProv.id) + '"' + (st.testingId === firstProv.id ? " disabled" : "") + ">" + esc(txt("Test " + firstProv.name, "Probar " + firstProv.name)) + "</button>"
+      : "";
+    var s3Err = testedErr ? '<p class="small" style="color:var(--caution);margin-top:4px">' + esc(testedErr.last_error || txt("Test failed. Check model/URL or CLI login.", "Prueba fallida. Revisa el modelo, URL o sesión CLI.")) + "</p>" : "";
+
+    var s4Act = hasProvider && testedOk && !hasDoneTask && !hasRunningTask
+      ? '<button type="button" class="btn sm accent" data-act="run-discovery">' + esc(txt("Run daily discovery", "Ejecutar búsqueda diaria")) + '</button> <a class="btn sm ghost" href="#activity">' + esc(txt("View Activity", "Ver Actividad")) + "</a>"
+      : (hasRunningTask ? '<a class="btn sm ghost" href="#activity">' + esc(txt("View Activity", "Ver Actividad")) + "</a>" : "");
+    var s4Desc = hasDoneTask
+      ? txt("First task recorded in Activity.", "Primera tarea registrada en Actividad.")
+      : (hasRunningTask
+        ? txt("Task running… this checklist will update automatically.", "Tarea en curso… esta lista se actualizará automáticamente.")
+        : (latestFailedTask
+          ? (latestFailedTask.error || txt("Last task failed. Review Activity or run again.", "La última tarea falló. Revisa Actividad o ejecuta de nuevo."))
+          : txt("Run a safe discovery task to verify end-to-end execution.", "Ejecuta una búsqueda segura para verificar el flujo completo.")));
+
+    var steps = [
+      { done: detCount > 0 || hasProvider, title: txt("1. Choose your AI setup", "1. Elige tu tipo de IA"), desc: s1Note, act: "" },
+      { done: hasProvider, title: txt("2. Connect your first integration", "2. Conecta tu primera integración"), desc: hasProvider ? txt("Connected: " + firstProv.name, "Conectado: " + firstProv.name) : txt("One working integration is enough to start.", "Basta con una integración para empezar."), act: s2Act },
+      { done: !!testedOk, title: txt("3. Test your integration", "3. Prueba tu integración"), desc: testedOk ? txt("Verified: " + testedOk.name, "Verificado: " + testedOk.name) : txt("Run a real check before using it in workflows.", "Haz una prueba real antes de usarla en flujos."), act: s3Act + s3Err },
+      { done: hasDoneTask, title: txt("4. Run your first task", "4. Ejecuta tu primera tarea"), desc: s4Desc, act: s4Act }
+    ];
+
+    return '<section class="card" style="margin-bottom:16px">' +
+      '<div class="st-prov-head"><div><h2>' + esc(txt("First-run setup", "Configuración inicial")) + '</h2><p class="muted small">' + esc(txt("Complete one working integration at your own pace.", "Completa una integración funcional a tu ritmo.")) + "</p></div>" +
+      '<button type="button" class="btn sm ghost" data-act="st-chk-skip">' + esc(txt("Dismiss", "Ocultar")) + "</button></div>" +
+      '<div class="st-prov-list" style="margin-top:12px">' +
+      steps.map(function (sp) {
+        return '<div class="st-prov-item"><div class="st-prov-head"><div><strong>' + esc(sp.title) + '</strong> <span class="tag ' + (sp.done ? "calm" : "") + '">' + esc(sp.done ? txt("Done", "Listo") : txt("Pending", "Pendiente")) + '</span><p class="muted small">' + esc(sp.desc) + "</p></div>" + (sp.act ? '<div class="fu-actions">' + sp.act + "</div>" : "") + "</div></div>";
+      }).join("") +
+      "</div></section>";
+  }
+
   function renderProviders() {
     var reg = st.providers || { providers: [], workflow_routing: {} };
     var list = reg.providers || [];
@@ -266,30 +363,28 @@
         '<button type="button" class="btn sm accent" data-act="st-prov-quick-add" data-tpl="' + esc(d.tpl) + '" data-model="' + esc(d.model) + '" data-type="' + esc(d.type) + '">' + esc(txt("Enable", "Activar")) + '</button></div></div>';
     }).join("") + '</div></section>' : '';
 
+    var curTpl = st.addTpl || "ollama";
+    var tm = TPL_META[curTpl] || TPL_META.ollama;
+    var draft = st.addDraft || defaultDraftFor(curTpl);
+    var tplOpts = Object.keys(TPL_META).map(function (k) {
+      return '<option value="' + k + '"' + (k === curTpl ? " selected" : "") + '>' + esc(TPL_META[k].label) + "</option>";
+    }).join("");
+    var modelUrlHtml = tm.type === "cli_agent" ? "" : (
+      '<label><span>' + esc(txt("Model name (for inference)", "Modelo (para inferencia)")) + '</span><input id="stNewModel" type="text" value="' + esc(draft.model || "") + '" placeholder="' + esc(tm.modelPh || "") + '"></label>' +
+      (tm.urlPh ? '<label><span>' + esc(txt("Endpoint URL (optional)", "URL (opcional)")) + '</span><input id="stNewUrl" type="url" value="' + esc(draft.url || "") + '" placeholder="' + esc(tm.urlPh) + '"></label>' : "")
+    );
+    var keyHtml = tm.type === "api"
+      ? '<label><span>' + esc(txt("API Key (only for external APIs; stored securely)", "Clave API (solo para APIs externas)")) + '</span><input id="stNewKey" type="password" value="' + esc(draft.key || "") + '" placeholder="sk-..."></label>'
+      : (tm.type === "cli_agent" ? '<p class="muted small">' + esc(txt("Uses your local CLI executable and its own authentication. No endpoint URL or API key needed.", "Usa tu ejecutable CLI local y su propia autenticación. No requiere URL ni clave API.")) + "</p>" : "");
+
     var addBox = st.addFormOpen ? (
       '<section class="card" style="border:1px solid var(--accent)"><h3>' + esc(txt("Add AI integration", "Añadir integración de IA")) + '</h3>' +
       '<div class="st-form"><div class="grid">' +
-        '<label><span>' + esc(txt("Template", "Tipo")) + '</span><select id="stNewTpl">' +
-          '<option value="ollama">Local: Ollama</option>' +
-          '<option value="lmstudio">Local: LM Studio</option>' +
-          '<option value="llamacpp">Local: llama.cpp</option>' +
-          '<option value="local_openai">Local: OpenAI-compatible</option>' +
-          '<option value="openai">External API: OpenAI</option>' +
-          '<option value="anthropic">External API: Anthropic</option>' +
-          '<option value="gemini">External API: Google Gemini</option>' +
-          '<option value="custom_api">External API: Custom OpenAI-compatible</option>' +
-          '<option value="claude">CLI Agent: Claude Code</option>' +
-          '<option value="codex">CLI Agent: Codex CLI</option>' +
-          '<option value="gemini_cli">CLI Agent: Gemini CLI</option>' +
-          '<option value="opencode">CLI Agent: OpenCode</option>' +
-          '<option value="goose">CLI Agent: Goose</option>' +
-          '<option value="aider">CLI Agent: Aider</option>' +
-        '</select></label>' +
-        '<label><span>' + esc(txt("Display name (optional)", "Nombre (opcional)")) + '</span><input id="stNewName" type="text" placeholder="My Ollama"></label>' +
-        '<label><span>' + esc(txt("Model name (for inference)", "Modelo (para inferencia)")) + '</span><input id="stNewModel" type="text" placeholder="qwen3:14b / gpt-4o-mini / gemini-2.5-flash"></label>' +
-        '<label><span>' + esc(txt("Endpoint URL (optional)", "URL (opcional)")) + '</span><input id="stNewUrl" type="url" placeholder="http://127.0.0.1:11434/v1"></label>' +
+        '<label><span>' + esc(txt("Template", "Tipo")) + '</span><select id="stNewTpl">' + tplOpts + '</select></label>' +
+        '<label><span>' + esc(txt("Display name (optional)", "Nombre (opcional)")) + '</span><input id="stNewName" type="text" value="' + esc(draft.name || "") + '" placeholder="' + esc(tm.name) + '"></label>' +
+        modelUrlHtml +
       '</div>' +
-      '<label><span>' + esc(txt("API Key (only for external APIs; stored securely)", "Clave API (solo para APIs externas)")) + '</span><input id="stNewKey" type="password" placeholder="sk-..."></label>' +
+      keyHtml +
       '<div class="fu-actions"><button type="button" class="btn accent" data-act="st-prov-add-save">' + esc(txt("Save integration", "Guardar integración")) + '</button><button type="button" class="btn ghost" data-act="st-prov-add-cancel">' + esc(txt("Cancel", "Cancelar")) + '</button></div></div></section>'
     ) : '<div style="margin-bottom:16px"><button type="button" class="btn accent" data-act="st-prov-add-open">' + esc(txt("Add integration", "Añadir integración")) + '</button> <span class="muted small" style="margin-left:8px">' + esc(secInfo.note || "") + '</span></div>';
 
@@ -302,7 +397,8 @@
       return '<tr><td>' + esc(w.replace(/_/g, " ")) + '</td><td><select class="st-route" data-wf="' + esc(w) + '">' + opts + '</select></td></tr>';
     }).join("");
 
-    return addBox +
+    return renderSetupChecklist(reg, detItems) +
+      addBox +
       conflictHtml +
       detHtml +
       (window.HireframePhilosophy ? window.HireframePhilosophy.render("providers_complexity", "inline") : "") +
@@ -596,21 +692,27 @@
       });
       return true;
     }
-    if (act === "st-prov-add-open") { st.addFormOpen = true; window.HireframeCtx.render(); return true; }
+    if (act === "st-chk-skip") { st.setupChkSkip = true; try { localStorage.setItem("hf.setup_chk_skip", "1"); } catch (e) {} window.HireframeCtx.render(); return true; }
+    if (act === "st-chk-show") { st.setupChkSkip = false; try { localStorage.setItem("hf.setup_chk_skip", "0"); } catch (e) {} window.HireframeCtx.render(); return true; }
+    if (act === "st-prov-add-open") { st.addTpl = "ollama"; st.addDraft = defaultDraftFor("ollama"); st.addFormOpen = true; window.HireframeCtx.render(); return true; }
     if (act === "st-prov-add-cancel") { st.addFormOpen = false; window.HireframeCtx.render(); return true; }
     if (act === "st-prov-add-save") {
       var tpl = document.getElementById("stNewTpl").value;
+      var tmSave = TPL_META[tpl] || TPL_META.ollama;
       var name = document.getElementById("stNewName").value;
-      var model = document.getElementById("stNewModel").value;
-      var url = document.getElementById("stNewUrl").value;
-      var key = document.getElementById("stNewKey").value;
+      var mEl = document.getElementById("stNewModel");
+      var uEl = document.getElementById("stNewUrl");
+      var kEl = document.getElementById("stNewKey");
+      var model = tmSave.type === "cli_agent" ? "" : (mEl ? mEl.value : "");
+      var url = tmSave.type === "cli_agent" ? "" : (uEl ? uEl.value : "");
+      var key = tmSave.type === "api" && kEl ? kEl.value : "";
       var sname = tpl === "openai" ? "OPENAI_API_KEY" : tpl === "anthropic" ? "ANTHROPIC_API_KEY" : tpl === "gemini" ? "GEMINI_API_KEY" : tpl === "custom_api" ? "CUSTOM_API_KEY" : "";
       var p = Promise.resolve();
       if (sname && key && key.trim()) {
         p = jsonPut("providers/secret", { secret_name: sname, value: key.trim() });
       }
       p.then(function () {
-        return jsonPut("providers", { template: tpl, name: name || undefined, model: model, url: url || undefined, enabled: true });
+        return jsonPut("providers", { template: tpl, name: name || undefined, model: model || undefined, url: url || undefined, enabled: true });
       }).then(function () {
         st.addFormOpen = false;
         window.HireframeCtx.toast(txt("Integration saved.", "Integración guardada."));
@@ -718,6 +820,25 @@
     }
     return false;
   }
+
+  document.addEventListener("input", function (e) {
+    var t = e.target;
+    if (!t || !st.addDraft) return;
+    if (t.id === "stNewName") st.addDraft.name = t.value;
+    else if (t.id === "stNewModel") st.addDraft.model = t.value;
+    else if (t.id === "stNewUrl") st.addDraft.url = t.value;
+    else if (t.id === "stNewKey") st.addDraft.key = t.value;
+  });
+
+  document.addEventListener("change", function (e) {
+    if (e.target && e.target.id === "stNewTpl") {
+      st.addTpl = e.target.value || "ollama";
+      st.addDraft = defaultDraftFor(st.addTpl);
+      window.HireframeCtx.render();
+      var sel = document.getElementById("stNewTpl");
+      if (sel) sel.focus({ preventScroll: true });
+    }
+  });
 
   window.HireframeSettings = {
     view: view,

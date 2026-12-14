@@ -422,5 +422,8 @@ def _mini_yaml(text):
 
 
 def say(*a):
-    print(*a)
-    sys.stdout.flush()
+    try:
+        print(*a)
+        sys.stdout.flush()
+    except BrokenPipeError:
+        pass

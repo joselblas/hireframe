@@ -563,13 +563,14 @@ pub fn run() {
                 if let Some(out) = stdout {
                     let reader = BufReader::new(out);
                     for line in reader.lines().map_while(Result::ok) {
-                        if let Some(json_str) = line.strip_prefix("HIREFRAME_READY ") {
-                            if let Ok(payload) = serde_json::from_str::<ReadyPayload>(json_str) {
-                                port_handle.state::<BackendPort>().0.store(payload.port, Ordering::SeqCst);
-                                if let Ok(parsed) = Url::parse(&payload.url) {
-                                    let _ = win_clone.navigate(parsed);
-                                    navigated = true;
-                                    break;
+                        if !navigated {
+                            if let Some(json_str) = line.strip_prefix("HIREFRAME_READY ") {
+                                if let Ok(payload) = serde_json::from_str::<ReadyPayload>(json_str) {
+                                    port_handle.state::<BackendPort>().0.store(payload.port, Ordering::SeqCst);
+                                    if let Ok(parsed) = Url::parse(&payload.url) {
+                                        let _ = win_clone.navigate(parsed);
+                                        navigated = true;
+                                    }
                                 }
                             }
                         }

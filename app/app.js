@@ -4,7 +4,7 @@
 
   var DIMS = ["domain", "skill", "level", "evidence", "terms"];
   var EXTRA = ["cv_version", "portfolio_lead", "dream", "dream_why"];
-  var APP_META = { version: "0.6.0", date: "2026-12-14" };
+  var APP_META = { version: "0.6.1", date: "2026-12-14" };
   var DIM_KEY = { domain: "dim.domain", skill: "dim.skill", level: "dim.level", evidence: "dim.evidence", terms: "dim.terms" };
   var OUTCOMES = ["", "rejected", "rejected-auto", "interview", "offer", "withdrawn", "no-response"];
   var STATUSES = ["found", "gated", "skipped", "tailored", "applied", "closed"];
@@ -637,7 +637,7 @@
     var v = state.view, box = $("#view");
     if (v === "today") box.innerHTML = viewToday();
     else if (v === "onboarding") box.innerHTML = window.HireframeOnboarding ? window.HireframeOnboarding.view() : "";
-    else if (v === "settings") box.innerHTML = window.HireframeSettings ? window.HireframeSettings.view() : "";
+    else if (v === "settings") { loadTasks(); box.innerHTML = window.HireframeSettings ? window.HireframeSettings.view() : ""; }
     else if (v === "activity") { loadTasks(); box.innerHTML = viewActivity(); }
     else if (v === "office") { loadTasks(); loadLines(); box.innerHTML = viewOffice(); }
     else if (v === "overview") box.innerHTML = viewOverview();
@@ -1631,10 +1631,10 @@
       state.tasksCorrupted = !!d.corrupted;
       state.tasksError = d.error || "";
       renderNav();
-      if (state.view === "activity" || state.view === "office") {
-        $("#view").innerHTML = state.view === "office" ? viewOffice() : viewActivity();
+      if (state.view === "activity" || state.view === "office" || state.view === "settings") {
+        $("#view").innerHTML = state.view === "office" ? viewOffice() : (state.view === "settings" ? (window.HireframeSettings ? window.HireframeSettings.view() : "") : viewActivity());
         if (d.running_count > 0 && !_tasksPoll) {
-          _tasksPoll = setTimeout(function () { _tasksPoll = null; if (state.view === "activity" || state.view === "office") loadTasks(); }, 3000);
+          _tasksPoll = setTimeout(function () { _tasksPoll = null; if (state.view === "activity" || state.view === "office" || state.view === "settings") loadTasks(); }, 3000);
         }
       }
     }).catch(function () {});
@@ -2510,6 +2510,7 @@
   window.HireframeCtx = {
     get lang() { return state.lang; },
     get theme() { return state.theme; },
+    get tasks() { return state.tasks || []; },
     hasToken: function () { return !!(srv.local && srv.token); },
     srvApi: srvApi,
     render: render,
