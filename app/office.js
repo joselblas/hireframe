@@ -135,7 +135,7 @@
           status: "completed",
           tagCls: "calm",
           tagLabel: tl("off.st.completed"),
-          summary: t("off.scout.top", { n: topN }),
+          summary: topN === 1 ? tl("off.scout.top1") : t("off.scout.top", { n: topN }),
           detail: tl("off.scout.top_d"),
           actions: [
             { type: "link", href: "#today", label: tl("nav.today"), cls: "btn accent sm" },
@@ -272,9 +272,10 @@
         return {
           status: "needs_attention",
           tagCls: "attn-decision",
-          tagLabel: tl("off.st.needs_attention"),
-          summary: t("off.iris.pend", { n: pend.length }),
+          tagLabel: tl("off.st.review_proposals"),
+          summary: pend.length === 1 ? tl("off.iris.pend1") : t("off.iris.pend", { n: pend.length }),
           detail: tl("off.iris.pend_d"),
+          attention: true,
           actions: [{ type: "link", href: "#inbox", label: tl("nav.inbox"), cls: "btn accent sm" }]
         };
       }
@@ -302,12 +303,15 @@
       }
       var modeLabel = tl("pm." + mode);
       if (modeLabel === "pm." + mode) modeLabel = mode;
+      var p = ctx.perspective;
       return {
         status: "completed",
         tagCls: "calm",
         tagLabel: tl("off.st.ready"),
         summary: modeLabel,
-        detail: tl("off.echo.ready_d"),
+        detail: p ? "" : tl("off.echo.loading"),
+        quote: p ? p.line : "",
+        question: p ? p.question : "",
         actions: [
           { type: "link", href: "#steady", label: tl("nav.steady"), cls: "btn ghost sm" },
           { type: "link", href: "#today", label: tl("nav.today"), cls: "btn ghost sm" }
@@ -318,14 +322,26 @@
     // piper
     var fu = ctx.followups || [];
     var rems = (s.today && Array.isArray(s.today.reminders)) ? s.today.reminders : [];
-    var totalRows = (s.rows || []).length;
+    var stObj = ctx.stats || {};
+    var totalRows = Array.isArray(stObj.rows) ? stObj.rows.length : (s.rows || []).length;
+    var interCount = Array.isArray(stObj.inter) ? stObj.inter.length : 0;
+    var pipeMetrics = [
+      { label: tl("off.piper.k.tracked"), value: totalRows },
+      { label: tl("off.piper.k.inter"), value: interCount },
+      { label: tl("off.piper.k.fu"), value: fu.length }
+    ];
     if (fu.length > 0 || rems.length > 0) {
+      var pSum = fu.length > 0
+        ? (fu.length === 1 ? tl("off.piper.fu1") : t("off.piper.fu", { n: fu.length }))
+        : (rems.length === 1 ? tl("off.piper.rem1") : t("off.piper.rem", { n: rems.length }));
       return {
         status: "needs_attention",
         tagCls: "attn-soft",
-        tagLabel: tl("off.st.needs_attention"),
-        summary: fu.length > 0 ? t("off.piper.fu", { n: fu.length }) : t("off.piper.rem", { n: rems.length }),
+        tagLabel: tl("off.st.followup_due"),
+        summary: pSum,
         detail: tl("off.piper.attn_d"),
+        attention: true,
+        metrics: pipeMetrics,
         actions: [
           { type: "link", href: "#followups", label: tl("nav.followups"), cls: "btn accent sm" },
           { type: "link", href: "#review", label: tl("nav.review"), cls: "btn ghost sm" }
@@ -336,8 +352,9 @@
       status: "idle",
       tagCls: "",
       tagLabel: tl("off.st.idle"),
-      summary: totalRows > 0 ? (es ? totalRows + " candidaturas en seguimiento" : totalRows + " tracked applications") : tl("off.piper.idle"),
+      summary: totalRows > 0 ? (totalRows === 1 ? tl("off.piper.tracked1") : t("off.piper.tracked", { n: totalRows })) : tl("off.piper.idle"),
       detail: tl("off.piper.idle_d"),
+      metrics: pipeMetrics,
       actions: [
         { type: "link", href: "#overview", label: tl("nav.overview"), cls: "btn ghost sm" },
         { type: "link", href: "#review", label: tl("nav.review"), cls: "btn ghost sm" }
@@ -424,10 +441,6 @@
       }
     }
 
-    // Selected floor highlight
-    var selAg = agentById(selectedId);
-    s += isoDiamond(selAg.gx - 0.5, selAg.gy - 0.5, 0.5, 1.4, 1.4, null, "var(--gold-fill)");
-
     // Back-Left Wall (gx = 0, gy = 0..8, h = 48)
     var wl0 = iso(0, 0, 0), wl1 = iso(0, 8, 0), wl2 = iso(0, 8, 48), wl3 = iso(0, 0, 48);
     s += svgPoly([wl0, wl1, wl2, wl3], wallL, ink);
@@ -486,36 +499,56 @@
     AGENTS.forEach(function (ag) {
       var st = agentStates[ag.id];
       var isSel = ag.id === selectedId;
-      // Station furniture
+      var cgx = ag.gx - 0.45, cgy = ag.gy + 0.55;
       items.push({
         depth: ag.gx + ag.gy,
         draw: function () {
+          // 1. Whole-workstation floor tile (interactive hit area + hover/selected highlight)
+          var tile = isoDiamond(ag.gx - 0.65, ag.gy - 0.55, 0.4, 2.0, 1.85, "transparent", isSel ? "var(--gold-fill)" : "transparent", "iso-tile");
+          // 2. Furniture + signature props
+          var furn = "";
           if (ag.id === "echo") {
-            // Reading nook: armchair + side table
-            return isoBox(ag.gx - 0.3, ag.gy - 0.3, 0, 0.9, 0.9, 5, "var(--calm)", "var(--px-desk)", "var(--px-dark)", ink) +
+            furn = isoBox(ag.gx - 0.3, ag.gy - 0.3, 0, 0.9, 0.9, 5, "var(--calm)", "var(--px-desk)", "var(--px-dark)", ink) +
               isoBox(ag.gx + 0.7, ag.gy - 0.2, 0, 0.5, 0.5, 6, "#C9A56B", "#9B6D38", "#785125", ink);
+            var bk = iso(ag.gx + 0.85, ag.gy - 0.05, 6.5);
+            furn += svgRect(bk[0] - 2, bk[1] - 1, 4, 2, "var(--surface-raised)");
+          } else {
+            var desk = isoBox(ag.gx - 0.4, ag.gy - 0.35, 0, 1.3, 0.85, 8, "#C79658", "#9B6D38", "#785125", ink);
+            var crt = isoBox(ag.gx - 0.15, ag.gy - 0.2, 8, 0.5, 0.4, 5, "var(--surface-raised)", "var(--line-strong)", "var(--px-dark)", ink);
+            var scr = iso(ag.gx - 0.05, ag.gy + 0.21, 11);
+            var scrCol = st.status === "working" ? "var(--calm)" : (st.status === "fact_check_failed" ? "var(--caution)" : "var(--px-dark)");
+            var prop = "";
+            if (ag.id === "scout") {
+              var mg = iso(ag.gx + 0.55, ag.gy + 0.1, 9);
+              prop = svgRect(mg[0], mg[1] - 2, 2, 2, "var(--gold-fill)");
+            } else if (ag.id === "iris") {
+              prop = isoBox(ag.gx + 0.45, ag.gy - 0.15, 8, 0.35, 0.35, 2, "var(--surface-raised)", "var(--line-strong)", "var(--px-dark)", ink);
+            } else if (ag.id === "milo") {
+              var lp = iso(ag.gx + 0.6, ag.gy - 0.2, 8);
+              prop = svgRect(lp[0], lp[1] - 4, 2, 4, "var(--gold-fill)") + svgRect(lp[0] - 1, lp[1] - 5, 4, 2, "var(--accent)");
+              if (st.status === "waiting_approval") {
+                prop += isoDiamond(ag.gx + 0.2, ag.gy + 0.05, 8.2, 0.4, 0.3, "var(--gold-fill)", ink);
+              } else if (st.status === "fact_check_failed") {
+                prop += isoDiamond(ag.gx + 0.2, ag.gy + 0.05, 8.2, 0.4, 0.3, "var(--caution)", ink);
+              }
+            } else if (ag.id === "piper") {
+              prop = isoBox(ag.gx + 0.45, ag.gy - 0.2, 8, 0.3, 0.3, 3, "var(--calm)", "var(--accent)", "var(--px-dark)", ink);
+            }
+            furn = desk + crt + svgRect(scr[0], scr[1], 4, 2, scrCol) + prop;
           }
-          var desk = isoBox(ag.gx - 0.4, ag.gy - 0.35, 0, 1.3, 0.85, 8, "#C79658", "#9B6D38", "#785125", ink);
-          var crt = isoBox(ag.gx - 0.15, ag.gy - 0.2, 8, 0.5, 0.4, 5, "var(--surface-raised)", "var(--line-strong)", "var(--px-dark)", ink);
-          var scr = iso(ag.gx - 0.05, ag.gy + 0.21, 11);
-          var scrCol = st.status === "working" ? "var(--calm)" : (st.status === "fact_check_failed" ? "var(--caution)" : "var(--px-dark)");
-          var prop = "";
-          if (ag.id === "milo" && st.status === "waiting_approval") {
-            prop = isoDiamond(ag.gx + 0.2, ag.gy + 0.05, 8.2, 0.4, 0.3, "var(--gold-fill)", ink);
-          }
-          return desk + crt + svgRect(scr[0], scr[1], 4, 2, scrCol) + prop;
-        }
-      });
-      // Character sprite (clickable)
-      var cgx = ag.gx - 0.45, cgy = ag.gy + 0.55;
-      items.push({
-        depth: cgx + cgy + 0.2,
-        draw: function () {
+          // 3. Character sprite
           var pos = iso(cgx, cgy, 0);
-          var cls = "iso-agent" + (isSel ? " is-selected" : "") + (st.status === "working" ? " is-working" : "");
+          var spHtml = '<g class="' + (st.status === "working" ? "is-working" : "") + '">' + spriteAt(pos[0], pos[1], ag, st) + "</g>";
+          // 4. Subtle in-room nameplate
+          var np = iso(ag.gx + 0.35, ag.gy + 0.95, 0);
+          var npW = ag.name.length * 4 + 8;
+          var plate = '<g class="iso-nameplate">' +
+            '<rect x="' + Math.round(np[0] - npW / 2) + '" y="' + Math.round(np[1] - 3) + '" width="' + npW + '" height="9" rx="1"/>' +
+            '<text class="iso-name" x="' + np[0] + '" y="' + Math.round(np[1] + 4) + '" text-anchor="middle">' + ag.name + "</text></g>";
+          var cls = "iso-station" + (isSel ? " is-selected" : "");
           var lbl = ag.name + " — " + st.tagLabel;
           return '<g class="' + cls + '" role="button" tabindex="0" data-act="office-select" data-agent="' + ag.id + '" aria-label="' + lbl.replace(/"/g, "&quot;") + '" aria-pressed="' + isSel + '">' +
-            spriteAt(pos[0], pos[1], ag, st) + "</g>";
+            tile + furn + spHtml + plate + "</g>";
         }
       });
     });
@@ -525,6 +558,26 @@
 
     var alt = tl("act.office.alt");
     return '<svg class="iso-office-svg px" viewBox="0 0 368 236" role="group" aria-label="' + alt.replace(/"/g, "&quot;") + '">' + s + "</svg>";
+  }
+
+  function countActionableItems(ctx) {
+    var s = ctx.state || {};
+    var tasks = s.tasks || [];
+    var retried = retriedSet(tasks);
+    var miloItems = tasks.filter(function (tk) {
+      if (retried[tk.id] || tk.workflow !== "prepare_application") return false;
+      if (tk.status === "paused_for_approval") return !tk.approval || tk.approval.state === "pending";
+      return tk.status === "fact_check_failed" || tk.status === "interrupted" || tk.status === "error";
+    }).length;
+    var scoutItems = tasks.filter(function (tk) {
+      if (retried[tk.id] || (tk.workflow !== "daily_scout" && tk.workflow !== "analyze_job")) return false;
+      return tk.status === "interrupted" || tk.status === "error";
+    }).length;
+    var irisItems = (s.props || []).filter(function (p) { return p.status === "pending"; }).length;
+    var fuList = ctx.followups || [];
+    var rems = (s.today && Array.isArray(s.today.reminders)) ? s.today.reminders : [];
+    var nonFuRems = rems.filter(function (r) { return r && r.kind !== "follow-up"; }).length;
+    return miloItems + scoutItems + irisItems + fuList.length + nonFuRems;
   }
 
   /* ---------- Public View ---------- */
@@ -559,20 +612,32 @@
         "</ul></div>"
       : "";
 
+    var attnCount = countActionableItems(ctx);
+    var teamSub = attnCount === 0 ? tl("off.team.quiet") : (attnCount === 1 ? tl("off.team.one") : ctx.t("off.team.many", { n: attnCount }));
+
+    var quoteHtml = selSt.quote
+      ? '<blockquote class="off-quote"><p>' + esc(selSt.quote) + "</p>" + (selSt.question ? '<p class="muted small">' + esc(selSt.question) + "</p>" : "") + "</blockquote>"
+      : "";
+    var metricsHtml = selSt.metrics
+      ? '<div class="off-stats">' + selSt.metrics.map(function (m) {
+        return '<div class="off-stat"><strong class="num">' + esc(m.value) + '</strong><span class="muted small">' + esc(m.label) + "</span></div>";
+      }).join("") + "</div>"
+      : "";
+
     var inspectorHtml = '<aside class="card c4 office-inspector" aria-live="polite">' +
       '<div class="off-insp-head">' +
       '<div class="off-insp-id">' + (portraitHtml ? '<span class="agent-px">' + portraitHtml + "</span>" : "") +
       '<div><h2>' + esc(selAg.name) + '</h2><p class="muted small">' + esc(selAg.role[es ? 1 : 0]) + "</p></div></div>" +
       '<span class="tag ' + esc(selSt.tagCls) + '">' + esc(selSt.tagLabel) + "</span>" +
       "</div>" +
-      '<p class="off-wf muted small"><code>' + esc(selAg.workflows) + "</code></p>" +
-      '<div class="off-work-box"><strong>' + esc(selSt.summary) + '</strong><p class="muted small">' + esc(selSt.detail) + "</p></div>" +
+      '<div class="off-work-box"><strong>' + esc(selSt.summary) + "</strong>" + (selSt.detail ? '<p class="muted small">' + esc(selSt.detail) + "</p>" : "") + quoteHtml + metricsHtml + "</div>" +
       '<div class="fu-actions">' + actionsHtml + "</div>" +
       recentHtml +
+      '<p class="off-wf-foot muted small"><code>' + esc(selAg.workflows) + "</code></p>" +
       "</aside>";
 
     var stageHtml = '<section class="card c8 iso-stage">' +
-      '<div class="card-head"><h2>' + esc(tl("off.room.h")) + '</h2><p>' + esc(tl("off.room.s")) + "</p></div>" +
+      '<div class="card-head"><h2>' + esc(tl("off.room.h")) + '</h2><p>' + esc(teamSub) + "</p></div>" +
       '<div class="iso-wrap">' + renderIsometricSvg(agentStates, selAg.id, s.lang, tl) + "</div>" +
       "</section>";
 

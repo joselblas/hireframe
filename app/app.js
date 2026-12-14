@@ -189,16 +189,20 @@
     "nav.activity": ["Activity", "Actividad"], "title.activity": ["What was done, and by whom.", "Qué se ha hecho, y quién."],
     "nav.office": ["Office", "Oficina"], "title.office": ["Your recruitment office.", "Tu oficina de selección."],
     "off.open": ["Open full office", "Abrir oficina completa"],
-    "off.room.h": ["Isometric workspace", "Espacio isométrico"],
-    "off.room.s": ["Each specialist reflects real tasks, drafts, proposals, and follow-ups.", "Cada especialista refleja tareas, borradores, propuestas y seguimientos reales."],
+    "off.room.h": ["Your recruitment team", "Tu equipo de selección"],
+    "off.team.quiet": ["All quiet — no items need your review.", "Todo en calma — nada requiere tu revisión."],
+    "off.team.one": ["1 item needs your review.", "1 elemento requiere tu revisión."],
+    "off.team.many": ["{n} items need your review.", "{n} elementos requieren tu revisión."],
     "off.roster.h": ["Your five specialists", "Tus cinco especialistas"],
     "off.recent": ["Recent activity", "Actividad reciente"],
     "off.st.idle": ["Idle", "En espera"], "off.st.working": ["Working", "Trabajando"], "off.st.completed": ["Completed", "Completado"],
     "off.st.ready": ["Active", "Activo"], "off.st.waiting_approval": ["Needs approval", "Requiere aprobación"],
-    "off.st.needs_attention": ["Needs attention", "Requiere atención"], "off.st.fact_check_failed": ["Fact-check failed", "Verificación fallida"],
+    "off.st.review_proposals": ["Review proposals", "Revisar propuestas"], "off.st.followup_due": ["Follow-up due", "Seguimiento pendiente"],
+    "off.st.fact_check_failed": ["Fact-check failed", "Verificación fallida"],
     "off.st.interrupted": ["Interrupted", "Interrumpido"], "off.st.failed": ["Error", "Error"],
     "off.scout.working": ["Running job discovery or analysis.", "Ejecutando búsqueda o análisis de ofertas."],
     "off.scout.interrupted": ["A discovery or analysis task was interrupted.", "Una tarea de búsqueda o análisis se interrumpió."],
+    "off.scout.top1": ["1 job shortlisted today", "1 oferta seleccionada hoy"],
     "off.scout.top": ["{n} jobs shortlisted today", "{n} ofertas seleccionadas hoy"],
     "off.scout.top_d": ["Gates checked first, then fit. Review before applying.", "Filtros comprobados primero, luego encaje. Revisa antes de enviar."],
     "off.scout.done_d": ["Latest discovery run finished cleanly.", "La última búsqueda terminó correctamente."],
@@ -213,15 +217,24 @@
     "off.milo.done_d": ["Latest CV draft completed and reviewed.", "El último borrador de CV se completó y revisó."],
     "off.milo.idle": ["Standing by for CV & vault work", "Listo para CV y portafolio"],
     "off.milo.idle_d": ["No CV draft is running or awaiting approval.", "Ningún borrador está en curso ni pendiente de aprobación."],
+    "off.iris.pend1": ["1 proposed update", "1 propuesta pendiente"],
     "off.iris.pend": ["{n} proposed updates", "{n} propuestas pendientes"],
     "off.iris.pend_d": ["Email-derived updates waiting for your review. Nothing is applied automatically.", "Actualizaciones desde tu correo esperando revisión. Nada se aplica solo."],
     "off.iris.idle": ["Inbox clear", "Bandeja al día"],
     "off.iris.idle_d": ["No pending proposals from mail sweeps.", "Sin propuestas pendientes del correo."],
     "off.echo.off": ["Perspective off", "Perspectiva desactivada"],
     "off.echo.off_d": ["Enable a mode on Steady or Today to see one grounded line a day.", "Activa un modo en Calma o Hoy para ver una frase al día."],
+    "off.echo.loading": ["Loading today's perspective line.", "Cargando la perspectiva de hoy."],
     "off.echo.ready_d": ["Providing grounded perspective matched to your search.", "Aportando perspectiva ajustada a tu búsqueda."],
+    "off.piper.fu1": ["1 follow-up due", "1 seguimiento pendiente"],
     "off.piper.fu": ["{n} follow-ups due", "{n} seguimientos pendientes"],
+    "off.piper.rem1": ["1 reminder due", "1 recordatorio pendiente"],
     "off.piper.rem": ["{n} reminders due", "{n} recordatorios pendientes"],
+    "off.piper.tracked1": ["1 tracked application", "1 candidatura en seguimiento"],
+    "off.piper.tracked": ["{n} tracked applications", "{n} candidaturas en seguimiento"],
+    "off.piper.k.tracked": ["Tracked", "Seguimiento"],
+    "off.piper.k.inter": ["Interviews", "Entrevistas"],
+    "off.piper.k.fu": ["Follow-ups", "Seguimientos"],
     "off.piper.attn_d": ["Applications waiting 21+ days or scheduled reminders.", "Candidaturas con 21+ días sin respuesta o recordatorios."],
     "off.piper.idle": ["Pipeline on track", "Seguimiento al día"],
     "off.piper.idle_d": ["Review your funnel, probabilities, and weekly progress.", "Revisa tu embudo, probabilidades y progreso semanal."],
@@ -626,7 +639,7 @@
     else if (v === "onboarding") box.innerHTML = window.HireframeOnboarding ? window.HireframeOnboarding.view() : "";
     else if (v === "settings") box.innerHTML = window.HireframeSettings ? window.HireframeSettings.view() : "";
     else if (v === "activity") { loadTasks(); box.innerHTML = viewActivity(); }
-    else if (v === "office") { loadTasks(); box.innerHTML = viewOffice(); }
+    else if (v === "office") { loadTasks(); loadLines(); box.innerHTML = viewOffice(); }
     else if (v === "overview") box.innerHTML = viewOverview();
     else if (v === "tracker") { box.innerHTML = viewTracker(); renderTableBody(); }
     else if (v === "log") { box.innerHTML = viewLog(); }
@@ -1247,7 +1260,7 @@
   function loadLines() {
     if (state.lines || loadLines.busy) return;
     loadLines.busy = true;
-    fetch("perspective-lines.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { state.lines = j; loadLines.busy = false; if (state.view === "today" || state.view === "steady") render(); }, function () { loadLines.busy = false; });
+    fetch("perspective-lines.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { state.lines = j; loadLines.busy = false; if (state.view === "today" || state.view === "steady" || state.view === "office") render(); }, function () { loadLines.busy = false; });
   }
   function dreamContext() {
     var rows = state.rows || [], now = new Date(), day = 86400000;
@@ -1760,14 +1773,14 @@
 
   function viewOffice() {
     if (!window.HireframeOffice) return "";
-    return window.HireframeOffice.view({ state: state, stats: stats(), followups: followList(), philosophyMode: persMode(), tl: tl, t: t, esc: esc });
+    return window.HireframeOffice.view({ state: state, stats: stats(), followups: followList(), philosophyMode: persMode(), perspective: persPick(), tl: tl, t: t, esc: esc });
   }
   function selectOfficeAgent(agId, triggerEl) {
     state.officeAgent = agId || "scout";
     var fromRoster = !!(triggerEl && triggerEl.classList && triggerEl.classList.contains("off-card"));
     if (state.view === "office") {
       $("#view").innerHTML = viewOffice();
-      var sel = (fromRoster ? "button.off-card" : "g.iso-agent") + '[data-agent="' + state.officeAgent + '"]';
+      var sel = (fromRoster ? "button.off-card" : "g.iso-station") + '[data-agent="' + state.officeAgent + '"]';
       var nextEl = document.querySelector(sel);
       if (nextEl) nextEl.focus({ preventScroll: true });
     }
