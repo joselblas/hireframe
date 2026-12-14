@@ -3,10 +3,10 @@
   "identifier": "default",
   "description": "Default capability for the main Hireframe window",
   "windows": ["main"],
+  "remote": {
+    "urls": ["http://127.0.0.1:*/app/*"]
+  },
   "permissions": [
-    "core:default",
-    "opener:default",
-    "updater:default",
-    "dialog:default"
+    "core:default"
   ]
 }

@@ -17,6 +17,7 @@
     addFormOpen: false,
     editProvider: null,
     testingId: "",
+    updater: { checking: false, installing: false, status: null }
   };
 
   function esc(s) {
@@ -67,6 +68,12 @@
       st.privacy = res[7];
       st.loaded = true;
       st.loading = false;
+      var invR = tauriInvoke();
+      if (invR) {
+        invR("get_update_status").then(function (u) {
+          if (u) { st.updater.status = u; window.HireframeCtx.render(); }
+        }).catch(function () {});
+      }
       window.HireframeCtx.render();
     }).catch(function () {
       st.loading = false;
@@ -88,6 +95,65 @@
     }).join("") + '</div>';
   }
 
+  function tauriInvoke() {
+    return window.__TAURI__ && window.__TAURI__.core && typeof window.__TAURI__.core.invoke === "function"
+      ? window.__TAURI__.core.invoke
+      : null;
+  }
+
+  function formatCheckedAt(raw) {
+    if (!raw) return txt("Never", "Nunca");
+    if (String(raw).indexOf("unix:") === 0) {
+      var sec = Number(String(raw).slice(5));
+      if (!isNaN(sec) && sec > 0) return new Date(sec * 1000).toLocaleString();
+    }
+    return String(raw);
+  }
+
+  function renderUpdatesSection(s) {
+    var inv = tauriInvoke();
+    var u = st.updater || {};
+    var us = u.status || {};
+    var ver = us.installed_version || s.version || "0.6.0";
+    var pill = "";
+    var msg = "";
+    if (!inv) {
+      pill = '<span class="tag">' + esc(txt("Browser mode", "Modo navegador")) + "</span>";
+      msg = txt("Desktop auto-updates are managed inside the Hireframe desktop app.", "Las actualizaciones automáticas se gestionan desde la app de escritorio de Hireframe.");
+    } else if (u.installing) {
+      pill = '<span class="tag live">' + esc(txt("Installing…", "Instalando…")) + "</span>";
+      msg = txt("Confirm installation in the dialog to download and restart.", "Confirma la instalación en el diálogo para descargar y reiniciar.");
+    } else if (u.checking) {
+      pill = '<span class="tag live">' + esc(txt("Checking…", "Buscando…")) + "</span>";
+      msg = txt("Checking GitHub Releases for signed updates.", "Buscando actualizaciones firmadas en GitHub Releases.");
+    } else if (us.state === "update_available") {
+      pill = '<span class="tag attn-decision">' + esc(txt("Update available", "Actualización disponible")) + "</span>";
+      msg = txt("Version " + (us.available_version || "") + " is ready to install.", "La versión " + (us.available_version || "") + " está lista para instalar.");
+    } else if (us.state === "up_to_date") {
+      pill = '<span class="tag calm">' + esc(txt("Up to date", "Actualizado")) + "</span>";
+      msg = txt("Hireframe " + ver + " is the latest version.", "Hireframe " + ver + " es la última versión.");
+    } else if (us.state === "error" || us.state === "unavailable") {
+      pill = '<span class="tag attn-err">' + esc(txt("Check failed", "Error al comprobar")) + "</span>";
+      msg = us.error || txt("Could not check for updates.", "No se pudo comprobar si hay actualizaciones.");
+    } else {
+      pill = '<span class="tag">' + esc(txt("Ready", "Listo")) + "</span>";
+      msg = txt("Check for signed desktop updates anytime.", "Comprueba si hay actualizaciones firmadas cuando quieras.");
+    }
+
+    var btns = inv
+      ? '<button type="button" class="btn ghost" data-act="st-check-updates"' + (u.checking || u.installing ? " disabled" : "") + ">" + esc(txt(u.checking ? "Checking…" : "Check for updates", u.checking ? "Buscando…" : "Buscar actualizaciones")) + "</button>" +
+        (us.state === "update_available" ? '<button type="button" class="btn accent" data-act="st-install-update"' + (u.installing ? " disabled" : "") + ">" + esc(txt("Install update", "Instalar actualización")) + "</button>" : "")
+      : '<a class="btn ghost" href="https://github.com/joselblas/hireframe/releases/latest" target="_blank" rel="noopener noreferrer">' + esc(txt("View releases", "Ver versiones")) + "</a>";
+
+    return '<div class="ob-subbox" id="stUpdatesBox">' +
+      '<div class="st-prov-head"><strong>' + esc(txt("Updates", "Actualizaciones")) + "</strong>" + pill + "</div>" +
+      '<div class="st-kv"><span>' + esc(txt("Installed version", "Versión instalada")) + "</span><span>" + esc(ver) + "</span></div>" +
+      '<div class="st-kv"><span>' + esc(txt("Last update check", "Última comprobación")) + "</span><span>" + esc(formatCheckedAt(us.last_checked)) + "</span></div>" +
+      '<p class="muted small">' + esc(msg) + "</p>" +
+      '<div class="fu-actions">' + btns + "</div>" +
+      "</div>";
+  }
+
   function renderGeneral() {
     var s = st.status || {};
     var ctx = window.HireframeCtx;
@@ -100,7 +166,8 @@
           '<label><span>' + esc(txt("Top shortlist size", "Tamaño de lista diaria")) + '</span><input id="stGenTopN" type="number" min="1" max="20" value="' + esc(s.top_n || 5) + '"></label>' +
         '</div>' +
         '<div class="st-kv"><span>' + esc(txt("Data folder", "Carpeta de datos")) + '</span><code>' + esc(s.data_dir || "-") + '</code></div>' +
-        '<div class="st-kv"><span>' + esc(txt("Version", "Versión")) + '</span><span>' + esc(s.version || "0.3.0") + '</span></div>' +
+        '<div class="st-kv"><span>' + esc(txt("Version", "Versión")) + '</span><span>' + esc(s.version || "0.6.0") + '</span></div>' +
+        renderUpdatesSection(s) +
         '<div class="fu-actions">' +
           '<button type="button" class="btn accent" data-act="st-save-general">' + esc(txt("Save preferences", "Guardar preferencias")) + '</button>' +
           '<button type="button" class="btn ghost" data-act="st-rerun-ob">' + esc(txt("Run onboarding again", "Repetir configuración inicial")) + '</button>' +
@@ -419,6 +486,52 @@
     if (act === "st-rerun-ob") {
       if (window.HireframeOnboarding) window.HireframeOnboarding.reset();
       location.hash = "#onboarding";
+      return true;
+    }
+    if (act === "st-check-updates") {
+      var invC = tauriInvoke();
+      if (!invC || st.updater.checking || st.updater.installing) return true;
+      st.updater.checking = true;
+      window.HireframeCtx.render();
+      invC("check_for_updates").then(function (res) {
+        st.updater.checking = false;
+        st.updater.status = res || null;
+        window.HireframeCtx.render();
+      }).catch(function (err) {
+        st.updater.checking = false;
+        var prev = st.updater.status || {};
+        st.updater.status = {
+          installed_version: prev.installed_version,
+          last_checked: prev.last_checked,
+          available_version: prev.available_version,
+          state: "error",
+          error: (err && err.message) || String(err || "Error")
+        };
+        window.HireframeCtx.render();
+      });
+      return true;
+    }
+    if (act === "st-install-update") {
+      var invI = tauriInvoke();
+      if (!invI || st.updater.installing) return true;
+      st.updater.installing = true;
+      window.HireframeCtx.render();
+      invI("install_available_update").then(function (res) {
+        st.updater.installing = false;
+        if (res) st.updater.status = res;
+        window.HireframeCtx.render();
+      }).catch(function (err) {
+        st.updater.installing = false;
+        var prev = st.updater.status || {};
+        st.updater.status = {
+          installed_version: prev.installed_version,
+          last_checked: prev.last_checked,
+          available_version: prev.available_version,
+          state: "error",
+          error: (err && err.message) || String(err || "Error")
+        };
+        window.HireframeCtx.render();
+      });
       return true;
     }
     if (act === "st-save-general") {
