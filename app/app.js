@@ -4,7 +4,7 @@
 
   var DIMS = ["domain", "skill", "level", "evidence", "terms"];
   var EXTRA = ["cv_version", "portfolio_lead", "dream", "dream_why"];
-  var APP_META = { version: "0.7.0", date: "2026-12-15" };
+  var APP_META = { version: "0.7.1", date: "2026-12-15" };
   var DIM_KEY = { domain: "dim.domain", skill: "dim.skill", level: "dim.level", evidence: "dim.evidence", terms: "dim.terms" };
   var OUTCOMES = ["", "rejected", "rejected-auto", "interview", "offer", "withdrawn", "no-response"];
   var STATUSES = ["found", "gated", "skipped", "tailored", "applied", "closed"];
@@ -178,8 +178,7 @@
     "soon.prepare.b": [["A story bank: situation, action, result, and the claim each one proves.", "Practice questions for the stage you are about to face.", "A short debrief after each interview, saved to the tracker."], ["Un banco de historias: situación, acción, resultado y qué afirmación prueba cada una.", "Preguntas de práctica para la fase que vas a afrontar.", "Un breve repaso tras cada entrevista, guardado en el seguimiento."]]
   };
   var NAV = [
-    ["grp.workspace", [["dashboard", "live"], ["workspace", "live"], ["opportunities", "live"], ["craft", "live"], ["prepare", "live"]]],
-    ["grp.ops", [["activity", "live"], ["settings", "live"]]]
+    ["grp.workspace", [["dashboard", "live"], ["workspace", "live"], ["opportunities", "live"], ["craft", "live"], ["prepare", "live"], ["activity", "live"], ["steady", "live"]]]
   ];
   var PHASE = { scout: "5", craft: "3", apply: "4", prepare: "3" };
 
@@ -428,7 +427,7 @@
     rows: [], head: [], handle: null, dirty: false, editing: null, selected: null,
     filter: "all", q: "", sortKey: "date_found", sortDir: -1, ref: new Date(), label: "",
     view: "dashboard", lang: "en", theme: "light", limit: 3, wiz: null, props: [], rev: null, craft: { by: "cv_version", pick: -1 }, fu: { open: -1, lang: "", tone: "", text: "", edited: false }, fb: null, proof: { hooks: null, vault: null, hl: "", vl: "" },
-    oppFamily: "all", oppShowClosed: false, prepTab: "interviews", prepIdx: -1, actTab: "tasks",
+    oppFamily: "all", oppShowClosed: false, oppTab: "active", prepTab: "interviews", prepIdx: -1, actTab: "tasks",
     today: null, activity: [], settings: null, lines: null, actWho: "all", dreams: [], dreamForm: false, dreamsCleared: false,
     tasks: [], tasksAttention: 0, tasksCorrupted: false, tasksError: "", openDraft: null, taskNote: "", officeAgent: "scout", pendingDraftId: null,
     wsView: (function () { try { return localStorage.getItem("jo.wsView") || "office"; } catch (e) { return "office"; } })()
@@ -499,7 +498,6 @@
     o.score = r.score === "" || isNaN(parseFloat(r.score)) ? null : parseFloat(r.score);
     o.gate = r.gate_result || "";
     o.gated = o.gate.indexOf("fail") === 0;
-    o.applied = (r.status || "") === "applied";
     o.outcome = r.outcome || "";
     o.dream = /^(1|true|yes)$/i.test(String(r.dream || "").trim());
     o.dreamWhy = r.dream_why || "";
@@ -507,13 +505,20 @@
     var vals = DIMS.map(function (d) { return parseFloat(r[d]); });
     if (vals.every(function (v) { return !isNaN(v); })) o.dims = vals;
     o.dFound = toDate(r.date_found); o.dApplied = toDate(r.date_applied); o.dOutcome = toDate(r.date_outcome);
+    o.applied = window.HireframeEligibility
+      ? window.HireframeEligibility.isAppliedRecord(o)
+      : (!!o.dApplied || /^(applied|screen|interview|offer)$/i.test((r.status || "").trim()) || /^in conversation/i.test((r.status || "").trim()));
+    var sk = (r.status || "").trim().toLowerCase();
     if (o.gated) { o.stateKey = "gated"; o.stateText = tl("st.gated") + ": " + o.gate.replace(/^fail:?/, ""); }
-    else if (o.applied && !o.outcome) { o.stateKey = "waiting"; o.stateText = tl("st.waiting"); }
-    else if (o.outcome === "interview" || o.outcome === "offer") { o.stateKey = "interview"; o.stateText = tl(o.outcome === "offer" ? "st.offer" : "st.interview"); }
-    else if (o.outcome.indexOf("rejected") === 0) { o.stateKey = "rejected"; o.stateText = tl(o.outcome === "rejected-auto" ? "st.auto" : "st.rejected"); }
+    else if (o.outcome === "interview" || o.outcome === "offer" || sk === "interview" || sk === "screen" || sk === "offer" || sk.indexOf("in conversation") === 0) {
+      o.stateKey = "interview";
+      o.stateText = (o.outcome === "offer" || sk === "offer") ? tl("st.offer") : (sk.indexOf("in conversation") === 0 ? r.status : tl("st.interview"));
+    }
+    else if (o.outcome.indexOf("rejected") === 0 || sk === "rejected") { o.stateKey = "rejected"; o.stateText = tl(o.outcome === "rejected-auto" ? "st.auto" : "st.rejected"); }
     else if (o.outcome === "no-response") { o.stateKey = "silent"; o.stateText = tl("st.silent"); }
-    else if (o.outcome === "withdrawn") { o.stateKey = "rejected"; o.stateText = tl("st.withdrawn"); }
-    else { o.stateKey = "other"; var sk = (r.status || "").toLowerCase(); o.stateText = I["st." + sk] ? tl("st." + sk) : (r.status ? r.status.charAt(0).toUpperCase() + r.status.slice(1) : tl("st.other")); }
+    else if (o.outcome === "withdrawn" || sk === "withdrawn") { o.stateKey = "rejected"; o.stateText = tl("st.withdrawn"); }
+    else if (o.applied && !o.outcome) { o.stateKey = "waiting"; o.stateText = tl("st.waiting"); }
+    else { o.stateKey = "other"; o.stateText = I["st." + sk] ? tl("st." + sk) : (r.status ? r.status.charAt(0).toUpperCase() + r.status.slice(1) : tl("st.other")); }
     return o;
   }
   function renorm() { state.rows = state.rows.map(function (r) { return normalise(r.raw); }); if (state.selected) { var i = 0; } }
@@ -570,6 +575,10 @@
       });
     });
     $("#nav").innerHTML = h;
+    var su = $("#sideUtil");
+    if (su) {
+      su.innerHTML = '<a href="#settings"' + (state.view === "settings" ? ' aria-current="page"' : "") + '>' + esc(tl("nav.settings")) + '</a>';
+    }
     $("#themeSeg").innerHTML = ["light", "dark"].map(function (m) { return '<button type="button" data-theme-set="' + m + '" aria-pressed="' + (state.theme === m) + '">' + (m === "light" ? (state.lang === "es" ? "Claro" : "Light") : (state.lang === "es" ? "Oscuro" : "Dark")) + "</button>"; }).join("");
     $("#langSeg").innerHTML = ["en", "es"].map(function (m) { return '<button type="button" data-lang-set="' + m + '" aria-pressed="' + (state.lang === m) + '">' + m.toUpperCase() + "</button>"; }).join("");
     if (window.innerWidth < 860) {
@@ -623,7 +632,10 @@
     }
     if (state.view === "dashboard" || state.view === "overview" || state.view === "tracker" || state.view === "board") {
       var more = "";
-      if (state.view === "tracker" || state.view === "board") a += '<button class="btn accent" type="button" data-act="add">' + esc(tl("btn.add")) + "</button>";
+      if (state.view === "tracker" || state.view === "board") {
+        a += '<button class="btn accent" type="button" data-act="add">' + esc(tl("btn.add")) + "</button>";
+        a += '<a class="btn ghost" href="#log">' + esc(tl("nav.log")) + "</a>";
+      }
       if (ready) a += '<button class="btn ghost" type="button" data-act="fd-refresh">' + esc(tl("fd.refresh")) + "</button>";
       else {
         a += '<button type="button" class="btn' + (state.view === "dashboard" || state.view === "overview" ? "" : " ghost") + '" data-act="pick-file" data-target="file">' + esc(tl("btn.load")) + "</button>";
@@ -635,6 +647,7 @@
     }
     if (state.view === "activity") {
       a += '<button class="btn sm accent" type="button" data-act="recipe-open" data-recipe="record_update_from_text">' + esc(state.lang === "es" ? "Registrar novedad" : "Record update") + "</button>";
+      a += '<a class="btn sm ghost" href="#log">' + esc(tl("nav.log")) + "</a>";
     }
     if (state.view === "inbox") {
       if (!ready) {
@@ -694,10 +707,16 @@
     return '<section class="card ' + cls + '"><div class="card-head"><h2>' + esc(title) + "</h2>" + (sub ? "<p>" + esc(sub) + "</p>" : "") + "</div>" + body + "</section>";
   }
 
+  function neverApplyList() {
+    var pc = state.profileCache || {};
+    return Array.isArray(pc.never_apply) ? pc.never_apply : [];
+  }
+
   function recipeCtx() {
     return {
       lang: state.lang,
       rows: state.rows,
+      neverApply: neverApplyList(),
       hasServer: !!srv.token,
       srvApi: srvApi,
       toast: toast,
@@ -707,11 +726,12 @@
 
   /* ---------- Dashboard (2.0) ---------- */
   function isClosedRow(r) {
+    if (window.HireframeEligibility) return window.HireframeEligibility.isClosedOrIneligible(r);
     if (!r) return true;
     if (r.gated || r.stateKey === "rejected" || r.stateKey === "silent") return true;
     var st = String((r.raw && r.raw.status) || r.status || "").toLowerCase();
     var out = String(r.outcome || "").toLowerCase();
-    return st === "closed" || st === "expired" || st === "withdrawn" || st === "skipped" || out === "withdrawn";
+    return st === "closed" || st === "expired" || st === "withdrawn" || st === "skipped" || st === "not eligible" || st === "gated" || out === "withdrawn";
   }
   function roleFamilyOf(roleText) {
     var low = String(roleText || "").toLowerCase();
@@ -767,19 +787,24 @@
       '<li class="b-row"><span class="b-label">' + esc(es ? "Enviadas (7d)" : "Sent (7d)") + '</span><span class="b-track"><i style="width:' + Math.min(100, wApp * 20) + '%"></i></span><span class="b-val">' + wApp + ' <small class="muted">(' + (es ? "ant: " : "prev: ") + pApp + ')</small></span></li>' +
       '<li class="b-row"><span class="b-label">' + esc(es ? "Entrevistas (7d)" : "Interviews (7d)") + '</span><span class="b-track"><i style="width:' + Math.min(100, wInt * 33) + '%"></i></span><span class="b-val">' + wInt + '</span></li>' +
       '</ul>' +
-      '<div class="primary-action-row"><button type="button" class="btn sm ghost" data-act="recipe-open" data-recipe="analyze_bottlenecks">' + esc(es ? "Analizar cuellos de botella" : "Analyse bottlenecks") + '</button></div>';
+      '<div class="primary-action-row"><button type="button" class="btn sm ghost" data-act="recipe-open" data-recipe="analyze_bottlenecks">' + esc(es ? "Analizar cuellos de botella" : "Analyse bottlenecks") + '</button>' +
+      '<a class="btn sm ghost" href="#review">' + esc(tl("nav.review")) + '</a></div>';
     h += card("c5", es ? "Actividad semanal" : "Weekly activity", es ? "Últimos 7 días frente a los 7 anteriores" : "Last 7 days vs prior 7 days", weekHtml);
 
     // E. Actions Today (single primary action per item)
     var fuDue = followList();
     var pendingProps = state.props.filter(function (p) { return p.status === "pending"; });
-    var topOpps = state.rows.filter(function (r) { return !isClosedRow(r) && !r.applied && r.score != null; })
-      .sort(function (a, b) { return b.score - a.score; }).slice(0, 3);
+    var topOpps = state.rows.filter(function (r) {
+      var ok = window.HireframeEligibility
+        ? window.HireframeEligibility.isEligibleForOpportunities(r, { showClosed: false, neverApply: neverApplyList() })
+        : !isClosedRow(r);
+      return ok && !r.applied && r.score != null;
+    }).sort(function (a, b) { return b.score - a.score; }).slice(0, 3);
     var actItems = [];
     if (pendingProps.length) {
       actItems.push('<li style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)">' +
         '<div><strong>' + esc(pendingProps.length + (es ? " propuestas pendientes de revisión" : " pending tracker proposals")) + '</strong><br><span class="muted small">' + esc(es ? "Detectadas por Iris desde tu correo" : "Detected by Iris from your inbox") + '</span></div>' +
-        '<a class="btn sm accent" href="#activity">' + esc(es ? "Revisar propuestas" : "Review proposals") + '</a></li>');
+        '<button type="button" class="btn sm accent" data-act="dash-proposals">' + esc(es ? "Revisar propuestas" : "Review proposals") + '</button></li>');
     }
     if (fuDue.length) {
       var firstFu = fuDue[0];
@@ -821,6 +846,14 @@
       : '<p class="empty">' + esc(tl("noapps")) + '</p>';
     h += card("c6", es ? "Patrones de respuesta" : "Response patterns", respTimeText, famHtml);
     h += card("c6", tl("card.sources"), tl("card.sources.s"), sourcesHTML());
+    loadLines();
+    var dashPhil = "";
+    if (window.HireframePhilosophy) {
+      var dSit = persSituation();
+      var dPhCtx = dSit === "rejections" ? "today_rejections" : dSit === "overload" ? "today_overload" : "today_steady";
+      dashPhil = window.HireframePhilosophy.render(dPhCtx, "conversational");
+    }
+    h += (dashPhil || persCard("top"));
     return h + "</div>";
   }
   function viewOverview() { return viewDashboard(); }
@@ -1098,7 +1131,13 @@
   }
   function craftCandidates() {
     var out = [];
-    state.rows.forEach(function (r, i) { if (!r.gated && !r.applied && !r.outcome && r.raw.status !== "skipped" && r.company) out.push({ r: r, i: i }); });
+    var na = neverApplyList();
+    state.rows.forEach(function (r, i) {
+      var ok = window.HireframeEligibility
+        ? window.HireframeEligibility.isEligibleForCraftSelector(r, { neverApply: na })
+        : (!r.gated && !r.applied && !r.outcome && r.raw.status !== "skipped" && r.company);
+      if (ok) out.push({ r: r, i: i });
+    });
     return out.slice(-30).reverse();
   }
   function craftPrompt(k) {
@@ -1162,10 +1201,13 @@
   }
   function visibleRows() {
     var q = state.q.toLowerCase();
+    var na = neverApplyList();
     var rows = state.rows.filter(function (r) {
-      if (state.filter === "dreams" && !r.dream) return false;
-      if (state.filter === "applied" && !r.applied) return false;
-      if (state.filter !== "all" && state.filter !== "applied" && state.filter !== "dreams" && r.stateKey !== state.filter) return false;
+      if (state.filter === "dreams") {
+        if (window.HireframeEligibility ? !window.HireframeEligibility.isEligibleForDreamFilter(r, na) : (!r.dream || isLegacyDreamWatchRow(r))) return false;
+      }
+      else if (state.filter === "applied" && !r.applied) return false;
+      else if (state.filter !== "all" && state.filter !== "applied" && state.filter !== "dreams" && r.stateKey !== state.filter) return false;
       if (q && (r.company + " " + r.role + " " + (r.notes || "") + " " + (r.source || "") + " " + (r.dreamWhy || "")).toLowerCase().indexOf(q) < 0) return false;
       return true;
     });
@@ -1480,15 +1522,32 @@
   /* ---------- Opportunities (2.0) ---------- */
   function viewOpportunities() {
     var es = state.lang === "es";
-    var allRows = state.rows.filter(function (r) { return r.company || r.role; });
-    var activeRows = state.oppShowClosed ? allRows : allRows.filter(function (r) { return !isClosedRow(r); });
+    var na = neverApplyList();
+    var tab = state.oppTab || "active";
+    var dreamCount = window.HireframeEligibility
+      ? window.HireframeEligibility.resolveDreamItems(state.rows, state.dreams, na).uniqueCount
+      : state.rows.filter(function (r) { return r.dream && !isLegacyDreamWatchRow(r); }).length;
+    var tabBar = '<div style="margin-bottom:16px"><div class="view-tabs" role="tablist">' +
+      '<button type="button" role="tab" aria-selected="' + (tab === "active") + '" data-act="opp-tab" data-tab="active">' + esc(es ? "Oportunidades activas" : "Active opportunities") + '</button>' +
+      '<button type="button" role="tab" aria-selected="' + (tab === "dreams") + '" data-act="opp-tab" data-tab="dreams">' + esc(tl("dr.title")) + (dreamCount ? " (" + dreamCount + ")" : "") + '</button>' +
+      '</div></div>';
+
+    if (tab === "dreams") {
+      return tabBar + '<div class="grid12">' + dreamsStrip() + '</div>';
+    }
+
+    var activeRows = state.rows.filter(function (r) {
+      return window.HireframeEligibility
+        ? window.HireframeEligibility.isEligibleForOpportunities(r, { showClosed: state.oppShowClosed, neverApply: na })
+        : ((r.company || r.role) && (state.oppShowClosed || !isClosedRow(r)));
+    });
     var families = {};
     activeRows.forEach(function (r) { families[roleFamilyOf(r.role)] = (families[roleFamilyOf(r.role)] || 0) + 1; });
     var famList = Object.keys(families).sort(function (a, b) { return families[b] - families[a]; });
     var filtered = state.oppFamily === "all" ? activeRows : activeRows.filter(function (r) { return roleFamilyOf(r.role) === state.oppFamily; });
     filtered = filtered.slice().sort(function (a, b) { return (b.score || 0) - (a.score || 0); });
 
-    var h = '<div class="controls" style="margin-bottom:16px">' +
+    var h = tabBar + '<div class="controls" style="margin-bottom:16px">' +
       '<div class="chips" role="group" aria-label="' + esc(es ? "Familia de rol" : "Role family") + '">' +
       '<button class="chip" type="button" data-act="opp-family" data-f="all" aria-pressed="' + (state.oppFamily === "all") + '">' + esc((es ? "Todas" : "All") + " (" + activeRows.length + ")") + '</button>' +
       famList.map(function (fm) {
@@ -1512,10 +1571,13 @@
       var fresh = r.dFound ? (days(r.dFound, state.ref) === 0 ? (es ? "Nueva hoy" : "New today") : days(r.dFound, state.ref) + "d") : "—";
       var url = (r.raw && r.raw.url) || "";
       var dimsLine = r.dims ? ("D:" + r.dims[0] + " S:" + r.dims[1] + " L:" + r.dims[2] + " E:" + r.dims[3] + " T:" + r.dims[4]) : (es ? "Sin desglose de dimensiones" : "No dimension breakdown");
+      var cta = window.HireframeEligibility
+        ? window.HireframeEligibility.primaryActionForOpportunity(r, state.lang)
+        : { act: r.applied ? "opp-view-tracker" : "opp-prepare", label: r.applied ? (es ? "Ver en Seguimiento" : "View in Tracker") : (es ? "Preparar candidatura" : "Prepare application") };
       return '<article class="opp-card">' +
         '<div class="opp-card-head">' +
           '<div><h3>' + esc(r.company) + ' · ' + esc(r.role) + '</h3>' +
-          '<p class="muted small">' + esc((r.source || "unknown") + " · " + roleFamilyOf(r.role) + " · " + fresh) + '</p></div>' +
+          '<p class="muted small">' + esc((r.source || "unknown") + " · " + roleFamilyOf(r.role) + " · " + fresh + (r.applied ? " · " + r.stateText : "")) + '</p></div>' +
           '<div style="display:flex;gap:6px;align-items:center">' +
             '<span class="status-pill ' + gateCls + '">' + esc(es ? "Filtro: " + gateText : "Gate: " + gateText) + '</span>' +
             '<span class="tag accent">' + esc(r.score != null ? r.score.toFixed(1) : "—") + '</span>' +
@@ -1526,10 +1588,10 @@
           '<div><strong>' + esc(es ? "Encaje inferido" : "Inferred fit") + '</strong><p class="muted" style="margin-top:4px">' + esc(dimsLine) + (r.notes ? " · " + esc(r.notes.slice(0, 120)) : "") + '</p></div>' +
         '</div>' +
         '<div class="primary-action-row">' +
-          '<button type="button" class="btn sm accent" data-act="opp-prepare" data-i="' + idx + '">' + esc(es ? "Preparar candidatura" : "Prepare application") + '</button>' +
+          '<button type="button" class="btn sm accent" data-act="' + esc(cta.act) + '" data-i="' + idx + '">' + esc(cta.label) + '</button>' +
           '<details class="more"><summary class="btn sm ghost">' + esc(tl("btn.more")) + '</summary><div class="more-menu">' +
             (/^https?:\/\//.test(url) ? '<a href="' + esc(url) + '" data-ext="1" target="_blank" rel="noopener noreferrer">' + esc(tl("td.open")) + '</a>' : '') +
-            '<button type="button" data-act="opp-eval" data-i="' + idx + '">' + esc(es ? "Evaluar encaje" : "Evaluate fit") + '</button>' +
+            (!r.applied ? '<button type="button" data-act="opp-eval" data-i="' + idx + '">' + esc(es ? "Evaluar encaje" : "Evaluate fit") + '</button>' : '') +
             '<button type="button" data-act="edit" data-i="' + idx + '">' + esc(tl("btn.edit")) + '</button>' +
           '</div></details>' +
         '</div>' +
@@ -1735,19 +1797,13 @@
     return /^dream:/i.test(String((r && r.source) || "")) && /^dream watch/i.test(String((r && r.notes) || ""));
   }
   function dreamsStrip() {
-    var matchedDreams = {};
-    var dreamRows = [];
-    var legacySkipped = 0;
-    state.rows.forEach(function (r) {
-      if (!r.dream) return;
-      if (isLegacyDreamWatchRow(r)) { legacySkipped++; return; }
-      var dMatch = null;
-      (state.dreams || []).forEach(function (d) {
-        if (companyMatches(d.company, r.company, d, r)) { dMatch = d; matchedDreams[state.dreams.indexOf(d)] = true; }
-      });
-      dreamRows.push({ r: r, d: dMatch });
-    });
-    var watchCos = (state.dreams || []).filter(function (_d, idx) { return !matchedDreams[idx]; });
+    var na = neverApplyList();
+    var resolved = window.HireframeEligibility
+      ? window.HireframeEligibility.resolveDreamItems(state.rows, state.dreams, na)
+      : { dreamRows: [], watchCos: state.dreams || [], legacySkipped: 0, uniqueCount: 0 };
+    var dreamRows = resolved.dreamRows;
+    var watchCos = resolved.watchCos;
+    var legacySkipped = resolved.legacySkipped;
     var cards = [];
     dreamRows.forEach(function (item) {
       var r = item.r, d = item.d, idx = state.rows.indexOf(r);
@@ -2102,16 +2158,26 @@
   }
   function actObjs(text) { return parseCSV(text).map(function (r) { var o = {}; Object.keys(r).forEach(function (k) { o[k.trim()] = String(r[k] || "").trim(); }); return o; }).filter(function (o) { return o.time || o.action; }); }
   function viewActivity() {
+    var es = state.lang === "es";
+    var tab = state.actTab || "tasks";
+    var pendProps = state.props.filter(function (p) { return p.status === "pending"; }).length;
+    var tabBar = '<div style="margin-bottom:16px"><div class="view-tabs" role="tablist">' +
+      '<button type="button" role="tab" aria-selected="' + (tab === "tasks") + '" data-act="act-tab" data-tab="tasks">' + esc(es ? "Tareas y registro" : "Tasks & Log") + '</button>' +
+      '<button type="button" role="tab" aria-selected="' + (tab === "proposals") + '" data-act="act-tab" data-tab="proposals">' + esc(es ? "Propuestas pendientes" : "Proposed Updates") + (pendProps ? " (" + pendProps + ")" : "") + '</button>' +
+      '</div></div>';
+    if (tab === "proposals") {
+      return tabBar + viewInbox();
+    }
     if (!state.activity.length && state.isSample && state.dirState !== "ready" && window.SAMPLE_ACTIVITY) state.activity = actObjs(window.SAMPLE_ACTIVITY);
     var tasksHtml = (state.dir && state.dir.server) ? renderTasksCard() : "";
     var rows = (state.activity || []).slice().reverse();
-    if (!rows.length) return '<div class="grid12">' + tasksHtml + '<section class="card c12"><p class="muted">' + esc(tl("act.none")) + "</p></section></div>";
+    if (!rows.length) return tabBar + '<div class="grid12">' + tasksHtml + '<section class="card c12"><p class="muted">' + esc(tl("act.none")) + "</p></section></div>";
     var who = {}; rows.forEach(function (r) { who[r.actor || "-"] = 1; });
     var list = state.actWho === "all" ? rows : rows.filter(function (r) { return (r.actor || "-") === state.actWho; });
     var chips = '<div class="chips" role="group" aria-label="' + esc(tl("act.th.a")) + '">' + ["all"].concat(Object.keys(who)).map(function (w) { return '<button type="button" class="chip" data-act="act-who" data-w="' + esc(w) + '" aria-pressed="' + (state.actWho === w) + '">' + esc(w === "all" ? tl("act.all") : w) + "</button>"; }).join("") + "</div>";
     var tb = '<div class="table-wrap"><table class="craft-table"><caption class="sr">' + esc(tl("title.activity")) + "</caption><thead><tr><th>" + ["act.th.t", "act.th.a", "act.th.x", "act.th.d", "act.th.f"].map(function (k) { return esc(tl(k)); }).join("</th><th>") + "</th></tr></thead><tbody>" +
       list.slice(0, 300).map(function (r) { return "<tr><td>" + esc(r.time) + "</td><td>" + (window.HFAgents ? HFAgents.portrait(r.actor, 3) : "") + esc(r.actor) + "</td><td>" + esc(r.action) + "</td><td>" + esc(r.detail) + "</td><td>" + esc(r.file) + "</td></tr>"; }).join("") + "</tbody></table></div>";
-    return '<div class="grid12">' + tasksHtml + '<section class="card c12"><div class="card-head"><h2>' + esc(tl("act.audit.h")) + '</h2></div>' + chips + '<p class="muted small" style="margin:12px 0">' + esc(t("act.count", { n: list.length })) + "</p>" + tb + "</section></div>";
+    return tabBar + '<div class="grid12">' + tasksHtml + '<section class="card c12"><div class="card-head"><h2>' + esc(tl("act.audit.h")) + '</h2></div>' + chips + '<p class="muted small" style="margin:12px 0">' + esc(t("act.count", { n: list.length })) + "</p>" + tb + "</section></div>";
   }
 
   function viewOffice() {
@@ -2557,8 +2623,7 @@
     state.dir.getFileHandle("tracker.csv", { create: true }).then(function (h) { return writeTo(h, head); }).then(function () { toast(t("toast.created", { d: state.dirName })); return scanFolder(true); }).catch(function (e) { toast(e.message); });
   }
   function autoScan() { if (state.dirState === "ready" && !document.hidden) scanFolder(false); }
-  function renderFolder() {
-    var el = $("#folder"); if (!el) return;
+  function folderHtml() {
     var h = '<p class="label">' + esc(tl("fd.title")) + "</p>";
     if (state.dirState === "ready") {
       h += '<p class="fd-name"><span class="dot"></span><span>' + esc(state.dirName) + "</span></p><ul class=\"fd-files\">";
@@ -2582,15 +2647,22 @@
     } else {
       h += '<p class="fd-note">' + esc(tl("fd.nobrowser")) + "</p>";
     }
-    el.innerHTML = h;
+    return h;
+  }
+  function renderFolder() {
+    var el = $("#settingsFolderHost") || $("#folder");
+    if (!el) return;
+    el.innerHTML = folderHtml();
   }
 
   /* ---------- Events ---------- */
   function route() {
-    var v = (location.hash || "#dashboard").slice(1), ok = ["dashboard", "opportunities", "today", "activity", "office", "overview", "tracker", "board", "log", "inbox", "review", "followups", "steady", "craft", "proof", "prepare", "settings", "onboarding", "about"];
+    var v = (location.hash || "#dashboard").slice(1), ok = ["dashboard", "opportunities", "today", "activity", "office", "overview", "tracker", "board", "log", "inbox", "review", "followups", "steady", "craft", "proof", "prepare", "settings", "onboarding", "about", "dreams"];
     if (v === "scout" || v === "apply") v = "opportunities";
     if (v === "overview") v = "dashboard";
     if (v === "today") v = "opportunities";
+    if (v === "dreams") { v = "opportunities"; state.oppTab = "dreams"; }
+    if (v === "inbox") { v = "activity"; state.actTab = "proposals"; }
     if (v === "followups") { v = "prepare"; state.prepTab = "followups"; }
     if (v === "workspace") v = (state.wsView === "tracker" || state.wsView === "board") ? state.wsView : "office";
     state.view = ok.indexOf(v) >= 0 ? v : "dashboard";
@@ -2791,6 +2863,16 @@
     }
     else if (act === "opp-family") { state.oppFamily = el.dataset.f || "all"; render(); }
     else if (act === "opp-closed") { state.oppShowClosed = !state.oppShowClosed; render(); }
+    else if (act === "opp-tab") { state.oppTab = el.dataset.tab || "active"; render(); }
+    else if (act === "act-tab") { state.actTab = el.dataset.tab || "tasks"; render(); }
+    else if (act === "dash-proposals") { state.actTab = "proposals"; location.hash = "#activity"; }
+    else if (act === "opp-view-tracker") {
+      var vr = state.rows[i];
+      state.q = vr ? (vr.company || "") : "";
+      state.wsView = "tracker";
+      store("jo.wsView", "tracker");
+      location.hash = "#tracker";
+    }
     else if (act === "opp-prepare" || act === "opp-eval") {
       var orow = state.rows[i];
       var opre = orow ? { opportunity: { company: orow.company, role: orow.role, url: (orow.raw && orow.raw.url) || "", notes: orow.notes || "" } } : {};
@@ -2980,5 +3062,6 @@
     },
     persMode: persMode,
     persAvoid: persAvoid,
+    folderHtml: folderHtml,
   };
 })();

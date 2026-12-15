@@ -2,6 +2,16 @@
 
 All notable changes to hireframe. Dates are when the release commit was made. A version is only "published" once its GitHub Release exists with desktop builds; until then it is tagged in Git only.
 
+## 0.7.1 - Product Continuity & Regression Fixes (2026-12-15)
+
+- **Canonical Application-State & State-Aware CTAs.** Added `app/eligibility.js` (`isAppliedRecord`, `primaryActionForOpportunity`) and aligned `normalise()` (`app/app.js`) and `_run_pipeline_analytics()` (`scripts/recipes.py`) so records with populated `date_applied` or later statuses (`applied`, `screen`, `interview`, `in conversation*`, `offer`) are recognized as applied while preserving terminal outcomes (`rejected`, `withdrawn`, `no-response`). Already-applied opportunities in **Opportunities** no longer show `Prepare application` and instead offer `Prepare follow-up`, `Prepare interview`, or `View in Tracker`.
+- **Shared Eligibility & Exclusion Policies.** Unified `isLegacyDreamWatchRow`, `isClosedOrIneligible` (including `not eligible` and `gated`), and `never_apply` matching (`companyMatches`, including `NN/g` ↔ `Nielsen Norman Group (NN/G)`) across Tracker/Board Dreams filter, Dream Jobs, Opportunities, CV/Portfolio case-study selector (`craftCandidates`), and Recipe opportunity selectors (`app/recipes.js`) without deleting historical records.
+- **Dream Jobs Restoration & Deduplication.** Restored `dreamsStrip()` inside a dedicated **Dream Jobs** tab in **Opportunities** (`#dreams` alias) and added `resolveDreamItems()` so the tab badge and rendered Dream Jobs list deduplicate companies appearing in both `tracker.csv` (`dream=1`) and `dreams.csv`.
+- **Philosophy / Steady & Proposed Updates.** Restored **Steady** (`#steady`) to main navigation, restored the calm Philosophy reflection block on **Dashboard**, and restored **Proposed Updates** (`viewInbox()`) inside **Activity & Proposals** (`Tasks & Log | Proposed Updates` tabs, `#inbox` alias, and Dashboard `Review proposals` link) with mandatory user approval.
+- **Navigation & Settings Improvements.** Aligned main navigation to 7 destinations (`Dashboard`, `Workspace`, `Opportunities`, `CV & Portfolio`, `Interviews & Follow-ups`, `Activity & Proposals`, `Steady`), visually separated **Settings** at the bottom of the sidebar (`#sideUtil`), relocated `Your folder` from the sidebar into **Settings → General**, and added discoverable links for `Weekly review`, `Proof`, `Log an update`, and `About`.
+- **Regression Tests.** Added `tests/test_frontend_continuity.js` (14 continuity tests) alongside existing Python (138) and Rust (6) suites.
+- **Known Limitations & Unverified Scope.** Windows 10/11 runtime has not been manually verified. Live end-to-end browser verification of the `Accept all` proposal button and canonical `proposals.csv` (`kind=outcome, outcome=interview`) transition was not executed (inspected in code only).
+
 ## 0.7.0 - Integrated Workspace, Guided Recipes & Board (2026-12-15)
 
 - **Workspace & Navigation.** Consolidated navigation into **Workspace** (`Dashboard`, `Workspace`, `Opportunities`, `CV & Portfolio`, `Interviews & Follow-ups`) and **Operations** (`Activity & Proposals`, `Settings`), preserving legacy hash aliases. Added an accessible 3-way **Office | Tracker | Board** view switcher sharing `state.rows`, `state.filter`, and `#q` search without duplicating data.
