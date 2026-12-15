@@ -52,6 +52,7 @@ import hfcore  # noqa: E402
 import hireframe  # noqa: E402
 import profile_store  # noqa: E402
 import providers  # noqa: E402
+import recipes  # noqa: E402
 import router  # noqa: E402
 import secrets_store  # noqa: E402
 import task_store  # noqa: E402
@@ -312,7 +313,7 @@ class Handler(BaseHTTPRequestHandler):
             prov = providers.list_providers()
             dp = next((p for p in prov["providers"] if p["id"] == prov.get("default_provider_id")), None)
             return self.send_json(200, {
-                "version": "0.6.3",
+                "version": "0.7.0",
                 "data_dir": str(data),
                 "onboarding_completed": bool(sjson.get("onboarding_completed", False)),
                 "profile_configured": profile_store.is_profile_configured(data),
@@ -435,6 +436,19 @@ class Handler(BaseHTTPRequestHandler):
                 item["last_tested"] = (reg_match or {}).get("last_tested") or ""
                 item["cli_tested_ok"] = bool(reg_match and reg_match.get("last_status") == "ok")
                 item["auth_verified"] = False
+                cfg = hfcore.read_config()
+                privacy = (cfg.get("PRIVACY") or "local-only").strip().lower()
+                installed = bool(a.get("installed"))
+                tested = bool((reg_match or {}).get("last_tested"))
+                working = bool(item["cli_tested_ok"] and item["supported_by_runner"] and item["configured"])
+                available = bool(installed and item["supported_by_runner"] and (privacy != "local-only" or a.get("is_local")))
+                item["status_honest"] = {
+                    "installed": installed,
+                    "authenticated": None,
+                    "available": available,
+                    "tested": tested,
+                    "working": working,
+                }
                 agents_out.append(item)
             return self.send_json(200, {
                 "browsers": hireframe.browsers(),
@@ -664,6 +678,34 @@ class Handler(BaseHTTPRequestHandler):
             hfcore.write_config(cfg)
             self._save_settings_json(sjson)
             return self.send_json(200, {"ok": True})
+
+        if rest == "recipes" and method == "GET":
+            out = recipes.list_recipes()
+            out["providers"] = providers.list_providers()
+            return self.send_json(200, out)
+
+        if rest == "recipes/run" and method == "POST":
+            body = self.read_json()
+            if body is None:
+                return self.send(400, "Bad body")
+            res = recipes.run_recipe(
+                data,
+                str(body.get("recipe_id") or ""),
+                params=body.get("params") or {},
+                provider_id=body.get("provider_id"),
+            )
+            return self.send_json(200 if res.get("ok") else 400, res)
+
+        if rest == "recipes/apply" and method == "POST":
+            body = self.read_json()
+            if body is None:
+                return self.send(400, "Bad body")
+            res = recipes.apply_recipe_proposals(
+                data,
+                str(body.get("recipe_id") or ""),
+                body.get("approved_items") or [],
+            )
+            return self.send_json(200 if res.get("ok") else 400, res)
 
         return None
 

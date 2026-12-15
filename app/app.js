@@ -4,7 +4,7 @@
 
   var DIMS = ["domain", "skill", "level", "evidence", "terms"];
   var EXTRA = ["cv_version", "portfolio_lead", "dream", "dream_why"];
-  var APP_META = { version: "0.6.3", date: "2026-12-14" };
+  var APP_META = { version: "0.7.0", date: "2026-12-15" };
   var DIM_KEY = { domain: "dim.domain", skill: "dim.skill", level: "dim.level", evidence: "dim.evidence", terms: "dim.terms" };
   var OUTCOMES = ["", "rejected", "rejected-auto", "interview", "offer", "withdrawn", "no-response"];
   var STATUSES = ["found", "gated", "skipped", "tailored", "applied", "closed"];
@@ -178,19 +178,23 @@
     "soon.prepare.b": [["A story bank: situation, action, result, and the claim each one proves.", "Practice questions for the stage you are about to face.", "A short debrief after each interview, saved to the tracker."], ["Un banco de historias: situación, acción, resultado y qué afirmación prueba cada una.", "Preguntas de práctica para la fase que vas a afrontar.", "Un breve repaso tras cada entrevista, guardado en el seguimiento."]]
   };
   var NAV = [
-    ["grp.daily", [["today", "live"], ["workspace", "live"], ["activity", "live"], ["inbox", "live"], ["followups", "live"]]],
-    ["grp.tools", [["overview", "live"], ["log", "live"], ["craft", "live"], ["proof", "live"], ["review", "live"], ["steady", "preview"], ["prepare", "soon"]]],
-    ["grp.app", [["settings", "live"], ["about", "live"]]]
+    ["grp.workspace", [["dashboard", "live"], ["workspace", "live"], ["opportunities", "live"], ["craft", "live"], ["prepare", "live"]]],
+    ["grp.ops", [["activity", "live"], ["settings", "live"]]]
   ];
   var PHASE = { scout: "5", craft: "3", apply: "4", prepare: "3" };
 
 
   var I2 = {
-    "nav.today": ["Today", "Hoy"], "title.today": ["Ready to send today.", "Listo para enviar hoy."],
-    "nav.activity": ["Activity", "Actividad"], "title.activity": ["What was done, and by whom.", "Qué se ha hecho, y quién."],
+    "grp.workspace": ["Workspace", "Espacio"], "grp.ops": ["Operations", "Operaciones"],
+    "nav.dashboard": ["Dashboard", "Panel"], "title.dashboard": ["Search overview & actions.", "Resumen y próximas acciones."],
+    "nav.workspace": ["Workspace", "Espacio"],
+    "nav.board": ["Board", "Tablero"], "title.board": ["Pipeline board.", "Tablero del embudo."],
+    "nav.opportunities": ["Opportunities", "Oportunidades"], "title.opportunities": ["Active opportunities.", "Oportunidades activas."],
+    "nav.prepare": ["Interviews & Follow-ups", "Entrevistas y Seguimientos"], "title.prepare": ["Interviews and follow-ups.", "Entrevistas y seguimientos."],
+    "nav.activity": ["Activity & Proposals", "Actividad y Propuestas"], "title.activity": ["Tasks, proposals, and log.", "Tareas, propuestas y registro."],
+    "nav.today": ["Opportunities", "Oportunidades"], "title.today": ["Active opportunities.", "Oportunidades activas."],
     "nav.office": ["Office", "Oficina"], "title.office": ["Your recruitment office.", "Tu oficina de selección."],
     "grp.daily": ["Daily", "Diario"], "grp.tools": ["Tools", "Herramientas"], "grp.app": ["App", "Aplicación"],
-    "nav.workspace": ["Workspace", "Espacio"],
     "nav.about": ["About", "Acerca de"], "title.about": ["About Hireframe.", "Acerca de Hireframe."],
     "ws.switch": ["Workspace view", "Vista del espacio"],
     "off.open": ["Open full office", "Abrir oficina completa"],
@@ -423,7 +427,8 @@
   var state = {
     rows: [], head: [], handle: null, dirty: false, editing: null, selected: null,
     filter: "all", q: "", sortKey: "date_found", sortDir: -1, ref: new Date(), label: "",
-    view: "overview", lang: "en", theme: "light", limit: 3, wiz: null, props: [], rev: null, craft: { by: "cv_version", pick: -1 }, fu: { open: -1, lang: "", tone: "", text: "", edited: false }, fb: null, proof: { hooks: null, vault: null, hl: "", vl: "" },
+    view: "dashboard", lang: "en", theme: "light", limit: 3, wiz: null, props: [], rev: null, craft: { by: "cv_version", pick: -1 }, fu: { open: -1, lang: "", tone: "", text: "", edited: false }, fb: null, proof: { hooks: null, vault: null, hl: "", vl: "" },
+    oppFamily: "all", oppShowClosed: false, prepTab: "interviews", prepIdx: -1, actTab: "tasks",
     today: null, activity: [], settings: null, lines: null, actWho: "all", dreams: [], dreamForm: false, dreamsCleared: false,
     tasks: [], tasksAttention: 0, tasksCorrupted: false, tasksError: "", openDraft: null, taskNote: "", officeAgent: "scout", pendingDraftId: null,
     wsView: (function () { try { return localStorage.getItem("jo.wsView") || "office"; } catch (e) { return "office"; } })()
@@ -557,10 +562,10 @@
       g[1].forEach(function (it) {
         var id = it[0];
         var isWs = id === "workspace";
-        var href = isWs ? ("#" + (state.wsView === "tracker" ? "tracker" : "office")) : ("#" + id);
-        var active = isWs ? (state.view === "office" || state.view === "tracker") : (state.view === id);
-        var pend = id === "inbox" ? state.props.filter(function (p) { return p.status === "pending"; }).length : id === "followups" ? followList().length : id === "activity" ? (state.tasksAttention || 0) : 0;
-        var tag = pend ? '<span class="tag accent">' + pend + "</span>" : it[1] === "soon" ? '<span class="tag">' + esc(tl("tag.soon")) + "</span>" : it[1] === "preview" ? '<span class="tag calm">' + esc(tl("tag.preview")) + "</span>" : "";
+        var href = isWs ? ("#" + (state.wsView === "tracker" ? "tracker" : state.wsView === "board" ? "board" : "office")) : ("#" + id);
+        var active = isWs ? (state.view === "office" || state.view === "tracker" || state.view === "board") : (state.view === id || (id === "dashboard" && state.view === "overview") || (id === "opportunities" && state.view === "today"));
+        var pend = id === "activity" ? ((state.tasksAttention || 0) + state.props.filter(function (p) { return p.status === "pending"; }).length) : id === "prepare" ? followList().length : 0;
+        var tag = pend ? '<span class="tag accent">' + pend + "</span>" : "";
         h += '<a href="' + href + '"' + (active ? ' aria-current="page"' : "") + ">" + esc(tl("nav." + id)) + tag + "</a>";
       });
     });
@@ -609,23 +614,27 @@
     }
     var a = "";
     var ready = state.dirState === "ready";
-    if (state.view === "office" || state.view === "tracker") {
+    if (state.view === "office" || state.view === "tracker" || state.view === "board") {
       a += '<div class="seg ws-switch" role="group" aria-label="' + esc(tl("ws.switch")) + '">' +
         '<button type="button" data-act="ws-switch" data-ws="office" aria-pressed="' + (state.view === "office") + '">' + esc(tl("nav.office")) + '</button>' +
         '<button type="button" data-act="ws-switch" data-ws="tracker" aria-pressed="' + (state.view === "tracker") + '">' + esc(tl("nav.tracker")) + '</button>' +
+        '<button type="button" data-act="ws-switch" data-ws="board" aria-pressed="' + (state.view === "board") + '">' + esc(tl("nav.board")) + '</button>' +
         "</div>";
     }
-    if (state.view === "overview" || state.view === "tracker") {
+    if (state.view === "dashboard" || state.view === "overview" || state.view === "tracker" || state.view === "board") {
       var more = "";
-      if (state.view === "tracker") a += '<button class="btn accent" type="button" data-act="add">' + esc(tl("btn.add")) + "</button>";
+      if (state.view === "tracker" || state.view === "board") a += '<button class="btn accent" type="button" data-act="add">' + esc(tl("btn.add")) + "</button>";
       if (ready) a += '<button class="btn ghost" type="button" data-act="fd-refresh">' + esc(tl("fd.refresh")) + "</button>";
       else {
-        a += '<button type="button" class="btn' + (state.view === "overview" ? "" : " ghost") + '" data-act="pick-file" data-target="file">' + esc(tl("btn.load")) + "</button>";
+        a += '<button type="button" class="btn' + (state.view === "dashboard" || state.view === "overview" ? "" : " ghost") + '" data-act="pick-file" data-target="file">' + esc(tl("btn.load")) + "</button>";
         more += '<button class="btn ghost" type="button" data-act="sample">' + esc(tl("btn.sample")) + "</button>";
         more += '<button class="btn ghost" type="button" data-act="download">' + esc(tl("btn.download")) + "</button>";
         if (!canDir && window.showOpenFilePicker) more += '<button class="btn ghost" type="button" data-act="open">' + esc(tl("btn.open")) + "</button>";
         a += '<details class="more"><summary class="btn ghost">' + esc(tl("btn.more")) + '</summary><div class="more-menu">' + more + "</div></details>";
       }
+    }
+    if (state.view === "activity") {
+      a += '<button class="btn sm accent" type="button" data-act="recipe-open" data-recipe="record_update_from_text">' + esc(state.lang === "es" ? "Registrar novedad" : "Record update") + "</button>";
     }
     if (state.view === "inbox") {
       if (!ready) {
@@ -649,25 +658,28 @@
   function setBadge(n) { return n; }
 
   function render() {
+    if (window.HireframeRecipes) window.HireframeRecipes.ensureLoaded(recipeCtx());
     renderNav(); renderTop();
     var v = state.view, box = $("#view");
     try {
-      if (v === "today") box.innerHTML = viewToday();
+      if (v === "dashboard" || v === "overview") box.innerHTML = viewDashboard();
+      else if (v === "opportunities" || v === "today") box.innerHTML = viewOpportunities();
       else if (v === "onboarding") box.innerHTML = window.HireframeOnboarding ? window.HireframeOnboarding.view() : "";
       else if (v === "settings") { loadTasks(); box.innerHTML = window.HireframeSettings ? window.HireframeSettings.view() : ""; }
       else if (v === "activity") { loadTasks(); box.innerHTML = viewActivity(); }
       else if (v === "office") { loadTasks(); loadLines(); box.innerHTML = viewOffice(); }
-      else if (v === "overview") box.innerHTML = viewOverview();
       else if (v === "tracker") { box.innerHTML = viewTracker(); renderTableBody(); }
+      else if (v === "board") { box.innerHTML = viewBoard(); }
       else if (v === "log") { box.innerHTML = viewLog(); }
       else if (v === "inbox") box.innerHTML = viewInbox();
       else if (v === "review") box.innerHTML = viewReview();
       else if (v === "followups") box.innerHTML = viewFollowups();
+      else if (v === "prepare") { box.innerHTML = viewPrepare(); }
       else if (v === "craft") box.innerHTML = viewCraft();
       else if (v === "proof") box.innerHTML = viewProof();
       else if (v === "steady") box.innerHTML = viewSteady();
       else if (v === "about") box.innerHTML = viewAbout();
-      else box.innerHTML = viewSoon(v);
+      else box.innerHTML = viewDashboard();
     } catch (err) {
       box.innerHTML = '<section class="card c12"><h2>' + esc(state.lang === "es" ? "No se pudo cargar esta vista" : "Could not render this view") + '</h2><p class="muted">' + esc(err && err.message ? err.message : String(err)) + "</p></section>";
     }
@@ -682,22 +694,136 @@
     return '<section class="card ' + cls + '"><div class="card-head"><h2>' + esc(title) + "</h2>" + (sub ? "<p>" + esc(sub) + "</p>" : "") + "</div>" + body + "</section>";
   }
 
-  /* ---------- Overview ---------- */
-  function viewOverview() {
+  function recipeCtx() {
+    return {
+      lang: state.lang,
+      rows: state.rows,
+      hasServer: !!srv.token,
+      srvApi: srvApi,
+      toast: toast,
+      onApplied: function () { if (srv.token) scanFolder(true); else render(); }
+    };
+  }
+
+  /* ---------- Dashboard (2.0) ---------- */
+  function isClosedRow(r) {
+    if (!r) return true;
+    if (r.gated || r.stateKey === "rejected" || r.stateKey === "silent") return true;
+    var st = String((r.raw && r.raw.status) || r.status || "").toLowerCase();
+    var out = String(r.outcome || "").toLowerCase();
+    return st === "closed" || st === "expired" || st === "withdrawn" || st === "skipped" || out === "withdrawn";
+  }
+  function roleFamilyOf(roleText) {
+    var low = String(roleText || "").toLowerCase();
+    if (/design\s*system|ui\s*engineer|design\s*ops/.test(low)) return "Design Systems";
+    if (/product\s*design|ux\/ui|ui\/ux|ux\s*design|interaction/.test(low)) return "Product / UX Design";
+    if (/research|uxr/.test(low)) return "User Research";
+    if (/front.?end|react|typescript|web\s*dev/.test(low)) return "Frontend / UI Eng";
+    if (/lead|head|director|principal|staff|manager/.test(low)) return "Design Leadership";
+    return "Other";
+  }
+  function viewDashboard() {
     var s = stats();
-    var k = [[s.rows.length, "kpi.logged", ""], [s.gated.length, "kpi.gated", ""], [s.applied.length, "kpi.applied", ""], [pct(s.heard.length, s.applied.length), "kpi.heard", ""], [s.inter.length, "kpi.inter", "accent"]];
-    var h = welcomeHTML() + '<div class="grid12"><div class="c12"><div class="kpis">' + k.map(function (i) {
-      return '<div class="card kpi ' + i[2] + '"><div class="n">' + esc(i[0]) + '</div><div class="label">' + esc(tl(i[1])) + "</div></div>";
+    var es = state.lang === "es";
+    var nApp = s.applied.length;
+    var nResp = s.heard.length;
+    var nInt = s.inter.length;
+    var nOff = s.rows.filter(function (r) {
+      return String((r.raw && r.raw.status) || "").toLowerCase() === "offer" || String(r.outcome || "").toLowerCase() === "offer";
+    }).length;
+    var respRate = nApp ? (Math.round(1000 * nResp / nApp) / 10) + "% (" + nResp + "/" + nApp + ")" : "—";
+    var intRate = nResp ? (Math.round(1000 * nInt / nResp) / 10) + "% (" + nInt + "/" + nResp + ")" : "—";
+
+    var kpis = [
+      [nApp, es ? "Candidaturas enviadas" : "Applications sent", ""],
+      [nResp, (es ? "Respuestas · " : "Responses · ") + respRate, ""],
+      [nInt, (es ? "Entrevistas · " : "Interviews · ") + intRate, "accent"],
+      [nOff, es ? "Ofertas" : "Offers", ""]
+    ];
+    var h = welcomeHTML() + '<div class="grid12"><div class="c12"><div class="kpis">' + kpis.map(function (i) {
+      return '<div class="card kpi ' + i[2] + '"><div class="n">' + esc(i[0]) + '</div><div class="label">' + esc(i[1]) + "</div></div>";
     }).join("") + "</div></div>";
-    h += card("c7", tl("card.funnel"), tl("card.funnel.s"), funnelHTML(s));
-    h += '<div class="c5">' + oddsCard(s) + "</div>";
-    h += card("c12", tl("card.fit"), tl("card.fit.s"), fitHTML());
-    h += card("c8", tl("card.swarm"), tl("card.swarm.s"), swarmHTML());
-    h += card("c4", tl("card.waiting"), tl("card.waiting.s"), waitingHTML());
-    h += card("c6", tl("card.gates"), tl("card.gates.s"), gatesHTML());
+
+    // B. Pipeline health & bottleneck
+    var bottleneck = nApp === 0
+      ? (es ? "Aún no hay candidaturas registradas." : "No applied roles logged yet.")
+      : (nResp / nApp < 0.15)
+        ? (es ? "Cuello de botella principal: candidatura → respuesta (" + nResp + "/" + nApp + "). Revisa enfoque de rol y CV." : "Primary bottleneck: application to response (" + nResp + "/" + nApp + "). Review role fit and CV clarity.")
+        : (nResp > 0 && nInt / nResp < 0.25)
+          ? (es ? "Cuello de botella principal: respuesta → entrevista (" + nInt + "/" + nResp + ")." : "Primary bottleneck: response to interview (" + nInt + "/" + nResp + ").")
+          : (es ? "Conversión equilibrada para el tamaño de muestra actual." : "Pipeline conversions are balanced for the current sample size.");
+    var pipeBody = funnelHTML(s) + '<p class="callout info" style="margin-top:12px"><i>!</i><span>' + esc(bottleneck) + "</span></p>";
+    h += card("c7", es ? "Salud del embudo" : "Pipeline health", es ? "Tasas con denominadores reales" : "Stage conversion with real denominators", pipeBody);
+
+    // C. Weekly activity (last 7 days vs prior 7 days)
+    var nowMs = state.ref.getTime(), dayMs = 86400000;
+    function inWindow(d, a, b) { if (!d) return false; var diff = (nowMs - d.getTime()) / dayMs; return diff >= a && diff < b; }
+    var wFound = state.rows.filter(function (r) { return inWindow(r.dFound, 0, 7); }).length;
+    var wApp = state.rows.filter(function (r) { return inWindow(r.dApplied, 0, 7); }).length;
+    var pApp = state.rows.filter(function (r) { return inWindow(r.dApplied, 7, 14); }).length;
+    var wInt = state.rows.filter(function (r) { return r.stateKey === "interview" && inWindow(r.dOutcome || r.dApplied, 0, 7); }).length;
+    var weekHtml = '<ul class="bars">' +
+      '<li class="b-row"><span class="b-label">' + esc(es ? "Encontradas (7d)" : "Found (7d)") + '</span><span class="b-track"><i style="width:' + Math.min(100, wFound * 10) + '%"></i></span><span class="b-val">' + wFound + '</span></li>' +
+      '<li class="b-row"><span class="b-label">' + esc(es ? "Enviadas (7d)" : "Sent (7d)") + '</span><span class="b-track"><i style="width:' + Math.min(100, wApp * 20) + '%"></i></span><span class="b-val">' + wApp + ' <small class="muted">(' + (es ? "ant: " : "prev: ") + pApp + ')</small></span></li>' +
+      '<li class="b-row"><span class="b-label">' + esc(es ? "Entrevistas (7d)" : "Interviews (7d)") + '</span><span class="b-track"><i style="width:' + Math.min(100, wInt * 33) + '%"></i></span><span class="b-val">' + wInt + '</span></li>' +
+      '</ul>' +
+      '<div class="primary-action-row"><button type="button" class="btn sm ghost" data-act="recipe-open" data-recipe="analyze_bottlenecks">' + esc(es ? "Analizar cuellos de botella" : "Analyse bottlenecks") + '</button></div>';
+    h += card("c5", es ? "Actividad semanal" : "Weekly activity", es ? "Últimos 7 días frente a los 7 anteriores" : "Last 7 days vs prior 7 days", weekHtml);
+
+    // E. Actions Today (single primary action per item)
+    var fuDue = followList();
+    var pendingProps = state.props.filter(function (p) { return p.status === "pending"; });
+    var topOpps = state.rows.filter(function (r) { return !isClosedRow(r) && !r.applied && r.score != null; })
+      .sort(function (a, b) { return b.score - a.score; }).slice(0, 3);
+    var actItems = [];
+    if (pendingProps.length) {
+      actItems.push('<li style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)">' +
+        '<div><strong>' + esc(pendingProps.length + (es ? " propuestas pendientes de revisión" : " pending tracker proposals")) + '</strong><br><span class="muted small">' + esc(es ? "Detectadas por Iris desde tu correo" : "Detected by Iris from your inbox") + '</span></div>' +
+        '<a class="btn sm accent" href="#activity">' + esc(es ? "Revisar propuestas" : "Review proposals") + '</a></li>');
+    }
+    if (fuDue.length) {
+      var firstFu = fuDue[0];
+      actItems.push('<li style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)">' +
+        '<div><strong>' + esc(fuDue.length + (es ? " seguimientos pendientes (21+ días)" : " follow-ups due (21+ days)")) + '</strong><br><span class="muted small">' + esc((es ? "Más antiguo: " : "Oldest: ") + firstFu.r.company + " · " + firstFu.d + "d") + '</span></div>' +
+        '<a class="btn sm accent" href="#prepare">' + esc(es ? "Redactar seguimiento" : "Draft follow-up") + '</a></li>');
+    }
+    topOpps.forEach(function (r) {
+      var idx = state.rows.indexOf(r);
+      actItems.push('<li style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)">' +
+        '<div><strong>' + esc(r.company + " · " + r.role) + '</strong><br><span class="muted small">' + esc((es ? "Encaje " : "Fit ") + r.score.toFixed(1) + " · " + (r.source || "unknown")) + '</span></div>' +
+        '<button type="button" class="btn sm accent" data-act="opp-prepare" data-i="' + idx + '">' + esc(es ? "Preparar candidatura" : "Prepare application") + '</button></li>');
+    });
+    var actionsBody = actItems.length
+      ? '<ul style="list-style:none;margin:0;padding:0">' + actItems.join("") + '</ul>'
+      : '<p class="empty">' + esc(es ? "Todo al día. Ejecuta Descubrir ofertas para encontrar nuevas oportunidades." : "All caught up. Run Discover opportunities to bring in fresh roles.") + '</p>';
+    h += card("c12", es ? "Acciones para hoy" : "Actions today", es ? "Una acción principal clara por elemento" : "One clear primary action per item", actionsBody);
+
+    // D. Response Patterns (time to response, source, role family)
+    var respDays = s.applied.filter(function (r) { return r.dApplied && r.dOutcome && r.dOutcome >= r.dApplied; })
+      .map(function (r) { return days(r.dApplied, r.dOutcome); }).sort(function (a, b) { return a - b; });
+    var respTimeText = respDays.length >= 3
+      ? (es ? "Mediana: " : "Median: ") + respDays[Math.floor(respDays.length / 2)] + "d (" + respDays[0] + "–" + respDays[respDays.length - 1] + "d, n=" + respDays.length + ")"
+      : (es ? "Datos insuficientes (<3 respuestas con fecha)" : "Insufficient data (<3 dated responses)");
+    var byFam = {};
+    s.applied.forEach(function (r) {
+      var fam = roleFamilyOf(r.role);
+      byFam[fam] = byFam[fam] || { a: 0, h: 0 };
+      byFam[fam].a++;
+      if (r.outcome && r.outcome !== "no-response") byFam[fam].h++;
+    });
+    var famKeys = Object.keys(byFam).sort(function (a, b) { return byFam[b].a - byFam[a].a; });
+    var famHtml = famKeys.length
+      ? '<ul class="bars">' + famKeys.map(function (k) {
+        var v = byFam[k];
+        var pctV = Math.round(100 * v.h / v.a);
+        return '<li class="b-row"><span class="b-label">' + esc(k) + '</span><span class="b-track"><i style="width:' + pctV + '%"></i></span><span class="b-val">' + v.h + "/" + v.a + '</span></li>';
+      }).join("") + '</ul>'
+      : '<p class="empty">' + esc(tl("noapps")) + '</p>';
+    h += card("c6", es ? "Patrones de respuesta" : "Response patterns", respTimeText, famHtml);
     h += card("c6", tl("card.sources"), tl("card.sources.s"), sourcesHTML());
     return h + "</div>";
   }
+  function viewOverview() { return viewDashboard(); }
   function welcomeHTML() {
     if (state.dirState === "ready" || !state.isSample || state.welcomeOff || fetchStore("jo.welcome") === "off") return "";
     return '<section class="card welcome" aria-labelledby="welcomeT"><div><span class="label">' + esc(tl("welcome.k")) + '</span><h2 id="welcomeT">' + esc(tl("welcome.t")) + "</h2><p>" + esc(tl("welcome.s")) + '</p></div><div class="welcome-act"><a class="btn accent" href="../setup/index.html">' + esc(tl("welcome.go")) + '</a><button class="btn ghost" type="button" data-act="welcome-off">' + esc(tl("welcome.no")) + "</button></div></section>";
@@ -719,7 +845,7 @@
       '</p><div class="track" role="img" aria-label="' + esc(est) + '"><div class="fill" style="left:' + (100 * w[0] * 100 / scale) + '%;width:' + Math.max(1, 100 * (w[1] - w[0]) * 100 / scale) + '%"></div><div class="tick" style="left:' + (100 * p / scale) + '%"></div></div><p class="caveat" style="margin-top:8px">' + esc(cap) + "</p></section>";
   }
   function fitHTML() {
-    var scored = state.rows.filter(function (r) { return r.score != null; }).sort(function (a, b) { return b.score - a.score; });
+    var scored = state.rows.filter(function (r) { return r.score != null && !isClosedRow(r); }).sort(function (a, b) { return b.score - a.score; });
     if (!scored.length) return '<p class="empty">' + esc(tl("fit.none")) + "</p>";
     var list = '<ul class="fit-list" aria-label="' + esc(tl("a11y.fit")) + '" tabindex="0">' + scored.map(function (r) {
       return '<li><button type="button" class="fit-item" aria-pressed="' + (r === state.selected) + '" data-act="select" data-i="' + state.rows.indexOf(r) + '"><span class="fit-score">' + r.score.toFixed(1) + '</span><span><span>' + esc(r.company) + '</span><br><span class="fit-role">' + esc(r.role) + "</span></span>" + tagFor(r) + "</button></li>";
@@ -982,9 +1108,23 @@
     return t("craft.t.tune", { co: c ? c.company : "[company]", role: c ? c.role : "[role]" });
   }
   function viewCraft() {
+    var es = state.lang === "es";
     var by = state.craft.by, G = craftGroups(by);
-    var phHtml = window.HireframePhilosophy ? window.HireframePhilosophy.render("craft_tuning", "inline") : "";
-    var h = '<p class="muted" style="max-width:66ch;margin-bottom:16px">' + esc(tl("craft.intro")) + "</p>" + phHtml;
+    var h = '<p class="muted" style="max-width:66ch;margin-bottom:16px">' + esc(tl("craft.intro")) + "</p>";
+
+    // Integrated CV & Portfolio Actions (no Montaigne banner, no copy-paste wall)
+    var cand = craftCandidates();
+    var opts = '<option value="-1">' + esc(tl("craft.p.nopick")) + "</option>" + cand.map(function (c) { return '<option value="' + c.i + '"' + (state.craft.pick === c.i ? " selected" : "") + ">" + esc(c.r.company + " · " + c.r.role) + "</option>"; }).join("");
+    h += '<div class="grid12" style="margin-bottom:20px">';
+    h += '<section class="card c6"><div class="card-head"><h2>' + esc(es ? "Revisión y mejora del CV" : "CV quality & improvements") + '</h2><p>' + esc(es ? "Milo audita tu career-context.md y propone cambios línea a línea sin inventar datos." : "Milo audits your career-context.md and proposes line-level edits without fabricating facts.") + '</p></div>' +
+      '<div class="primary-action-row"><button type="button" class="btn accent" data-act="recipe-open" data-recipe="review_improve_cv">' + esc(es ? "Revisar y mejorar CV" : "Review & improve CV") + '</button>' +
+      '<a class="btn ghost" href="#proof">' + esc(es ? "Ver banco de pruebas" : "Open proof bank") + '</a></div></section>';
+    h += '<section class="card c6"><div class="card-head"><h2>' + esc(es ? "Casos de portafolio por oferta" : "Portfolio case-study selector") + '</h2><p>' + esc(es ? "Selecciona una oportunidad para ordenar tus casos de estudio confirmados." : "Pick an opportunity to rank and attach your confirmed case studies.") + '</p></div>' +
+      '<label class="craft-pick"><span class="label">' + esc(tl("craft.p.pick")) + '</span><select id="craftPick">' + opts + '</select></label>' +
+      '<div class="primary-action-row"><button type="button" class="btn accent" data-act="craft-select-cases">' + esc(es ? "Seleccionar casos" : "Select case studies") + '</button>' +
+      '<button type="button" class="btn ghost" data-act="craft-prepare-app">' + esc(es ? "Preparar candidatura" : "Prepare application") + '</button></div></section>';
+    h += '</div>';
+
     var seg = '<div class="seg" role="group" aria-label="' + esc(tl("craft.by")) + '">' + [["cv_version", "craft.by.cv"], ["portfolio_lead", "craft.by.pf"]].map(function (o) {
       return '<button type="button" data-act="craft-by" data-v="' + o[0] + '" aria-pressed="' + (by === o[0]) + '">' + esc(tl(o[1])) + "</button>";
     }).join("") + "</div>";
@@ -995,22 +1135,13 @@
         G.list.map(function (o) {
           var rated = o.n - o.young, w = wilson(o.heard, rated), few = rated < 10;
           var rate = rated ? Math.round(100 * o.heard / rated) : 0;
-          return "<tr><td>" + esc(o.v) + '</td><td class="num">' + o.n + '</td><td class="num">' + o.young + '</td><td class="num">' + o.heard + '</td><td class="num">' + o.inter + '</td><td><div class="rate"><span class="bar"><i style="width:' + rate + '%"></i></span><span class="num">' + rate + '%</span>' +
-            (few ? '<span class="tag">' + esc(tl("craft.few")) + "</span>" : '<small class="muted">' + esc(t("craft.range", { a: Math.round(w[0] * 100) + "%", b: Math.round(w[1] * 100) + "%" })) + "</small>") + "</div></td></tr>";
+          return "<tr><td>" + esc(o.v) + '</td><td class="num">' + o.n + '</td><td class="num">' + o.young + '</td><td class="num">' + o.heard + '</td><td class="num">' + o.inter + '</td><td><div class="rate">' +
+            (few ? '<span class="tag">' + esc(tl("craft.few")) + ' (' + rated + ')</span>' : '<span class="bar"><i style="width:' + rate + '%"></i></span><span class="num">' + rate + '%</span><small class="muted">' + esc(t("craft.range", { a: Math.round(w[0] * 100) + "%", b: Math.round(w[1] * 100) + "%" })) + "</small>") + "</div></td></tr>";
         }).join("") + "</tbody></table></div>";
     }
     h += '<section class="card"><div class="card-head row-head"><h2>' + esc(tl(by === "cv_version" ? "craft.by.cv" : "craft.by.pf")) + "</h2>" + seg + "</div>" + body +
       (G.untagged && G.list.length ? '<p class="muted" style="margin-top:16px">' + esc(t("craft.untagged", { n: G.untagged })) + "</p>" : "") +
       '<p class="muted small-note">' + esc(tl("craft.caveat")) + "</p></section>";
-    var cand = craftCandidates();
-    var opts = '<option value="-1">' + esc(tl("craft.p.nopick")) + "</option>" + cand.map(function (c) { return '<option value="' + c.i + '"' + (state.craft.pick === c.i ? " selected" : "") + ">" + esc(c.r.company + " · " + c.r.role) + "</option>"; }).join("");
-    var card = function (k, extra) {
-      return '<div class="craft-prompt"><h3>' + esc(tl("craft.p." + k)) + "</h3>" + (extra || "") + '<div class="prompt-text" id="craftText-' + k + '">' + esc(craftPrompt(k)) + '</div><button class="btn" type="button" data-act="craft-copy" data-k="' + k + '">' + esc(tl("craft.copy")) + "</button></div>";
-    };
-    var pick = '<label class="craft-pick"><span class="label">' + esc(tl("craft.p.pick")) + '</span><select id="craftPick">' + opts + "</select></label>";
-    h += '<section class="card" style="margin-top:16px"><div class="card-head"><h2>' + esc(tl("craft.ask")) + "</h2><p>" + esc(tl("craft.ask.s")) + '</p></div><div class="craft-grid">' + card("cv") + card("pf") + card("tune", pick) + "</div></section>";
-    h += '<p style="margin-top:16px"><button class="btn-link" type="button" data-act="craft-rebuild" aria-expanded="' + (!!state.craftChatOpen) + '">' + esc(tl("craft.rebuild")) + "</button></p>";
-    if (state.craftChatOpen) h += '<div class="grid12" style="margin-top:16px">' + chatOnboardCard(true) + "</div>";
     return h;
   }
   function craftCopy(k) {
@@ -1048,6 +1179,55 @@
       return (va < vb ? -1 : va > vb ? 1 : 0) * dir;
     });
     return rows;
+  }
+  function viewBoard() {
+    var es = state.lang === "es";
+    var rows = visibleRows().filter(function (r) { return r.company || r.role; });
+    var cols = [
+      { id: "shortlisted", title: es ? "En lista / Detectadas" : "Shortlisted / Found", items: [] },
+      { id: "applied", title: es ? "Enviadas / En espera" : "Applied / Waiting", items: [] },
+      { id: "interview", title: es ? "Entrevista" : "Interview", items: [] },
+      { id: "offer", title: es ? "Oferta" : "Offer", items: [] },
+      { id: "closed", title: es ? "Cerradas / Descartadas" : "Closed / Rejected", items: [] }
+    ];
+    rows.forEach(function (r) {
+      var st = String((r.raw && r.raw.status) || "").toLowerCase();
+      var out = String(r.outcome || "").toLowerCase();
+      if (st === "offer" || out === "offer") cols[3].items.push(r);
+      else if (r.stateKey === "interview" || st === "interview" || st === "screen") cols[2].items.push(r);
+      else if (r.gated || r.stateKey === "rejected" || r.stateKey === "silent" || st === "closed" || st === "expired" || st === "skipped" || st === "withdrawn") cols[4].items.push(r);
+      else if (r.applied || r.stateKey === "waiting") cols[1].items.push(r);
+      else cols[0].items.push(r);
+    });
+    var chipsHtml = '<div class="chips" role="group" aria-label="Filter">' + CHIPS.map(function (c) {
+      return '<button class="chip" type="button" data-act="filter" data-f="' + c[0] + '" aria-pressed="' + (state.filter === c[0]) + '">' + esc(tl(c[1])) + "</button>";
+    }).join("") + '</div>';
+    var ctrl = '<div class="controls">' + chipsHtml +
+      '<input type="search" id="q" placeholder="' + esc(tl("search")) + '" aria-label="' + esc(tl("search")) + '" value="' + esc(state.q) + '"></div>' +
+      '<p class="muted" style="margin-bottom:12px">' + esc(rows.length + " " + tl("meta.listings")) + '</p>';
+    var boardHtml = '<div class="board-grid" role="region" aria-label="' + esc(tl("nav.board")) + '">' + cols.map(function (c) {
+      var cards = c.items.slice(0, 40).map(function (r) {
+        var idx = state.rows.indexOf(r);
+        var waitDays = (c.id === "applied" && r.dApplied) ? days(r.dApplied, state.ref) : null;
+        var ctxAct = c.id === "shortlisted"
+          ? '<button type="button" class="btn sm ghost" data-act="opp-prepare" data-i="' + idx + '">' + esc(es ? "Preparar" : "Prepare") + '</button>'
+          : c.id === "interview"
+            ? '<button type="button" class="btn sm ghost" data-act="board-interview" data-i="' + idx + '">' + esc(es ? "Guía" : "Prep brief") + '</button>'
+            : (waitDays != null && waitDays >= 21)
+              ? '<button type="button" class="btn sm ghost" data-act="board-followup" data-i="' + idx + '">' + esc(es ? "Seguimiento" : "Follow up") + '</button>'
+              : "";
+        return '<article class="board-card">' +
+          '<div class="board-card-top"><strong>' + esc(r.company) + '</strong>' + (r.score != null ? '<span class="tag accent">' + r.score.toFixed(1) + '</span>' : '') + '</div>' +
+          '<p class="muted small">' + esc(r.role) + '</p>' +
+          (waitDays != null ? '<p class="muted" style="font-size:12px">' + esc(waitDays + (es ? " días esperando" : "d waiting")) + '</p>' : '') +
+          '<div class="board-card-acts"><button type="button" class="edit" data-act="edit" data-i="' + idx + '">' + esc(tl("btn.edit")) + '</button>' + ctxAct + '</div>' +
+          '</article>';
+      }).join("");
+      var moreNote = c.items.length > 40 ? '<p class="muted small" style="padding:4px 0">+' + (c.items.length - 40) + (es ? " más en Seguimiento" : " more in Tracker") + '</p>' : "";
+      return '<section class="board-col"><header class="board-col-head"><h2>' + esc(c.title) + '</h2><span class="tag">' + c.items.length + '</span></header>' +
+        '<div class="board-col-list">' + (cards || '<p class="empty small">' + esc(es ? "Sin elementos" : "No items") + '</p>') + moreNote + '</div></section>';
+    }).join("") + '</div>';
+    return '<section class="card">' + ctrl + boardHtml + '</section>';
   }
   function heartSvg() { return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7-4.6-9.2-9C1.1 8.1 3.1 4.5 6.8 4.5c2 0 3.7 1.1 5.2 2.9 1.5-1.8 3.2-2.9 5.2-2.9 3.7 0 5.7 3.6 4 7-2.2 4.4-9.2 9-9.2 9z"/></svg>'; }
   function renderTableBody() {
@@ -1297,7 +1477,111 @@
     state.rev.done = true; render();
   }
 
-  /* ---------- Today ---------- */
+  /* ---------- Opportunities (2.0) ---------- */
+  function viewOpportunities() {
+    var es = state.lang === "es";
+    var allRows = state.rows.filter(function (r) { return r.company || r.role; });
+    var activeRows = state.oppShowClosed ? allRows : allRows.filter(function (r) { return !isClosedRow(r); });
+    var families = {};
+    activeRows.forEach(function (r) { families[roleFamilyOf(r.role)] = (families[roleFamilyOf(r.role)] || 0) + 1; });
+    var famList = Object.keys(families).sort(function (a, b) { return families[b] - families[a]; });
+    var filtered = state.oppFamily === "all" ? activeRows : activeRows.filter(function (r) { return roleFamilyOf(r.role) === state.oppFamily; });
+    filtered = filtered.slice().sort(function (a, b) { return (b.score || 0) - (a.score || 0); });
+
+    var h = '<div class="controls" style="margin-bottom:16px">' +
+      '<div class="chips" role="group" aria-label="' + esc(es ? "Familia de rol" : "Role family") + '">' +
+      '<button class="chip" type="button" data-act="opp-family" data-f="all" aria-pressed="' + (state.oppFamily === "all") + '">' + esc((es ? "Todas" : "All") + " (" + activeRows.length + ")") + '</button>' +
+      famList.map(function (fm) {
+        return '<button class="chip" type="button" data-act="opp-family" data-f="' + esc(fm) + '" aria-pressed="' + (state.oppFamily === fm) + '">' + esc(fm + " (" + families[fm] + ")") + '</button>';
+      }).join("") +
+      '</div>' +
+      '<div style="display:flex;gap:8px;align-items:center">' +
+      '<button type="button" class="chip" data-act="opp-closed" aria-pressed="' + (!!state.oppShowClosed) + '">' + esc(es ? "Incluir cerradas" : "Show closed") + '</button>' +
+      (srv.token ? '<button type="button" class="btn sm accent" data-act="recipe-open" data-recipe="discover_opportunities">' + esc(es ? "Descubrir ofertas" : "Discover opportunities") + '</button>' : '') +
+      '</div></div>';
+
+    if (!filtered.length) {
+      h += '<section class="card"><p class="empty">' + esc(es ? "No hay oportunidades activas con este filtro." : "No active opportunities match this filter.") + '</p></section>';
+      return h;
+    }
+
+    h += '<div class="opp-grid">' + filtered.slice(0, 30).map(function (r) {
+      var idx = state.rows.indexOf(r);
+      var gateText = r.gate || (r.gated ? "fail" : "pass");
+      var gateCls = r.gated ? "is-err" : (String(gateText).indexOf("unclear") === 0 ? "is-waiting" : "is-done");
+      var fresh = r.dFound ? (days(r.dFound, state.ref) === 0 ? (es ? "Nueva hoy" : "New today") : days(r.dFound, state.ref) + "d") : "—";
+      var url = (r.raw && r.raw.url) || "";
+      var dimsLine = r.dims ? ("D:" + r.dims[0] + " S:" + r.dims[1] + " L:" + r.dims[2] + " E:" + r.dims[3] + " T:" + r.dims[4]) : (es ? "Sin desglose de dimensiones" : "No dimension breakdown");
+      return '<article class="opp-card">' +
+        '<div class="opp-card-head">' +
+          '<div><h3>' + esc(r.company) + ' · ' + esc(r.role) + '</h3>' +
+          '<p class="muted small">' + esc((r.source || "unknown") + " · " + roleFamilyOf(r.role) + " · " + fresh) + '</p></div>' +
+          '<div style="display:flex;gap:6px;align-items:center">' +
+            '<span class="status-pill ' + gateCls + '">' + esc(es ? "Filtro: " + gateText : "Gate: " + gateText) + '</span>' +
+            '<span class="tag accent">' + esc(r.score != null ? r.score.toFixed(1) : "—") + '</span>' +
+          '</div>' +
+        '</div>' +
+        '<div class="opp-split">' +
+          '<div><strong>' + esc(es ? "Requisitos obligatorios" : "Hard requirements") + '</strong><p class="muted" style="margin-top:4px">' + esc(r.gated ? (es ? "Bloqueado por filtro: " + gateText : "Blocked by gate: " + gateText) : (es ? "Sin bloqueos detectados (" + gateText + ")" : "No gate blockers (" + gateText + ")")) + '</p></div>' +
+          '<div><strong>' + esc(es ? "Encaje inferido" : "Inferred fit") + '</strong><p class="muted" style="margin-top:4px">' + esc(dimsLine) + (r.notes ? " · " + esc(r.notes.slice(0, 120)) : "") + '</p></div>' +
+        '</div>' +
+        '<div class="primary-action-row">' +
+          '<button type="button" class="btn sm accent" data-act="opp-prepare" data-i="' + idx + '">' + esc(es ? "Preparar candidatura" : "Prepare application") + '</button>' +
+          '<details class="more"><summary class="btn sm ghost">' + esc(tl("btn.more")) + '</summary><div class="more-menu">' +
+            (/^https?:\/\//.test(url) ? '<a href="' + esc(url) + '" data-ext="1" target="_blank" rel="noopener noreferrer">' + esc(tl("td.open")) + '</a>' : '') +
+            '<button type="button" data-act="opp-eval" data-i="' + idx + '">' + esc(es ? "Evaluar encaje" : "Evaluate fit") + '</button>' +
+            '<button type="button" data-act="edit" data-i="' + idx + '">' + esc(tl("btn.edit")) + '</button>' +
+          '</div></details>' +
+        '</div>' +
+      '</article>';
+    }).join("") + '</div>';
+    return h;
+  }
+
+  /* ---------- Interviews & Follow-ups (2.0) ---------- */
+  function viewPrepare() {
+    var es = state.lang === "es";
+    var tab = state.prepTab || "interviews";
+    var h = '<div style="margin-bottom:16px"><div class="view-tabs" role="tablist">' +
+      '<button type="button" role="tab" aria-selected="' + (tab === "interviews") + '" data-act="prep-tab" data-tab="interviews">' + esc(es ? "Preparación de entrevistas" : "Interview preparation") + '</button>' +
+      '<button type="button" role="tab" aria-selected="' + (tab === "followups") + '" data-act="prep-tab" data-tab="followups">' + esc(es ? "Seguimientos" : "Follow-ups") + ' (' + followList().length + ')</button>' +
+      '</div></div>';
+
+    if (tab === "followups") {
+      return h + viewFollowups();
+    }
+
+    var candidates = state.rows.filter(function (r) { return !r.gated && (r.stateKey === "interview" || r.applied || r.score >= 3.5); });
+    if (state.prepIdx < 0 && candidates.length) state.prepIdx = state.rows.indexOf(candidates[0]);
+    var sel = state.rows[state.prepIdx] || candidates[0] || null;
+    var opts = candidates.map(function (r) {
+      var idx = state.rows.indexOf(r);
+      return '<option value="' + idx + '"' + (idx === state.prepIdx ? " selected" : "") + '>' + esc(r.company + " · " + r.role + " (" + r.stateText + ")") + '</option>';
+    }).join("");
+
+    h += '<div class="grid12">';
+    h += '<section class="card c5"><div class="card-head"><h2>' + esc(es ? "Oportunidad vinculada" : "Linked opportunity") + '</h2></div>' +
+      (candidates.length
+        ? '<label class="recipe-field"><span>' + esc(es ? "Elige oferta" : "Select opportunity") + '</span><select id="prepOppSel" data-act="prep-select">' + opts + '</select></label>'
+        : '<p class="empty">' + esc(es ? "Añade o marca candidaturas en el seguimiento para preparar entrevistas." : "Add or apply to opportunities in the tracker to prepare interviews.") + '</p>') +
+      (sel ? '<div style="margin-top:12px;display:grid;gap:6px;font-size:13px">' +
+        '<div><strong>' + esc(es ? "CV usado:" : "CV version:") + '</strong> ' + esc((sel.raw && sel.raw.cv_version) || (es ? "Sin etiquetar" : "Not tagged")) + '</div>' +
+        '<div><strong>' + esc(es ? "Portafolio:" : "Portfolio lead:") + '</strong> ' + esc((sel.raw && sel.raw.portfolio_lead) || (es ? "Sin etiquetar" : "Not tagged")) + '</div>' +
+        (sel.notes ? '<div class="muted">' + esc(sel.notes) + '</div>' : '') +
+        '</div>' : '') +
+      '</section>';
+
+    h += '<section class="card c7"><div class="card-head"><h2>' + esc(es ? "Actividades con Echo" : "Echo interview workspace") + '</h2><p>' + esc(es ? "Guías y práctica basadas en tu historial confirmado." : "Briefs and practice grounded in your confirmed career record.") + '</p></div>' +
+      '<div class="primary-action-row">' +
+        '<button type="button" class="btn accent" data-act="prep-recipe" data-recipe="prepare_interview_brief">' + esc(es ? "Preparar guía" : "Prepare interview brief") + '</button>' +
+        '<button type="button" class="btn ghost" data-act="prep-recipe" data-recipe="practice_interview">' + esc(es ? "Practicar preguntas" : "Practise questions") + '</button>' +
+        '<button type="button" class="btn ghost" data-act="prep-recipe" data-recipe="debrief_interview">' + esc(es ? "Registrar repaso" : "Debrief interview") + '</button>' +
+      '</div></section>';
+    h += '</div>';
+    return h;
+  }
+
+  /* ---------- Today (legacy alias) ---------- */
   var PMODES = ["auto", "stoic", "ikigai", "critical", "balance", "socratic", "pragmatist", "epicurean", "taoist", "existentialist", "ubuntu", "off"];
   var PAUTO = { dream_marked: ["ikigai", "socratic", "existentialist", "critical"], dream_waiting: ["stoic", "balance", "pragmatist", "taoist"], dream_rejected: ["balance", "epicurean", "socratic", "stoic"], rejections: ["critical", "pragmatist", "socratic", "balance"], silence: ["stoic", "ubuntu", "pragmatist", "taoist"], overload: ["balance", "taoist", "epicurean", "stoic"], quiet: ["taoist", "existentialist", "ikigai", "pragmatist"], interview: ["stoic", "ikigai", "socratic"], start: ["ikigai", "socratic", "existentialist"], steady: ["ikigai", "critical", "balance", "stoic"] };
   function persMode() { var s = state.settings && state.settings.philosophy; return s || fetchStore("hf.philosophy") || "auto"; }
@@ -1849,11 +2133,11 @@
     var es = state.lang === "es";
     var modeTxt = state.dirState === "ready" ? (es ? "Carpeta privada conectada" : "Connected private folder") : (es ? "Modo de ejemplo / archivo local" : "Sample / local file mode");
     var specs = [
-      ["Scout", es ? "Descubre y evalúa ofertas desde tus fuentes." : "Discovers and screens listings from your sources."],
-      ["Milo", es ? "Prepara CVs adaptados y portafolio verificados con tus hechos." : "Prepares tailored CVs and portfolio notes fact-checked against your career context."],
-      ["Iris", es ? "Revisa alertas de correo y propone actualizaciones al seguimiento." : "Reads mail alerts and proposes tracker updates."],
-      ["Echo", es ? "Aporta perspectiva y calma en momentos difíciles." : "Brings perspective and steady reflection."],
-      ["Piper", es ? "Analiza el embudo, seguimientos y repasos semanales." : "Reviews funnel numbers, follow-ups, and weekly progress."]
+      ["Scout", es ? "Descubrimiento de oportunidades y evaluación de encaje." : "Opportunity discovery and fit evaluation."],
+      ["Milo", es ? "CV, portafolio y casos de estudio verificados con tus hechos." : "CV, portfolio, and case studies fact-checked against your career context."],
+      ["Iris", es ? "Organización del espacio, comunicación y cambios propuestos." : "Workspace organisation, communication, and proposed changes."],
+      ["Echo", es ? "Reflexión, alternativas y preparación de entrevistas." : "Reflection, alternatives, and interview preparation."],
+      ["Piper", es ? "Métricas del embudo, seguimientos y repasos semanales." : "Pipeline metrics, follow-up monitoring, and weekly reviews."]
     ];
     return '<div class="grid12">' +
       '<section class="card c12"><div class="card-head"><h2>Hireframe ' + esc(APP_META.version) + '</h2><p>' + esc(APP_META.date) + " · " + esc(modeTxt) + "</p></div>" +
@@ -2303,11 +2587,14 @@
 
   /* ---------- Events ---------- */
   function route() {
-    var v = (location.hash || "#today").slice(1), ok = ["today", "activity", "office", "overview", "tracker", "log", "inbox", "review", "followups", "steady", "craft", "proof", "prepare", "settings", "onboarding", "about"];
-    if (v === "scout" || v === "apply") v = "today";
-    if (v === "workspace") v = state.wsView === "tracker" ? "tracker" : "office";
-    state.view = ok.indexOf(v) >= 0 ? v : "today";
-    if (state.view === "office" || state.view === "tracker") {
+    var v = (location.hash || "#dashboard").slice(1), ok = ["dashboard", "opportunities", "today", "activity", "office", "overview", "tracker", "board", "log", "inbox", "review", "followups", "steady", "craft", "proof", "prepare", "settings", "onboarding", "about"];
+    if (v === "scout" || v === "apply") v = "opportunities";
+    if (v === "overview") v = "dashboard";
+    if (v === "today") v = "opportunities";
+    if (v === "followups") { v = "prepare"; state.prepTab = "followups"; }
+    if (v === "workspace") v = (state.wsView === "tracker" || state.wsView === "board") ? state.wsView : "office";
+    state.view = ok.indexOf(v) >= 0 ? v : "dashboard";
+    if (state.view === "office" || state.view === "tracker" || state.view === "board") {
       state.wsView = state.view;
       store("jo.wsView", state.wsView);
     }
@@ -2354,7 +2641,8 @@
     if (act.indexOf("st-") === 0 && window.HireframeSettings && window.HireframeSettings.handleAction(act, el)) return;
     if (act.indexOf("ph-") === 0 && window.HireframePhilosophy && window.HireframePhilosophy.handleAction(act, el)) return;
     if (act === "ws-switch") {
-      var nextWs = el.getAttribute("data-ws") === "tracker" ? "tracker" : "office";
+      var rawWs = el.getAttribute("data-ws");
+      var nextWs = (rawWs === "tracker" || rawWs === "board") ? rawWs : "office";
       state.wsView = nextWs;
       store("jo.wsView", nextWs);
       if (location.hash === "#" + nextWs) route();
@@ -2491,6 +2779,36 @@
     else if (act === "rev-focus") { state.rev.data.focus = el.dataset.v; render(); setTimeout(revFinish, 160); }
     else if (act === "craft-by") { state.craft.by = el.dataset.v; render(); }
     else if (act === "craft-copy") craftCopy(el.dataset.k);
+    else if (act === "craft-select-cases" || act === "craft-prepare-app") {
+      var pk = $("#craftPick");
+      var pidx = pk ? parseInt(pk.value, 10) : state.craft.pick;
+      var pr = state.rows[pidx];
+      var pre = pr ? { opportunity: { company: pr.company, role: pr.role, url: (pr.raw && pr.raw.url) || "", notes: pr.notes || "", portfolio_lead: (pr.raw && pr.raw.portfolio_lead) || "" } } : {};
+      if (window.HireframeRecipes) window.HireframeRecipes.open(act === "craft-select-cases" ? "select_case_studies" : "prepare_application", pre, recipeCtx());
+    }
+    else if (act === "recipe-open") {
+      if (window.HireframeRecipes) window.HireframeRecipes.open(el.dataset.recipe, {}, recipeCtx());
+    }
+    else if (act === "opp-family") { state.oppFamily = el.dataset.f || "all"; render(); }
+    else if (act === "opp-closed") { state.oppShowClosed = !state.oppShowClosed; render(); }
+    else if (act === "opp-prepare" || act === "opp-eval") {
+      var orow = state.rows[i];
+      var opre = orow ? { opportunity: { company: orow.company, role: orow.role, url: (orow.raw && orow.raw.url) || "", notes: orow.notes || "" } } : {};
+      if (window.HireframeRecipes) window.HireframeRecipes.open(act === "opp-prepare" ? "prepare_application" : "evaluate_fit", opre, recipeCtx());
+    }
+    else if (act === "board-interview" || act === "board-followup") {
+      var brow = state.rows[i];
+      var bpre = brow ? { opportunity: { company: brow.company, role: brow.role, url: (brow.raw && brow.raw.url) || "", notes: brow.notes || "", cv_version: (brow.raw && brow.raw.cv_version) || "", portfolio_lead: (brow.raw && brow.raw.portfolio_lead) || "", date_applied: (brow.raw && brow.raw.date_applied) || "" } } : {};
+      if (window.HireframeRecipes) window.HireframeRecipes.open(act === "board-interview" ? "prepare_interview_brief" : "draft_followup", bpre, recipeCtx());
+    }
+    else if (act === "prep-tab") { state.prepTab = el.dataset.tab || "interviews"; render(); }
+    else if (act === "prep-recipe") {
+      var psel = $("#prepOppSel");
+      var pid = psel ? parseInt(psel.value, 10) : state.prepIdx;
+      var prow = state.rows[pid];
+      var ppre = prow ? { opportunity: { company: prow.company, role: prow.role, url: (prow.raw && prow.raw.url) || "", notes: prow.notes || "", cv_version: (prow.raw && prow.raw.cv_version) || "", portfolio_lead: (prow.raw && prow.raw.portfolio_lead) || "" } } : {};
+      if (window.HireframeRecipes) window.HireframeRecipes.open(el.dataset.recipe, ppre, recipeCtx());
+    }
     else if (act === "soon-copy") soonCopy(el.dataset.k);
     else if (act === "fu-open") { state.fu = { open: i, lang: "", tone: "", text: "", edited: false }; fuRefill(); render(); }
     else if (act === "fu-close") { state.fu.open = -1; render(); }
@@ -2578,7 +2896,17 @@
     if (e.key === "Enter" && state.view === "log" && state.wiz && !state.wiz.done && el.id === "wizIn" && (el.tagName !== "TEXTAREA" || e.metaKey || e.ctrlKey)) { e.preventDefault(); wizNext(); }
   });
   document.addEventListener("input", function (e) {
-    if (e.target.id === "q") { state.q = e.target.value; renderTableBody(); }
+    if (e.target.id === "q") {
+      state.q = e.target.value;
+      if (state.view === "board") {
+        var pos = e.target.selectionStart;
+        render();
+        var qEl = $("#q");
+        if (qEl) { qEl.focus(); if (pos != null) qEl.setSelectionRange(pos, pos); }
+      } else {
+        renderTableBody();
+      }
+    }
     else if (e.target.id === "craftPick") { state.craft.pick = +e.target.value; var tx = $("#craftText-tune"); if (tx) tx.textContent = craftPrompt("tune"); }
     else if (e.target.id === "fuText") { state.fu.text = e.target.value; state.fu.edited = true; }
     else if (e.target.id === "fuName" || e.target.id === "fuLink") { store(e.target.id === "fuName" ? "jo.me.name" : "jo.me.link", e.target.value.trim()); if (!state.fu.edited) { fuRefill(); var ta = $("#fuText"); if (ta) ta.value = state.fu.text; } }
@@ -2600,7 +2928,7 @@
   $("#editForm").addEventListener("submit", function (e) { if (e.submitter && e.submitter.value === "cancel") return; e.preventDefault(); saveEditor(); $("#editor").close(); });
   $("#hfile").addEventListener("change", function (e) { var f = e.target.files[0]; if (f) { var fr = new FileReader(); fr.onload = function () { loadHooks(String(fr.result), f.name); }; fr.readAsText(f); } e.target.value = ""; });
   $("#vfile").addEventListener("change", function (e) { var f = e.target.files[0]; if (f) { var fr = new FileReader(); fr.onload = function () { loadVault(String(fr.result), f.name); }; fr.readAsText(f); } e.target.value = ""; });
-  document.addEventListener("change", function (e) { if (e.target.getAttribute && e.target.getAttribute("data-pv") === "mode") { var pid = e.target.id; saveMode(e.target.value); var pmEl = $("#" + pid); if (pmEl) pmEl.focus(); return; } if (e.target.id === "proofFmt") { var pm = prManual(); pm.fmt = e.target.value; prSave(pm); render(); } });
+  document.addEventListener("change", function (e) { if (e.target.id === "prepOppSel") { state.prepIdx = parseInt(e.target.value, 10); render(); return; } if (e.target.getAttribute && e.target.getAttribute("data-pv") === "mode") { var pid = e.target.id; saveMode(e.target.value); var pmEl = $("#" + pid); if (pmEl) pmEl.focus(); return; } if (e.target.id === "proofFmt") { var pm = prManual(); pm.fmt = e.target.value; prSave(pm); render(); } });
   $("#pfile").addEventListener("change", function (e) { var f = e.target.files[0]; if (f) { var fr = new FileReader(); fr.onload = function () { loadProps(String(fr.result)); }; fr.readAsText(f); } e.target.value = ""; });
   $("#file").addEventListener("change", function (e) { readFile(e.target.files[0]); e.target.value = ""; });
   ["dragenter", "dragover"].forEach(function (ev) { document.addEventListener(ev, function (e) { e.preventDefault(); document.body.classList.add("dragging"); }); });

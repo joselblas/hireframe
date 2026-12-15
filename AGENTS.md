@@ -25,6 +25,8 @@ Agents started by hireframe run inside the private folder, which has its own sho
 | `activity.csv` | Everything done, by whom, when | Everyone: log each action |
 | `settings.json` | Dashboard choices: philosophy mode, language, top_n | The person, in the dashboard |
 | `proposals.csv`, `fit-proposals.csv` | Proposed tracker changes for the person to accept | Email sweep, fit helper |
+| `dreams.csv` | Dream companies, with an optional `watch_feed` to watch their careers and news pages | The person, or you after a yes |
+| `tasks.json` | Persistent tasks and approvals shown in Activity and the Office | The hireframe app (`scripts/task_store.py`). Read only for you |
 | `cv/`, `logs/`, `reports/`, `stories/`, `mail-inbox/` | Outputs and mail exports | You and the person |
 
 `$DATA_DIR/tracker.csv` is the **single canonical tracker** shared by Hireframe and Claude routines. Do not introduce a second canonical tracker. Derived files (`shortlist.csv`, `candidates.csv`, `today.json`) are derived outputs, not competing sources of truth.
@@ -61,6 +63,14 @@ Playbooks: `onboarding.md`, `daily.md`, `start.md`, `scout.md`, `score-rubric.md
 8. If sources conflict, stop and ask. Do not choose.
 9. Write plainly. Short sentences, no filler, no em dashes. If the person writes in a second language, drafts must sound like them, not like marketing copy.
 10. Keep personal data out of anything that could be published. Respect `PRIVACY=local-only`: if you are a cloud model and that is set, say so and stop.
+
+## Names in the app
+
+The app shows five agents in its Recruitment Office: Scout (opportunity discovery and fit), Milo (CV, portfolio and case studies), Iris (workspace organisation, communication and proposed changes), Echo (reflection, alternatives and interview preparation), Piper (pipeline metrics, follow-ups and weekly reviews). These are display names only. When you log to `activity.csv`, keep the functional actor ids (`scout`, `craft`, `inbox`, `perspective`, `review`, or your own tool name). Never log activity that did not happen, and never mark a task as done before it is. See `docs/recruitment-office.md`.
+
+## Dreams
+
+A dream is marked by the person, one listing or company at a time. Never set `dream=1` yourself, never mark other listings from the same company or domain, and never delete older rows the dashboard hides as legacy dream-watch rows.
 
 ## Style of reports
 

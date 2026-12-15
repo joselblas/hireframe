@@ -21,26 +21,30 @@ These come from `AGENTS.md` and `docs/privacy.md`. They are not negotiable.
 1. **No personal data.** Do not commit a real tracker, CV, career file, email export, name, recruiter or employer you applied to. Use fictional data. Run `python3 scripts/privacy_check.py` before you open a pull request.
 2. **Nothing that submits for the user.** The kit prepares and stops before Submit. No change should send a message, create an account or enter a password.
 3. **Facts only.** CV and application content comes from the user's own files. Do not add features that invent experience, dates or numbers.
-4. **No dependencies and no network** in the dashboard. It must keep working from the files, offline.
-5. **English and Spanish are equals.** If you change user-facing text, change both, or say in the pull request which one needs a translation.
-6. **Write plainly.** Short sentences, no filler, no em dashes.
+4. **No dependencies and no external network** in the dashboard. It talks only to the local server on `127.0.0.1` and must keep working offline.
+5. **Local-first.** No feature may need a paid cloud service or a hosted backend to work. Never present a planned feature as done, or an estimate as a measurement.
+6. **English and Spanish are equals.** If you change user-facing text, change both, or say in the pull request which one needs a translation.
+7. **Write plainly.** Short sentences, no filler, no em dashes.
 
 ## Running it
 
-The dashboard is static. From the repo folder:
+Run the local server against a DEV data folder, never your real one:
 
 ```
-python3 -m http.server 8765
+HIREFRAME_DATA=/path/to/a/dev-folder python3 scripts/serve.py
 ```
 
-Then open `http://localhost:8765/app/index.html`, or run `python3 scripts/serve.py` for the full local server API. The scripts in `scripts/` use only the Python standard library, except the accessibility audit, which needs Playwright and axe-core (see the top of `scripts/a11y_audit.py`).
+For the static demo only, `python3 -m http.server 8765` and open `http://localhost:8765/app/index.html`. For the desktop app, see [desktop/README.md](desktop/README.md). The scripts in `scripts/` use only the Python standard library, except the accessibility audit, which needs Playwright and axe-core (see the top of `scripts/a11y_audit.py`).
 
 To run tests and syntax checks:
 
 ```sh
 python3 -m unittest discover -s tests -v
-node --check app/philosophy.js app/onboarding.js app/settings.js app/app.js
+node --check app/philosophy.js app/onboarding.js app/settings.js app/app.js app/office.js app/agents.js
+(cd desktop/src-tauri && cargo test)   # if you changed the desktop app
 ```
+
+Releases: see [docs/release-process.md](docs/release-process.md).
 
 ## Before you open a pull request
 

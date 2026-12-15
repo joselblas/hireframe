@@ -215,6 +215,22 @@
       '</div></section>';
   }
 
+  function renderHonestPills(sh) {
+    if (!sh) return "";
+    function pill(label, val, unknownLabel) {
+      var cls = val === true ? "is-done" : (val === false ? "" : "is-waiting");
+      var stateTxt = val === true ? txt("Yes", "Sí") : (val === false ? txt("No", "No") : (unknownLabel || txt("Unknown", "Desconocido")));
+      return '<span class="status-pill ' + cls + '">' + esc(label + ": " + stateTxt) + '</span>';
+    }
+    return '<div class="prov-status-grid">' +
+      pill(txt("Installed", "Instalado"), !!sh.installed) +
+      pill(txt("Authenticated", "Autenticado"), sh.authenticated, txt("Unverified", "Sin verificar")) +
+      pill(txt("Available", "Disponible"), !!sh.available) +
+      pill(txt("Tested", "Probado"), !!sh.tested) +
+      pill(txt("Working", "Operativo"), !!sh.working) +
+      '</div>';
+  }
+
   function renderProviderGroup(title, sub, list, defId) {
     var rows = !list.length ? '<p class="muted">' + esc(txt("None configured yet.", "Ninguno configurado aún.")) + '</p>' :
       '<div class="st-prov-list">' + list.map(function (p) {
@@ -238,6 +254,7 @@
             '<button type="button" class="btn sm ghost" data-act="st-prov-del" data-id="' + esc(p.id) + '">' + esc(txt("Remove", "Quitar")) + '</button>' +
           '</div></div>' +
           '<div class="st-caps">' + caps + '</div>' +
+          renderHonestPills(p.status_honest) +
         '</div>';
       }).join("") + '</div>';
     return '<section class="card"><div class="card-head"><h2>' + esc(title) + '</h2><p>' + esc(sub) + '</p></div>' + rows + '</section>';
@@ -257,7 +274,8 @@
     gemini_cli: { label: "CLI Agent: Gemini CLI", type: "cli_agent", name: "Gemini CLI" },
     opencode: { label: "CLI Agent: OpenCode", type: "cli_agent", name: "OpenCode" },
     goose: { label: "CLI Agent: Goose", type: "cli_agent", name: "Goose" },
-    aider: { label: "CLI Agent: Aider", type: "cli_agent", name: "Aider" }
+    aider: { label: "CLI Agent: Aider", type: "cli_agent", name: "Aider" },
+    antigravity: { label: "CLI Agent: Antigravity CLI", type: "cli_agent", name: "Antigravity CLI" }
   };
 
   function defaultDraftFor(tpl) {
@@ -432,7 +450,7 @@
       var supTag = a.supported_by_runner
         ? '<span class="tag calm">' + esc(txt("Text-only", "Solo texto")) + '</span>'
         : '<span class="tag">' + esc(txt("Unsupported", "No soportado")) + '</span>';
-      return '<tr><td><strong>' + esc(a.name) + '</strong></td><td>' + detTag + '</td><td>' + cfgTag + '</td><td>' + tstTag + '</td><td>' + supTag + '</td></tr>';
+      return '<tr><td><strong>' + esc(a.name) + '</strong>' + renderHonestPills(a.status_honest) + '</td><td>' + detTag + '</td><td>' + cfgTag + '</td><td>' + tstTag + '</td><td>' + supTag + '</td></tr>';
     }).join("");
     var cliExecBtn = '<button type="button" class="btn sm ghost" data-act="st-tab" data-tab="automation">' + esc(txt("Configure in Automation", "Configurar en Automatización")) + '</button>';
     return '<section class="card"><div class="card-head"><h2>' + esc(txt("Browser & Agents", "Navegador y Agentes")) + '</h2><p>' + esc(txt("Detected browsers, installed CLI agents, and safety boundaries.", "Navegadores detectados, agentes CLI instalados y límites de seguridad.")) + '</p></div>' +
@@ -510,13 +528,22 @@
     var loc = u.local || {};
     var cli = u.cli_agents || {};
     var lim = u.limits || {};
-    var costText = ext.has_estimated_cost ? ("$" + Number(ext.estimated_cost_month_usd || 0).toFixed(4) + " (" + txt("estimated", "estimado") + ")") : txt("Unavailable", "No disponible");
+    var costText = ext.has_estimated_cost ? ("$" + Number(ext.estimated_cost_month_usd || 0).toFixed(4)) : txt("Not reported", "No reportado");
+    var costProv = ext.has_estimated_cost ? '<span class="tag">' + esc(txt("Estimated", "Estimado")) + '</span>' : '<span class="tag">' + esc(txt("Not reported", "No reportado")) + '</span>';
+    var extTok = (ext.input_tokens || 0) + (ext.output_tokens || 0);
+    var tokProv = extTok > 0 ? '<span class="tag calm">' + esc(txt("Measured", "Medido")) + '</span>' : '<span class="tag">' + esc(txt("Not reported", "No reportado")) + '</span>';
 
     var provRows = !(u.by_provider || []).length ? '<p class="muted">' + esc(txt("No executions recorded yet.", "Aún no hay ejecuciones registradas.")) + '</p>' :
-      '<div class="table-wrap"><table class="craft-table"><thead><tr><th>' + esc(txt("Provider", "Proveedor")) + '</th><th>' + esc(txt("Model", "Modelo")) + '</th><th class="num">' + esc(txt("Runs", "Ejecuciones")) + '</th><th class="num">' + esc(txt("Tokens (in/out)", "Tokens (ent/sal)")) + '</th><th>' + esc(txt("Cost", "Coste")) + '</th></tr></thead><tbody>' +
+      '<div class="table-wrap"><table class="craft-table"><thead><tr><th>' + esc(txt("Provider", "Proveedor")) + '</th><th>' + esc(txt("Model", "Modelo")) + '</th><th class="num">' + esc(txt("Runs", "Ejecuciones")) + '</th><th class="num">' + esc(txt("Tokens (in/out)", "Tokens (ent/sal)")) + '</th><th>' + esc(txt("Cost & Provenance", "Coste y procedencia")) + '</th></tr></thead><tbody>' +
       u.by_provider.map(function (r) {
-        var c = r.integration_type === "local" ? txt("Local hardware", "Hardware local") : r.has_cost ? ("$" + r.estimated_cost_usd.toFixed(4) + " (est.)") : txt("Unavailable", "No disponible");
-        return '<tr><td>' + esc(r.provider_name) + '</td><td class="muted">' + esc(r.model) + '</td><td class="num">' + r.requests + '</td><td class="num">' + (r.input_tokens || 0) + ' / ' + (r.output_tokens || 0) + '</td><td>' + esc(c) + '</td></tr>';
+        var hasTok = (r.input_tokens || 0) + (r.output_tokens || 0) > 0;
+        var tokStr = hasTok ? ((r.input_tokens || 0) + " / " + (r.output_tokens || 0) + " (" + txt("Measured", "Medido") + ")") : txt("Not reported", "No reportado");
+        var c = r.integration_type === "local"
+          ? txt("Local hardware (Not reported)", "Hardware local (No reportado)")
+          : r.has_cost
+            ? ("$" + r.estimated_cost_usd.toFixed(4) + " (" + txt("Estimated", "Estimado") + ")")
+            : txt("Not reported", "No reportado");
+        return '<tr><td>' + esc(r.provider_name) + '</td><td class="muted">' + esc(r.model) + '</td><td class="num">' + r.requests + '</td><td class="num">' + esc(tokStr) + '</td><td>' + esc(c) + '</td></tr>';
       }).join("") + '</tbody></table></div>';
 
     var eff = (st.efficiency && st.efficiency.efficiency) || {};
@@ -536,8 +563,8 @@
     return effSection + '<section class="card"><div class="card-head"><h2>' + esc(txt("Usage & Costs", "Uso y Costes")) + '</h2><p>' + esc(txt("Transparent execution metrics. Costs are never invented; unavailable metrics are marked.", "Métricas transparentes. Nunca se inventan costes; lo no disponible se indica.")) + '</p></div>' +
       '<div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));margin-bottom:20px">' +
         '<div class="card kpi"><div class="n">' + (ext.requests || 0) + '</div><div class="label">' + esc(txt("External API requests", "Peticiones API externas")) + '</div></div>' +
-        '<div class="card kpi"><div class="n">' + ((ext.input_tokens || 0) + (ext.output_tokens || 0)) + '</div><div class="label">' + esc(txt("External API tokens", "Tokens API externos")) + '</div></div>' +
-        '<div class="card kpi"><div class="n" style="font-size:1.5rem">' + esc(costText) + '</div><div class="label">' + esc(txt("Monthly API cost", "Coste mensual API")) + '</div></div>' +
+        '<div class="card kpi"><div class="n">' + extTok + '</div><div class="label">' + esc(txt("External API tokens", "Tokens API externos")) + ' ' + tokProv + '</div></div>' +
+        '<div class="card kpi"><div class="n" style="font-size:1.5rem">' + esc(costText) + '</div><div class="label">' + esc(txt("Monthly API cost", "Coste mensual API")) + ' ' + costProv + '</div></div>' +
         '<div class="card kpi"><div class="n">' + (loc.executions || 0) + '</div><div class="label">' + esc(txt("Local model runs", "Ejecuciones locales")) + '</div></div>' +
         '<div class="card kpi"><div class="n">' + (cli.executions || 0) + '</div><div class="label">' + esc(txt("CLI agent runs", "Ejecuciones CLI")) + '</div></div>' +
       '</div>' +

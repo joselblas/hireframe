@@ -187,6 +187,16 @@ PROVIDER_TEMPLATES = {
         "capabilities": ["text_generation", "reasoning", "file_processing"],
         "auth_note": "Configured in Aider; can point to local Ollama/LM Studio.",
     },
+    "antigravity": {
+        "name": "Antigravity CLI",
+        "type": "cli_agent",
+        "provider": "antigravity",
+        "executable": "agy",
+        "is_local": False,
+        "is_paid": False,
+        "capabilities": ["text_generation", "reasoning", "file_processing"],
+        "auth_note": "Configured in Antigravity.",
+    },
 }
 
 
@@ -350,13 +360,35 @@ def save_registry(reg, sync_config=True):
     return reg
 
 
-def _public_provider(p):
+def _public_provider(p, privacy="local-only"):
     out = dict(p)
     sname = out.get("secret_name") or ""
-    out["secret_status"] = secrets_store.secret_status(sname) if sname else {"configured": False, "source": "none", "hint": ""}
-    if out.get("type") == "cli_agent":
+    sec_st = secrets_store.secret_status(sname) if sname else {"configured": False, "source": "none", "hint": ""}
+    out["secret_status"] = sec_st
+    ptype = out.get("type") or ""
+    tested = bool(out.get("last_tested"))
+    tested_ok = tested and out.get("last_status") == "ok"
+    if ptype == "cli_agent":
         exe = out.get("executable") or out.get("provider") or ""
-        out["installed"] = bool(shutil.which(exe)) if exe else False
+        installed = bool(cli_agent_runner._resolve_executable(exe)) if exe else False
+        out["installed"] = installed
+        # CLI auth cannot be assumed from executable presence; remains None unless verified
+        authenticated = True if (tested_ok and out.get("auth_verified")) else None
+    elif ptype == "local":
+        installed = True
+        authenticated = True
+    else:
+        installed = True
+        authenticated = bool(sec_st.get("configured")) if sname else None
+    allowed_by_privacy = (privacy != "local-only") or is_trusted_local(out)
+    available = bool(installed and out.get("enabled", True) and allowed_by_privacy and (authenticated is not False))
+    out["status_honest"] = {
+        "installed": installed,
+        "authenticated": authenticated,
+        "available": available,
+        "tested": tested,
+        "working": bool(tested_ok and available),
+    }
     return out
 
 
@@ -394,13 +426,15 @@ def detect_config_conflicts():
     return conflicts
 
 
-def list_providers():
+def list_providers(privacy=None):
     reg = load_registry()
+    if privacy is None:
+        privacy = (hfcore.read_config().get("PRIVACY") or "local-only").strip().lower()
     return {
         "default_provider_id": reg.get("default_provider_id", ""),
         "default_agent_id": reg.get("default_agent_id", ""),
         "workflow_routing": reg.get("workflow_routing", {}),
-        "providers": [_public_provider(p) for p in reg.get("providers", [])],
+        "providers": [_public_provider(p, privacy=privacy) for p in reg.get("providers", [])],
         "config_conflicts": detect_config_conflicts(),
     }
 
@@ -502,7 +536,7 @@ def set_workflow_routing(routing):
 def discover_environment():
     local = llm.local_models()
     cli_agents = []
-    for tkey in ("claude", "codex", "gemini_cli", "opencode", "goose", "aider"):
+    for tkey in ("claude", "codex", "gemini_cli", "opencode", "goose", "aider", "antigravity"):
         tpl = PROVIDER_TEMPLATES[tkey]
         exe = tpl["executable"]
         path = cli_agent_runner._resolve_executable(exe)

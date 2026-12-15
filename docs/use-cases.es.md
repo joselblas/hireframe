@@ -1,6 +1,6 @@
 # Casos de uso: qué hace hireframe según lo que tengas
 
-Versión en inglés: [use-cases.md](use-cases.md). Revisión del 5 de diciembre de 2026, antes de las pruebas con los primeros usuarios.
+Versión en inglés: [use-cases.md](use-cases.md). Revisión del 5 de diciembre de 2026, antes de las pruebas con los primeros usuarios. Después se añadieron la app de escritorio, la Recruitment Office y el ejecutor de agentes CLI de la app (v0.6); las limitaciones actuales están en [roadmap-and-limitations.md](roadmap-and-limitations.md) (en inglés).
 
 hireframe tiene que servir a quien no paga ninguna IA y a quien ya tiene un plan con agente y navegador. Esta página dice, caso por caso, qué funciona hoy en cada situación, qué se hace a mano y qué falta construir. Es la lista con la que revisamos el onboarding.
 

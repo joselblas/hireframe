@@ -77,10 +77,13 @@ Hosted workflow tools can run a daily search, but they have limits that were mea
 
 ## Dream companies (`dreams.csv`)
 
-Some roles appear on a company's own news or careers page before they ever reach a job board. Keep a `dreams.csv` file in `$DATA_DIR` (`company,careers_url,news_url,why,added`).
+Some roles appear on a company's own news or careers page before they ever reach a job board. Keep a `dreams.csv` file in `$DATA_DIR` (`company,careers_url,news_url,why,added`, plus an optional `watch_feed` column).
 
-- `scout_feeds.py` checks `careers_url` and `news_url` for every dream company on each daily run.
+- A dream is something the person marks, one listing or one company at a time. Never mark other listings from the same company or domain because one of them is a dream.
+- `scout_feeds.py` checks a dream company's `careers_url` and `news_url` only when its row has `watch_feed` set to `1`, `true` or `yes`. Without it, the company is kept on the list but not watched.
+- Postings found that way are logged as suggestions (`notes` start with `dream watch suggestion`). They are **not** marked `dream=1`. Only the person makes a listing a dream.
 - New postings found there still go through the normal gates on the employer's own page. A dream never skips a gate.
+- Older runs (before v0.6.3) wrote rows with `source="dream:<company>"`, `notes` starting with `dream watch` and `dream="1"`. The dashboard hides those from Dreams. Do not delete or rewrite them in `tracker.csv`.
 - A company can stay on `dreams.csv` even when it has no open role.
 
 ## Short read-only social sweep (LinkedIn and X)

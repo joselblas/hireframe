@@ -6,9 +6,13 @@
 
 Para diseñadores UX, UI y de producto que nunca han usado Git, código ni un agente de IA. Funciona con Claude, Codex, Gemini o un modelo que corre en tu propio ordenador.
 
-[English](README.md) · [Demo](https://joselblas.github.io/hireframe/app/) · [Instalación](https://joselblas.github.io/hireframe/setup/es/) · [Diseño](https://joselblas.github.io/hireframe/design/es/) · [Historia](https://joselblas.github.io/hireframe/story/es/) · [Arquitectura](docs/architecture.md) · [Eficiencia](docs/efficiency.md) · [Privacidad](docs/privacy.es.md) · [Modelos](docs/models.es.md)
+Lo que empezó como una ayuda local para buscar empleo es ahora un espacio personal que coordina flujos de trabajo, agentes, tus datos, proveedores de IA y las herramientas que ya tienes. **hireframe se adapta a tu forma de usar la IA, no al revés.** Funciona en local: no es un SaaS y no necesita ningún servicio en la nube de pago.
+
+[English](README.md) · [Demo](https://joselblas.github.io/hireframe/app/) · [Instalación](https://joselblas.github.io/hireframe/setup/es/) · [Diseño](https://joselblas.github.io/hireframe/design/es/) · [Historia](https://joselblas.github.io/hireframe/story/es/) · [App de escritorio](https://github.com/joselblas/hireframe/releases/latest) · [Cambios](CHANGELOG.md) · [Recruitment Office](docs/recruitment-office.es.md) · [Arquitectura](docs/architecture.md) · [Eficiencia](docs/efficiency.md) · [Privacidad](docs/privacy.es.md) · [Modelos](docs/models.es.md)
 
 ![Hoy: cinco ofertas listas para enviar](docs/screenshots/today-es.png)
+
+*Las capturas son de la v0.5 y muestran el estilo redondeado anterior. Faltan las de la v0.6.*
 
 ## Instalación en un paso
 
@@ -27,6 +31,14 @@ irm https://raw.githubusercontent.com/joselblas/hireframe/master/install.ps1 | i
 ¿Ya tienes la carpeta descargada? Haz doble clic en `hireframe.command` (Mac) o ejecuta `./install.sh`.
 
 La instalación tarda unos dos minutos y hace algunas preguntas con respuestas por defecto razonables (añade `--yes` para aceptarlas todas: `curl ... | bash -s -- --yes`). Necesita Python 3.8 o superior, que macOS te ofrece instalar.
+
+### App de escritorio
+
+¿Prefieres una aplicación? Descárgala desde la [última versión publicada](https://github.com/joselblas/hireframe/releases/latest): `.dmg` para macOS (Apple silicon), `.msi` o `-setup.exe` para Windows. Usa el mismo panel y el mismo servidor local, con menú nativo. Necesita Python 3.8 o superior en tu ordenador.
+
+- **Actualizaciones:** la app comprueba si hay una nueva al arrancar, y puedes elegir **Check for Updates…** en el menú. Siempre pregunta antes de instalar nada. Las actualizaciones van firmadas y se comprueban.
+- **macOS:** la app aún no está notarizada por Apple, así que macOS puede avisarte la primera vez que la abras.
+- **Windows:** se publican versiones, pero la app aún no se ha probado a mano en Windows 10 ni 11. Considérala beta.
 
 ## Qué pasa
 
@@ -51,6 +63,8 @@ La instalación tarda unos dos minutos y hace algunas preguntas con respuestas p
 | Solo Ollama, LM Studio o llama.cpp | hireframe lite: fuentes, filtros fijos, puntuación con tu modelo | A ningún sitio |
 | API de OpenAI, Anthropic o Google Gemini | Tu propia clave API (guardada en el llavero del sistema / archivo `0600`) | A ese proveedor, según tu cuenta |
 | Nada todavía | hireframe lite con una puntuación aproximada, o Claude en la web con los zip | A ningún sitio, o a Claude según tu cuenta |
+
+Dentro de la app, algunas tareas concretas también pueden ir a un agente CLI. Claude Code es el primero que se admite ahí, en modo solo texto y con todas las herramientas desactivadas. Los demás se rechazan hasta que puedan ejecutarse de la misma forma segura. Ajustes muestra por separado si un agente se ha detectado, configurado y probado, y si su sesión está verificada. Detalles: [docs/models.es.md](docs/models.es.md#agentes-cli-dentro-de-la-app-v06).
 
 Con `PRIVACY=local-only` (lo normal si no tienes un agente en la nube), el código se niega a enviar tus archivos a cualquier modelo que no esté en tu ordenador. Detalles y modelos recomendados: [docs/models.es.md](docs/models.es.md).
 
@@ -89,19 +103,33 @@ Arriba del todo en **Hoy**, hireframe te ofrece una frase, una pregunta y una ac
 
 Tu elección se guarda en `settings.json` en tu carpeta, así que la ejecución diaria, la tarjeta tras un rechazo y tu asistente la siguen. Las frases están en palabras sencillas, en español e inglés, en `app/perspective-lines.json`: añade las tuyas. No es terapia: si la búsqueda te tiene mal durante semanas, tu asistente deja las miradas a un lado y te lo dice. Más en [playbooks/perspective.md](playbooks/perspective.md) y en la [página de diseño](https://joselblas.github.io/hireframe/design/es/#voice).
 
+## Recruitment Office
+
+hireframe funciona como una pequeña agencia de selección a tu lado. Tú diriges tu búsqueda; cinco agentes forman tu equipo, dibujados en pixel art en una oficina isométrica inspirada en los juegos de ZX Spectrum.
+
+| Agente | Hace |
+|---|---|
+| **Scout** | Encuentra y filtra oportunidades, comprueba requisitos, evalúa el encaje |
+| **Milo** | CV, portfolio, case studies y hooks: todo lo que prepara una candidatura |
+| **Iris** | Lee el correo y propone cambios, con evidencia |
+| **Echo** | Perspectiva y preguntas. Nunca métricas |
+| **Piper** | Embudo, probabilidades, seguimientos, entrevistas y repasos. Datos, no consuelo |
+
+Lo que ves en la oficina sale solo de tareas reales. Nadie finge trabajar y nada se muestra como terminado antes de estarlo. Los pasos sensibles esperan tu aprobación. Más en [docs/recruitment-office.es.md](docs/recruitment-office.es.md).
+
 ## El panel
 
-Claro por defecto con opción oscura, en inglés y español, usable con teclado y lector de pantalla (las comprobaciones de axe-core pasan en todas las páginas, WCAG 2.1 AA).
+Claro por defecto con opción oscura, en inglés y español, pensado para teclado y lector de pantalla según WCAG 2.1 AA. La comprobación de axe-core pasó en todas las páginas en la v0.5; aún no se ha repetido con la oficina y la navegación de la v0.6.
 
 | Hoy | Actividad | Oscuro |
 |---|---|---|
 | ![Hoy](docs/screenshots/today-es.png) | ![Actividad](docs/screenshots/activity-light.png) | ![Oscuro](docs/screenshots/today-dark.png) |
 
-- **Hoy**: arriba, un punto de vista para tu semana; después, hasta cinco ofertas con puntuación, filtros, encaje, hueco y el CV adaptado; recordatorios; habilidades a revisar.
-- **Resumen**: embudo, probabilidad de entrevista con un rango honesto, encaje, puntuación frente a resultado, fuentes.
-- **Seguimiento**: cada oferta vista, editable, guardada directamente en tu archivo.
-- **Ajustes (`#settings`)**: General, Perfil, Proveedores IA (con asignación por flujo), Navegador y Agentes, Automatización (4 niveles + reglas de aprobación bloqueadas), Uso y Eficiencia, y Privacidad y Seguridad.
-- **Registrar novedad**, **Retomar contacto**, **Cambios propuestos**, **CV y portafolio**, **Pruebas**, **Revisión semanal**, **Actividad**, **Calma**.
+El menú tiene tres grupos.
+
+- **Diario.** **Hoy**: un punto de vista para tu semana y hasta cinco ofertas con puntuación, filtros, encaje y hueco, con tres acciones en cada una: preparar borrador de CV, registrar como enviada y descartar. **Espacio**: la Oficina y el Seguimiento, dos vistas de los mismos datos que cambias sin perder nada. **Actividad**: qué se ha hecho, quién lo hizo y qué espera tu aprobación. **Cambios propuestos** y **Retomar contacto**.
+- **Herramientas.** **Resumen** (embudo, probabilidad de entrevista con un rango honesto, encaje, fuentes), **Registrar novedad**, **CV y portafolio**, **Pruebas**, **Revisión semanal**, **Calma** y **Preparar entrevistas** (próximamente).
+- **Aplicación.** **Ajustes**: General, Perfil, Proveedores IA, Navegador y Agentes, Automatización (4 niveles, con reglas de aprobación que nunca se desbloquean), Uso y Eficiencia, Privacidad y Seguridad, y una lista de configuración inicial. **Acerca de**.
 
 ## Por dentro
 
@@ -112,10 +140,11 @@ Todo es contexto, escrito como texto. Claude o cualquier agente trabaja con arch
 | Reglas para cualquier agente | `AGENTS.md` |
 | Guías: inicio, diaria, búsqueda, filtros, CV y portafolio, candidatura, correo, contacto, recordatorios, perspectiva | `playbooks/` |
 | Skills de Claude (las mismas guías, resumidas) | `skills/`, comprimidas en `dist/skills/` por el instalador |
-| Scripts, solo biblioteca estándar de Python | `scripts/`: `hireframe.py`, `scout_feeds.py`, `llm.py`, `providers.py`, `secrets_store.py`, `profile_store.py`, `automation.py`, `context_engine.py`, `cache_store.py`, `router.py`, `usage.py`, `cv_factcheck.py`, `liveness.py`, `email_sweep.py`, `funnel.py`, `perspective.py`, `serve.py`, `privacy_check.py` |
-| Panel, sin framework | `app/` (`app.js`, `onboarding.js`, `settings.js`, `philosophy.js`, `philosophy-voices.json`, `perspective-lines.json`) |
+| Scripts, solo biblioteca estándar de Python | `scripts/`: `hireframe.py`, `scout_feeds.py`, `llm.py`, `providers.py`, `secrets_store.py`, `profile_store.py`, `automation.py`, `context_engine.py`, `cache_store.py`, `router.py`, `usage.py`, `cv_factcheck.py`, `liveness.py`, `email_sweep.py`, `funnel.py`, `perspective.py`, `serve.py`, `task_store.py`, `cli_agent_runner.py`, `tracker_cli.py`, `workspace_state.py`, `hfcore.py`, `career_parser.py`, `privacy_check.py` |
+| Panel, sin framework | `app/` (`app.js`, `office.js`, `agents.js`, `onboarding.js`, `settings.js`, `philosophy.js`, `philosophy-voices.json`, `perspective-lines.json`) |
 | App de escritorio (macOS y Windows beta) | `desktop/` (Tauri v2) |
-| Pruebas | `python3 -m unittest discover -s tests -v` |
+| Pruebas | `python3 -m unittest discover -s tests -v` (133 en la v0.6.3) y `cargo test` en `desktop/src-tauri` (6) |
+| Documentación para desarrollo (en inglés) | [arquitectura](docs/architecture.md), [proceso de release](docs/release-process.md), [roadmap y limitaciones](docs/roadmap-and-limitations.md) |
 
 ## Principios
 
@@ -133,7 +162,8 @@ Todo es contexto, escrito como texto. Claude o cualquier agente trabaja con arch
 - Rellenar formularios necesita un agente con navegador. Sin él, `hireframe apply` te abre cada oferta, y **Copiar para el chat** en cada oferta te da el resumen del CV y las respuestas desde cualquier chat, con control de datos.
 - LinkedIn, Indeed, InfoJobs y Tecnoempleo entran también gratis con sus alertas de empleo por correo ([docs/job-alerts.es.md](docs/job-alerts.es.md)). Las de LinkedIn están probadas; las demás, hechas lo mejor posible.
 - `cv_factcheck.py` detecta números, fechas y nombres sin respaldo, no cambios de sentido al reescribir. Lee cada CV.
-- El instalador de Windows es nuevo y aún no se ha probado en Windows.
+- El instalador y la app de escritorio de Windows aún no se han probado a mano en Windows.
+- Dentro de la app, por ahora solo Claude Code puede funcionar como agente CLI (solo texto). La lista completa de limitaciones conocidas está en [docs/roadmap-and-limitations.md](docs/roadmap-and-limitations.md).
 - Ninguna herramienta arregla un portafolio flojo o un mal encaje. Esta evita que pierdas esfuerzo en las ofertas equivocadas.
 
 ## Por qué existe
@@ -150,4 +180,4 @@ Inspirado en [career-ops](https://github.com/career-ops-hq/career-ops), que sigu
 
 Licencia MIT. Ver `LICENSE`. Antes se llamaba `jobops-kit`: si instalaste skills `jobops-` o `faind-`, quítalas; tu carpeta privada sigue funcionando.
 
-[Contribuir](CONTRIBUTING.md) · [Código de conducta](CODE_OF_CONDUCT.md) · [Seguridad](SECURITY.md) · [Accesibilidad](ACCESSIBILITY.md) · [Auditoría, diciembre 2026](docs/audit-2026-12.md) · [Casos de uso](docs/use-cases.es.md)
+[Contribuir](CONTRIBUTING.md) · [Código de conducta](CODE_OF_CONDUCT.md) · [Seguridad](SECURITY.md) · [Accesibilidad](ACCESSIBILITY.md) · [Auditoría, 1 de diciembre de 2026 (histórica)](docs/audit-2026-12.md) · [Casos de uso](docs/use-cases.es.md)

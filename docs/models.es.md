@@ -34,6 +34,26 @@ Codex corta la red dentro de su sandbox salvo que la permitas en su propia confi
 
 **Navegador para formularios.** Rellenar formularios necesita un agente que maneje un navegador: Claude Code con Claude in Chrome, o cualquier agente con una herramienta de navegador como el servidor MCP de Playwright. Tú inicias sesión en cada web. El agente nunca escribe una contraseña ni pulsa Enviar.
 
+## Agentes CLI dentro de la app (v0.6)
+
+La tabla anterior trata de agentes que ejecutan los playbooks como **tu** agente (la ejecución diaria, `hireframe start`, `hireframe apply`). Aparte, la propia app puede enviar una tarea concreta a un agente CLI mediante `scripts/cli_agent_runner.py`. Ese ejecutor es más estricto:
+
+| Agente | Ejecutor de la app | Por qué |
+|---|---|---|
+| Claude Code | Soportado, modo `text_only` | Herramientas, servidores MCP, comandos slash, persistencia de sesión y Chrome se pueden desactivar con opciones |
+| Gemini CLI, Codex CLI, Aider, OpenCode, Goose | No soportado: se bloquea por seguridad | No hay una forma verificada de ejecutarlos con todas las herramientas desactivadas |
+
+Cómo se ejecuta: una lista de argumentos (sin shell), el prompt por stdin, una lista cerrada de variables de entorno (tus claves de API de Hireframe no se pasan), una carpeta temporal vacía y límites de tiempo, de tamaño del prompt y de salida. La carpeta temporal no es un sandbox del sistema operativo, por eso el ejecutor rechaza cualquier agente que no pueda funcionar con las herramientas desactivadas.
+
+**Ajustes → Navegador y Agentes** muestra cada agente con estados separados:
+
+- **Detectado:** se encontró el programa (por ejemplo con `--version`).
+- **Configurado:** lo añadiste como proveedor.
+- **Estado de la prueba:** la última prueba de conexión fue bien o mal (`cli_tested_ok`).
+- **Solo texto:** en esta app solo puede devolver texto.
+
+Que se detecte o pase una prueba no demuestra que haya iniciado sesión. `auth_verified` sigue en falso mientras no haya una evidencia real. Las ejecuciones programadas desde la app siguen desactivadas hasta que la configuración lo permite, y Ajustes explica por qué, con un enlace a Configurar en Automatización.
+
 ## Modelos para el modo lite
 
 | `MODEL_PROVIDER=` | Dirección por defecto | ¿Sale de tu ordenador? |

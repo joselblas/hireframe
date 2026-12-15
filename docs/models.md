@@ -34,6 +34,26 @@ Codex runs with its network turned off inside the sandbox unless you allow it in
 
 **Browser for forms.** Filling forms needs an agent that can drive a browser: Claude Code with Claude in Chrome, or any agent with a browser tool such as the Playwright MCP server. The person signs in to every site. The agent never types a password and never presses Submit.
 
+## CLI agents inside the app (v0.6)
+
+The table above is about agents running the playbooks as **your** agent (the daily run, `hireframe start`, `hireframe apply`). Separately, the app itself can send a single task to a CLI agent through `scripts/cli_agent_runner.py`. That runner is stricter:
+
+| Agent | In-app runner | Why |
+|---|---|---|
+| Claude Code | Supported, `text_only` mode | Tools, MCP servers, slash commands, session persistence and Chrome can all be turned off with flags |
+| Gemini CLI, Codex CLI, Aider, OpenCode, Goose | Not supported: fails closed | No verified way to run them with every tool disabled |
+
+How it runs: an argument array (no shell), the prompt on stdin, an environment allowlist (your Hireframe API keys are not passed on), an empty temporary working folder, and limits on time, prompt size and output size. The temporary folder is not an OS sandbox, so the runner refuses any agent that cannot be run with tools off.
+
+**Settings → Browser & Agents** shows each agent with separate states:
+
+- **Detected:** the program was found (for example by `--version`).
+- **Configured:** you added it as a provider.
+- **Test status:** the last connection test passed or failed (`cli_tested_ok`).
+- **Text-only:** it can only return text in this app.
+
+Being detected or passing a test does not prove the agent is signed in. `auth_verified` stays false unless there is real evidence. Scheduled runs through the app stay disabled until the setup allows them, and Settings says why, with a link to Configure in Automation.
+
 ## Models for lite mode
 
 | `MODEL_PROVIDER=` | Default address | Leaves your computer? |

@@ -35,6 +35,6 @@ Keep the run small. One fetch per site at a time. Stop verifying when five have 
 
 ## Dreams
 
-- Check `dreams.csv` during scouting (`careers_url` and `news_url`). Run any found role through the normal gates.
+- Check `dreams.csv` during scouting: only companies with `watch_feed` set are watched (`careers_url` and `news_url`). Run any found role through the normal gates. Log it as a suggestion; never set `dream=1` yourself.
 - If the person calls a role or company a "dream job" ("trabajo de mis sueños", "this is the one", "I've always followed..."), ask once: "Mark this as a dream?" Only set `dream=1` and save their unedited `why` after a yes.
 - A dream company can be saved in `dreams.csv` with no open role.

@@ -1,5 +1,55 @@
 # Changelog
 
+All notable changes to hireframe. Dates are when the release commit was made. A version is only "published" once its GitHub Release exists with desktop builds; until then it is tagged in Git only.
+
+## 0.7.0 - Integrated Workspace, Guided Recipes & Board (2026-12-15)
+
+- **Workspace & Navigation.** Consolidated navigation into **Workspace** (`Dashboard`, `Workspace`, `Opportunities`, `CV & Portfolio`, `Interviews & Follow-ups`) and **Operations** (`Activity & Proposals`, `Settings`), preserving legacy hash aliases. Added an accessible 3-way **Office | Tracker | Board** view switcher sharing `state.rows`, `state.filter`, and `#q` search without duplicating data.
+- **Definitive Specialist Alignment.** Aligned code, UI labels, recipes, and docs: **Scout** (opportunity discovery & fit), **Milo** (CV, portfolio & case studies), **Iris** (workspace organisation, communication & proposed changes), **Echo** (reflection, alternatives & interview preparation), and **Piper** (pipeline metrics, follow-ups & weekly reviews).
+- **Guided Recipe System (14 activities across 5 phases).** Added `scripts/recipes.py` and `app/recipes.js` with a Guided Recipe Runner supporting live task polling, cancellation, and explicit 3-state human review (**Pending review**, **Accept**, **Edit**, **Reject** — no automatic writes or silent acceptance).
+- **Dashboard, Opportunities, CV & Interviews.** Redesigned `Dashboard` with real denominators, bottleneck diagnosis, weekly activity, response patterns, and single-primary-action **Actions today**. `Opportunities` filters out closed/rejected/gated roles by default, adds role-family chips, and separates hard gates from inferred fit. `CV & Portfolio` removes the Montaigne banner and integrates CV review and case-study selection. `Interviews & Follow-ups` connects interview prep (Echo) and follow-ups (Piper) to the canonical tracker.
+- **Provider Honesty & Usage Provenance.** Separated 5 provider states (`Installed`, `Authenticated`, `Available`, `Tested`, `Working`), added `Antigravity CLI` (`agy`) failing closed (`supported: False`), and added explicit usage provenance tags (`Measured`, `Estimated`, `Not reported`).
+- **Design System Integration Layer.** Extracted semantic tokens into `app/tokens.css` and documented the integration map in `docs/design-system-integration.md`. Fonts remain local system stacks (no external Google Fonts requests) pending the revised Claude Design artefact.
+- **Known Limitations.** Windows 10/11 runtime and interactive browser click-through are not tested by hand in this release candidate.
+
+## 0.6.3 - Runtime ACL, external links and Dreams isolation (2026-12-15)
+
+Published as a [GitHub Release](https://github.com/joselblas/hireframe/releases/tag/v0.6.3) on 2026-12-15 by the `Desktop Release` workflow: `Hireframe_0.6.3_aarch64.dmg`, the Windows `.msi` and `-setup.exe`, the signed macOS updater bundle, and `latest.json` (the in-app updater now offers 0.6.3 on macOS and Windows).
+
+- **Tauri ACL and external links.** The updater and link commands failed with `Command ... not allowed by ACL`. Tauri 2.13 compares the IPC origin taken from the HTTP `Origin` header, which has no `/app/` path, with the configured pattern. The remote pattern in `desktop/src-tauri/capabilities/default.json` is now `http://127.0.0.1:*`. The four commands keep explicit permissions (`get_update_status`, `check_for_updates`, `install_available_update`, `open_external_url`). `verify_command_origin` still runs on every command and external URLs are still limited to HTTP and HTTPS by `validate_external_http_url()`. Rust tests cover the permission behaviour.
+- **Today actions.** `matchTodayRow()` finds the tracker row for a job by exact URL first, then by normalised company and role. It never edits another application on a loose match. **Log applied** and **Skip** work and their state persists. New visible actions: **Prepare CV draft**, **Log applied**, **Skip**. When no safe match exists, the app says so.
+- **Scout.** More tolerant RSS and XML parsing, with source errors still reported and a partial status when some sources fail. Clearer explanation of the selection gates. New fields `date_found` and `is_new_today` separate new listings from ones already selected. Activity shows readable text instead of internal workflow ids.
+- **Dreams isolation.** Marking one listing as a Dream no longer marks other listings from the same company or domain. Feeds are only watched when a dream entry has `watch_feed` set explicitly, and scraping never sets `dream="1"`. Older rows written by previous runs (`source="dream:..."`, notes starting with `dream watch`, `dream="1"`) are recognised by `isLegacyDreamWatchRow()` and hidden from Dreams. They are not deleted or rewritten in `tracker.csv`, and the app says when some are hidden.
+- **Browser & Agents.** Separate states for Detected, Configured, Test status and Text-only. `cli_tested_ok` is separate from `auth_verified`. Finding a CLI with `--version` does not mean its sign-in is verified, and `auth_verified` stays false without real evidence. A direct link to Configure in Automation, and a clearer reason when scheduled runs are disabled.
+- **Philosophy and Point of View.** Principle and Point of View get a clearer editorial treatment. Today shows one reflection block, not two.
+- **Verification.** 133/133 Python tests, 6/6 Rust tests, JavaScript syntax checks on the five checked files, and a manual test of the packaged macOS app (Check for Updates, opening HTTPS links, Dreams and feed isolation, the new Today actions). The Windows 10/11 runtime has not been tested by hand.
+
+## 0.6.2 - Navigation, Office/Tracker switch and About (2026-12-14)
+
+- **Navigation in three groups:** Daily (Today, Workspace, Activity, Proposed updates, Follow-ups), Tools (Overview, Log an update, CV and portfolio, Proof, Weekly review, Steady, Interview prep) and App (Settings, About).
+- **Workspace:** Office and Tracker are two views of the same workspace, switched in place without losing data.
+- **About** loads inside the app.
+- **Office polish:** contrast, nameplates, design tokens, and one office instead of several. Philosophy voices get pixel portraits and full frames.
+- **Fixes:** Today, Scout feed handling and the Claude Code CLI runner.
+
+## 0.6.1 - First-run checklist and reliability (2026-12-14)
+
+- **First-run setup checklist** in Settings: choose your AI setup and complete one working integration at your own pace. It updates while a task runs and can be hidden.
+- **Provider template isolation:** adding the Claude Code CLI provider no longer inherits fields from an Ollama provider template.
+- **stdout pipe fix:** the daily scout no longer fails when its output pipe closes early (`BrokenPipeError`).
+- **Desktop start:** the app navigates once, on the first ready signal from the local server.
+
+## 0.6.0 - Recruitment Office, Blueprint Desk and manual updater (2026-12-14)
+
+- **Recruitment Office.** An isometric pixel-art office where five agents work beside you: Scout, Milo, Iris, Echo and Piper. Their states come from real tasks only. See [docs/recruitment-office.md](docs/recruitment-office.md).
+- **Blueprint Desk.** New visual direction: square corners, hairline frames, steel corner brackets and a new square logo across the app, pages and desktop icons. See [docs/design-system.md](docs/design-system.md).
+- **Desktop updater.** Check for Updates in the native menu. The app also checks when it starts. Nothing is installed without your explicit confirmation.
+- **Persistent tasks and approvals.** Tasks are stored in `tasks.json` in your folder, reconciled at start, and shown in Activity. Sensitive steps wait in an approval queue. Interrupted or failed tasks can be resumed safely; stale results fail closed.
+- **CLI agents.** An isolated runner for CLI agents (`scripts/cli_agent_runner.py`). Claude Code is the first supported agent, in `text_only` mode, through argument arrays (no shell), an environment allowlist and a throwaway working folder. Agents without an enforceable tool-disabled mode fail closed. Opt-in routing and local-only privacy hardening.
+- **Context and efficiency.** A shared career parser, context engine alignment, caching of fact-checked drafts only, and usage metrics that leave out failed fact checks.
+- **Data integrity.** Workspace continuity, optimistic concurrency with SHA-256 fingerprints and HTTP 409 on stale saves, atomic writes, cross-process `fcntl.flock` locks, a safe tracker CLI for agents, and `tracker.csv` as the single canonical tracker.
+- **Configuration ownership.** Clear owners for machine config, workspace preferences, providers and automation, with no silent persistence of inherited values.
+
 ## 0.5.0 - Contextual Philosophy Experience
 
 - **Philosophical presence:** Replaced static philosophy boxes with `app/philosophy.js` and `app/philosophy-voices.json`, featuring minimalist editorial SVG portraits, honest attribution labels (`inspired_by`, `paraphrased_idea`, `hireframe_principle`), and four adaptive visual layouts (`conversational`, `inline`, `editorial`, `quiet`).
