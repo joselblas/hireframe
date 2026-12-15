@@ -313,7 +313,7 @@ class Handler(BaseHTTPRequestHandler):
             prov = providers.list_providers()
             dp = next((p for p in prov["providers"] if p["id"] == prov.get("default_provider_id")), None)
             return self.send_json(200, {
-                "version": "0.7.0",
+                "version": "0.7.1",
                 "data_dir": str(data),
                 "onboarding_completed": bool(sjson.get("onboarding_completed", False)),
                 "profile_configured": profile_store.is_profile_configured(data),

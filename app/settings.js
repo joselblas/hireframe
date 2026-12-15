@@ -169,11 +169,13 @@
           '<label><span>' + esc(txt("Top shortlist size", "Tamaño de lista diaria")) + '</span><input id="stGenTopN" type="number" min="1" max="20" value="' + esc(s.top_n || 5) + '"></label>' +
         '</div>' +
         '<div class="st-kv"><span>' + esc(txt("Data folder", "Carpeta de datos")) + '</span><code>' + esc(s.data_dir || "-") + '</code></div>' +
-        '<div class="st-kv"><span>' + esc(txt("Version", "Versión")) + '</span><span>' + esc(s.version || "0.6.0") + '</span></div>' +
+        '<div class="st-kv"><span>' + esc(txt("Version", "Versión")) + '</span><span>' + esc(s.version || "0.7.1") + '</span></div>' +
+        (ctx.folderHtml ? '<section class="folder" id="settingsFolderHost" aria-label="' + esc(txt("Your folder", "Tu carpeta")) + '" style="margin-top:16px">' + ctx.folderHtml() + '</section>' : '') +
         renderUpdatesSection(s) +
         '<div class="fu-actions">' +
           '<button type="button" class="btn accent" data-act="st-save-general">' + esc(txt("Save preferences", "Guardar preferencias")) + '</button>' +
           '<button type="button" class="btn ghost" data-act="st-rerun-ob">' + esc(txt("Run onboarding again", "Repetir configuración inicial")) + '</button>' +
+          '<a class="btn ghost" href="#about">' + esc(txt("About Hireframe", "Acerca de Hireframe")) + '</a>' +
         '</div>' +
       '</div></section>';
   }

@@ -167,7 +167,11 @@
         h += '<option value="">' + esc(txt("Choose an opportunity…", "Elige una oportunidad…")) + '</option>';
         rows.forEach(function (row, idx) {
           var key = row.company + "||" + (row.role || "");
-          var sel = (preKey && key === preKey) ? " selected" : "";
+          var isPre = !!(preKey && key === preKey);
+          if (!isPre && window.HireframeEligibility && !window.HireframeEligibility.isEligibleForRecipeSelector(row, r.id, { neverApply: activeState.ctx && activeState.ctx.neverApply })) {
+            return;
+          }
+          var sel = isPre ? " selected" : "";
           h += '<option value="' + idx + '"' + sel + '>' + esc(row.company + " · " + row.role + " (" + (row.stateText || row.status || "") + ")") + '</option>';
         });
         h += '</select></div>';

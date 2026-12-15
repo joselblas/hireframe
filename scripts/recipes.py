@@ -667,7 +667,12 @@ def _run_select_case_studies(data_dir, params, provider_id=None):
 def _run_pipeline_analytics(data_dir, recipe_id):
     _, rows = _read_tracker_rows(data_dir)
     total = len(rows)
-    applied_rows = [r for r in rows if (r.get("date_applied") or "").strip() or (r.get("status") or "").lower() in ("applied", "screen", "interview", "offer", "rejected")]
+    applied_rows = [
+        r for r in rows
+        if (r.get("date_applied") or "").strip()
+        or (r.get("status") or "").strip().lower() in ("applied", "screen", "interview", "offer", "rejected")
+        or (r.get("status") or "").strip().lower().startswith("in conversation")
+    ]
     applied = len(applied_rows)
     heard_rows = [r for r in applied_rows if (r.get("outcome") or "").strip().lower() not in ("", "no-response")]
     heard = len(heard_rows)
