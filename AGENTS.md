@@ -66,7 +66,7 @@ Playbooks: `onboarding.md`, `daily.md`, `start.md`, `scout.md`, `score-rubric.md
 
 ## Names in the app
 
-The app shows five agents in its Recruitment Office: Scout (screening), Milo (CV, portfolio, applications), Iris (mail and proposals), Echo (perspective), Piper (funnel, follow-ups, reviews). These are display names only. When you log to `activity.csv`, keep the functional actor ids (`scout`, `craft`, `inbox`, `perspective`, `review`, or your own tool name). Never log activity that did not happen, and never mark a task as done before it is. See `docs/recruitment-office.md`.
+The app shows five agents in its Recruitment Office: Scout (opportunity discovery and fit), Milo (CV, portfolio and case studies), Iris (workspace organisation, communication and proposed changes), Echo (reflection, alternatives and interview preparation), Piper (pipeline metrics, follow-ups and weekly reviews). These are display names only. When you log to `activity.csv`, keep the functional actor ids (`scout`, `craft`, `inbox`, `perspective`, `review`, or your own tool name). Never log activity that did not happen, and never mark a task as done before it is. See `docs/recruitment-office.md`.
 
 ## Dreams
 

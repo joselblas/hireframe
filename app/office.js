@@ -10,8 +10,8 @@
       name: "Echo",
       gx: 1.3,
       gy: 1.2,
-      role: ["Perspective & reflection", "Perspectiva y reflexión"],
-      workflows: "perspective · steady",
+      role: ["Reflection, alternatives & interview prep", "Reflexión, alternativas y preparación de entrevistas"],
+      workflows: "perspective · steady · interview_prep",
       pal: { h: "#CFD8DC", s: "#E8B995", m: "#B8725A", a: "#1D5F6B", d: "#17313E", k: "#0B171E", w: "#FFFFFF", p: "#D6AA58" },
       ov: { 3: ".hwkwwkwsh" }
     },
@@ -21,8 +21,8 @@
       name: "Scout",
       gx: 5.4,
       gy: 1.1,
-      role: ["Job discovery & screening", "Búsqueda y cribado de ofertas"],
-      workflows: "daily_scout · analyze_job",
+      role: ["Opportunity discovery & fit", "Descubrimiento de ofertas y encaje"],
+      workflows: "daily_scout · analyze_job · evaluate_fit",
       pal: { h: "#17313E", s: "#E8B995", m: "#B8725A", a: "#477A91", d: "#17313E", k: "#0B171E", w: "#FFFFFF", p: "#D6AA58" },
       ov: { 0: "..aaaaaa..", 1: ".aaaaaaaaa" }
     },
@@ -32,8 +32,8 @@
       name: "Iris",
       gx: 1.3,
       gy: 4.5,
-      role: ["Inbox triage & proposals", "Bandeja de entrada y propuestas"],
-      workflows: "inbox · proposals",
+      role: ["Workspace organisation, comms & proposals", "Organización, comunicación y propuestas"],
+      workflows: "inbox · proposals · record_update",
       pal: { h: "#D6AA58", s: "#EAC3A3", m: "#B8725A", a: "#A9CDD4", d: "#477A91", k: "#0B171E", w: "#FFFFFF", p: "#8A5D0A" },
       ov: { 7: ".aaaaaapa.", 8: "saaaaapaas", 9: "wwaaaaaaas", 10: "wwaaaaaaa." }
     },
@@ -43,8 +43,8 @@
       name: "Milo",
       gx: 5.8,
       gy: 4.5,
-      role: ["CV, portfolio & fact-check", "CV, portafolio y verificación"],
-      workflows: "prepare_application · cv_factcheck",
+      role: ["CV, portfolio & case studies", "CV, portafolio y casos de estudio"],
+      workflows: "prepare_application · cv_review · case_studies",
       pal: { h: "#7A3B22", s: "#D9A27F", m: "#9A5A44", a: "#2E5C72", d: "#244757", k: "#0B171E", w: "#FFFFFF", p: "#D6AA58" },
       ov: { 2: "hhssssssh.", 3: "hhsksskssh", 4: "hhssssssh.", 7: ".apppppaa.", 8: "saapaaaaas" }
     },
@@ -54,8 +54,8 @@
       name: "Piper",
       gx: 3.5,
       gy: 6.2,
-      role: ["Pipeline, follow-ups & review", "Embudo, seguimientos y repaso"],
-      workflows: "review · followups",
+      role: ["Pipeline metrics, follow-ups & reviews", "Métricas del embudo, seguimientos y repasos"],
+      workflows: "review · followups · bottlenecks",
       pal: { h: "#2B2B3A", s: "#B9805C", m: "#8A4F3A", a: "#A8553F", d: "#244757", k: "#0B171E", w: "#FFFFFF", p: "#D6AA58" },
       ov: { 1: "hhhhhhhhhh", 2: ".hhsssshh.", 7: ".aaapaapaa", 8: "saaappapas", 9: "saaaaaaaas" }
     }
@@ -335,8 +335,8 @@
         quote: p ? p.line : "",
         question: p ? p.question : "",
         actions: [
-          { type: "link", href: "#steady", label: tl("nav.steady"), cls: "btn ghost sm" },
-          { type: "link", href: "#today", label: tl("nav.today"), cls: "btn ghost sm" }
+          { type: "link", href: "#prepare", label: tl("nav.prepare"), cls: "btn ghost sm" },
+          { type: "link", href: "#steady", label: tl("nav.steady"), cls: "btn ghost sm" }
         ]
       };
     }
@@ -561,7 +561,19 @@
           }
           // 3. Character sprite
           var pos = iso(cgx, cgy, 0);
-          var spHtml = '<g class="' + (st.status === "working" ? "is-working" : "") + '">' + spriteAt(pos[0], pos[1], ag, st) + "</g>";
+          var needsAttn = st.status === "waiting_approval" || st.status === "review_proposals" || st.status === "followup_due" || st.status === "fact_check_failed";
+          var spCls = st.status === "working" ? "is-working" : (needsAttn ? "iso-badge" : "");
+          var spHtml = '<g class="' + spCls + '">' + spriteAt(pos[0], pos[1], ag, st) + "</g>";
+          // 3b. Contextual speech/status bubble for active or attention states
+          var bubble = "";
+          if (st.status === "working" || needsAttn || st.status === "completed") {
+            var bTxt = st.status === "working" ? (ag.name + ": …") : (needsAttn ? "!" : "✓");
+            var bFill = needsAttn ? "var(--gold-soft)" : (st.status === "working" ? "var(--accent-soft)" : "var(--calm-soft)");
+            var bStroke = needsAttn ? "var(--gold-fill)" : (st.status === "working" ? "var(--accent)" : "var(--calm)");
+            var bx = Math.round(pos[0] + 6), by = Math.round(pos[1] - 24);
+            bubble = '<g class="iso-bubble"><rect x="' + bx + '" y="' + by + '" width="' + (bTxt.length * 4 + 6) + '" height="8" rx="1" fill="' + bFill + '" stroke="' + bStroke + '" stroke-width="0.8"/>' +
+              '<text x="' + (bx + 3) + '" y="' + (by + 6) + '" font-family="var(--mono)" font-size="5.5" font-weight="700" fill="var(--ink)">' + bTxt + '</text></g>';
+          }
           // 4. Subtle in-room nameplate
           var np = iso(ag.gx + 0.35, ag.gy + 0.95, 0);
           var npW = ag.name.length * 4 + 8;
@@ -571,7 +583,7 @@
           var cls = "iso-station" + (isSel ? " is-selected" : "");
           var lbl = ag.name + ", " + st.tagLabel;
           return '<g class="' + cls + '" role="button" tabindex="0" data-act="office-select" data-agent="' + ag.id + '" aria-label="' + lbl.replace(/"/g, "&quot;") + '" aria-pressed="' + isSel + '">' +
-            tile + furn + spHtml + "</g>";
+            tile + furn + spHtml + bubble + "</g>";
         }
       });
     });
@@ -648,6 +660,17 @@
       }).join("") + "</div>"
       : "";
 
+    var specRecipes = window.HireframeRecipes
+      ? window.HireframeRecipes.getRecipes(selAg.id)
+      : [];
+    var specRecHtml = specRecipes.length
+      ? '<div class="off-recent"><span class="label">' + esc(es ? "Actividades de " + selAg.name : selAg.name + " activities") + '</span><div style="display:grid;gap:6px">' +
+        specRecipes.map(function (rc) {
+          var title = rc.title ? (rc.title[es ? "es" : "en"] || rc.title.en) : rc.id;
+          return '<button type="button" class="btn sm ghost" style="text-align:left;justify-content:flex-start" data-act="recipe-open" data-recipe="' + esc(rc.id) + '">' + esc(title) + '</button>';
+        }).join("") + '</div></div>'
+      : "";
+
     var inspectorHtml = '<aside class="card c4 office-inspector" aria-live="polite">' +
       '<div class="off-insp-head">' +
       '<div class="off-insp-id">' + (portraitHtml ? '<span class="agent-px">' + portraitHtml + "</span>" : "") +
@@ -656,12 +679,21 @@
       "</div>" +
       '<div class="off-work-box"><strong>' + esc(selSt.summary) + "</strong>" + (selSt.detail ? '<p class="muted small">' + esc(selSt.detail) + "</p>" : "") + quoteHtml + metricsHtml + "</div>" +
       '<div class="fu-actions">' + actionsHtml + "</div>" +
+      specRecHtml +
       recentHtml +
       "</aside>";
 
+    var stationBar = '<div class="iso-a11y-stations" role="group" aria-label="' + esc(tl("off.roster.h")) + '">' +
+      AGENTS.map(function (ag) {
+        var st = agentStates[ag.id];
+        var isSel = ag.id === selAg.id;
+        return '<button type="button" class="iso-station-btn" data-act="office-select" data-agent="' + ag.id + '" aria-pressed="' + isSel + '">' +
+          '<strong>' + esc(ag.name) + '</strong> <span class="muted">' + esc(st.tagLabel) + '</span></button>';
+      }).join("") + '</div>';
+
     var stageHtml = '<section class="card c8 iso-stage">' +
       '<div class="card-head"><h2>' + esc(tl("off.room.h")) + '</h2><p>' + esc(teamSub) + "</p></div>" +
-      '<div class="iso-wrap">' + renderIsometricSvg(agentStates, selAg.id, s.lang, tl) + "</div>" +
+      '<div class="iso-wrap">' + renderIsometricSvg(agentStates, selAg.id, s.lang, tl) + stationBar + "</div>" +
       "</section>";
 
     var rosterHtml = '<section class="card c12"><div class="card-head"><h2>' + esc(tl("off.roster.h")) + '</h2></div>' +
@@ -682,7 +714,11 @@
       ? '<div class="callout caution c12"><i>!</i><div><p>' + esc(tl("act.tasks.corrupt")) + "</p></div></div>"
       : "";
 
-    return '<div class="grid12">' + corruptHtml + stageHtml + inspectorHtml + rosterHtml + "</div>";
+    var catalogueHtml = window.HireframeRecipes
+      ? '<section class="card c12"><div class="card-head"><h2>' + esc(es ? "Catálogo de actividades" : "Guided activities") + '</h2><p>' + esc(es ? "Elige una actividad para iniciarla con contexto real y revisar el resultado antes de guardar." : "Choose an activity to run with your real workspace context and review before saving.") + '</p></div>' + window.HireframeRecipes.renderCatalogue() + '</section>'
+      : "";
+
+    return '<div class="grid12">' + corruptHtml + stageHtml + inspectorHtml + rosterHtml + catalogueHtml + "</div>";
   }
 
   window.HireframeOffice = {

@@ -1,0 +1,164 @@
+/* Hireframe Design System Tokens (Blueprint Desk + Hireframe 2.0 Integration Layer)
+   Commissioned Claude Design tokens can override these custom properties cleanly. */
+
+:root {
+  /* Surfaces */
+  --surface: #E1EBF0;
+  --surface-raised: #ffffff;
+  --surface-sunken: #D2E1E8;
+
+  /* Ink */
+  --ink: #17313E;
+  --ink-muted: #4A6574;
+  --ink-faint: #476675;
+
+  /* Lines */
+  --line: #C8D9E1;
+  --line-strong: #5F8191;
+
+  /* Action & Semantic Accents */
+  --accent: #2E5C72;
+  --accent-soft: #CBE0E8;
+  --on-accent: #ffffff;
+  --closed: #3F5967;
+  --closed-soft: #E9F0F3;
+  --calm: #1D5F6B;
+  --calm-soft: #D3E8EC;
+  --aqua: #477A91;
+
+  /* Status Semantics (text always accompanies color) */
+  --caution: #8a4b00;
+  --caution-soft: #fff1dc;
+  --err: #8A3F33;
+  --err-soft: #F3E0DB;
+  --gold: #8A5D0A;
+  --gold-fill: #C8962E;
+  --gold-soft: #FBF4E4;
+  --gold-line: #DFC27D;
+
+  --st-idle: var(--ink-muted);
+  --st-idle-bg: var(--surface-sunken);
+  --st-working: var(--accent);
+  --st-working-bg: var(--accent-soft);
+  --st-waiting: var(--caution);
+  --st-waiting-bg: var(--caution-soft);
+  --st-review: var(--gold);
+  --st-review-bg: var(--gold-soft);
+  --st-done: var(--calm);
+  --st-done-bg: var(--calm-soft);
+  --st-err: var(--err);
+  --st-err-bg: var(--err-soft);
+
+  /* Isometric Pixel Office Palette */
+  --px-wall: #C9DBE3;
+  --px-floor: #A9C3CF;
+  --px-desk: #7F9AA8;
+  --px-dark: #17313E;
+
+  /* Elevation */
+  --shadow: 0 0 0 1px var(--line);
+  --shadow-hard: 3px 3px 0 var(--ink);
+  --shadow-pop: 3px 3px 0 var(--ink);
+  --focus: var(--ink);
+
+  /* Shape */
+  --r-sm: 4px;
+  --r-md: 6px;
+  --r-lg: 8px;
+  --r-pill: 3px;
+
+  /* Typography */
+  --display: "Avenir Next", "Century Gothic", Futura, "Trebuchet MS", system-ui, sans-serif;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --t-xs: 12px;
+  --t-sm: 13px;
+  --t-base: 15px;
+  --t-md: 18px;
+  --t-lg: 28px;
+
+  /* Spacing (4 px grid) */
+  --space-unit: 4px;
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 20px;
+  --s-6: 24px;
+  --s-7: 32px;
+  --s-8: 48px;
+  --s-9: 64px;
+  --gutter: clamp(16px, 3vw, 40px);
+  --grid-gap: var(--s-5);
+  --stack-gap: var(--s-5);
+
+  /* Motion & Interaction */
+  --dur-1: 120ms;
+  --dur-2: 250ms;
+  --ease: ease;
+  --target: 40px;
+
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --surface: #0F2029;
+  --surface-raised: #16303C;
+  --surface-sunken: #0B171E;
+
+  --ink: #E1EBF0;
+  --ink-muted: #A9BEC8;
+  --ink-faint: #93AAB6;
+
+  --line: #244757;
+  --line-strong: #5F8697;
+
+  --accent: #D6AA58;
+  --accent-soft: #20404E;
+  --on-accent: #0F2029;
+  --closed: #B3C7D1;
+  --closed-soft: #12262F;
+  --calm: #A9CDD4;
+  --calm-soft: #14323A;
+  --aqua: #A9CDD4;
+
+  --caution: #ffc875;
+  --caution-soft: #3a2a10;
+  --err: #E0A396;
+  --err-soft: #2B1A17;
+  --gold: #E2BA6B;
+  --gold-fill: #D6AA58;
+  --gold-soft: #2A2416;
+  --gold-line: #6B5528;
+
+  --st-idle: var(--ink-muted);
+  --st-idle-bg: var(--surface-sunken);
+  --st-working: var(--accent);
+  --st-working-bg: var(--accent-soft);
+  --st-waiting: var(--caution);
+  --st-waiting-bg: var(--caution-soft);
+  --st-review: var(--gold);
+  --st-review-bg: var(--gold-soft);
+  --st-done: var(--calm);
+  --st-done-bg: var(--calm-soft);
+  --st-err: var(--err);
+  --st-err-bg: var(--err-soft);
+
+  --px-wall: #1B3A48;
+  --px-floor: #12303C;
+  --px-desk: #3B6272;
+  --px-dark: #06101A;
+
+  --shadow: 0 0 0 1px var(--line);
+  --shadow-hard: 3px 3px 0 #000;
+  --shadow-pop: 3px 3px 0 #000;
+
+  color-scheme: dark;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-1: 0ms;
+    --dur-2: 0ms;
+  }
+}

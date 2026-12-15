@@ -109,6 +109,16 @@ AGENT_CONTRACTS = {
         "version_assumption": "Not installed / unverified",
         "unsupported_reason": "Goose is not installed and has no verified tool-disabled non-interactive contract.",
     },
+    "antigravity": {
+        "name": "Antigravity CLI",
+        "executable": "agy",
+        "supported": False,
+        "modes": (),
+        "restrictions_enforceable": False,
+        "prompt_via": "stdin",
+        "version_assumption": "Unverified",
+        "unsupported_reason": "Antigravity CLI has no verified tool-disabled non-interactive text-only contract yet.",
+    },
 }
 
 

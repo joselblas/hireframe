@@ -12,11 +12,11 @@ Diario → **Espacio**. Oficina y Seguimiento son dos vistas del mismo espacio d
 
 | Agente | Responsabilidad | Flujos que refleja | Id de actor en `activity.csv` |
 |---|---|---|---|
-| **Scout** | Encuentra y filtra oportunidades, comprueba requisitos y filtros, evalúa el encaje | `daily_scout`, `analyze_job` | `scout` |
-| **Milo** | CV, portfolio, case studies y hooks; prepara candidaturas y ejecuta la verificación de datos | `prepare_application`, `cv_factcheck` | `craft` |
-| **Iris** | Lee el correo y propone cambios en el seguimiento, cada uno con su evidencia | `inbox`, propuestas | `inbox` |
-| **Echo** | Perspectiva y reflexión, adaptadas al momento | `perspective`, `steady` | `perspective` |
-| **Piper** | Embudo, probabilidades, seguimientos, entrevistas y repaso semanal | `review`, `followups` | `review` |
+| **Scout** | Descubrimiento de oportunidades, filtros y evaluación de encaje | `daily_scout`, `analyze_job`, `evaluate_fit` | `scout` |
+| **Milo** | CV, portafolio y casos de estudio; prepara candidaturas y verificación | `prepare_application`, `cv_factcheck`, `cv_review`, `case_studies` | `craft` |
+| **Iris** | Organización del espacio, comunicación y cambios propuestos | `inbox`, propuestas, `record_update` | `inbox` |
+| **Echo** | Reflexión, alternativas y preparación de entrevistas | `perspective`, `steady`, `interview_prep` | `perspective` |
+| **Piper** | Métricas del embudo, seguimiento y repasos semanales | `review`, `followups`, `bottlenecks` | `review` |
 
 Los nombres son solo identidades visuales. Los identificadores internos de los flujos y los valores `actor` de `activity.csv` no cambian, así que los scripts, los agentes y los registros antiguos siguen funcionando.
 

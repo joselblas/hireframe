@@ -12,11 +12,11 @@ Daily → **Workspace**. Office and Tracker are two views of the same workspace.
 
 | Agent | Responsibility | Workflows it reflects | Actor id in `activity.csv` |
 |---|---|---|---|
-| **Scout** | Finds and filters opportunities, checks requirements and gates, judges fit | `daily_scout`, `analyze_job` | `scout` |
-| **Milo** | CV, portfolio, case studies, hooks; prepares applications and runs the fact check | `prepare_application`, `cv_factcheck` | `craft` |
-| **Iris** | Reads mail and proposes tracker updates, each with its evidence | `inbox`, proposals | `inbox` |
-| **Echo** | Perspective and reflection, matched to the moment | `perspective`, `steady` | `perspective` |
-| **Piper** | Funnel, odds, follow-ups, interviews and the weekly review | `review`, `followups` | `review` |
+| **Scout** | Opportunity discovery, gate checks, and fit evaluation | `daily_scout`, `analyze_job`, `evaluate_fit` | `scout` |
+| **Milo** | CV, portfolio, and case studies; prepares applications and runs fact-check | `prepare_application`, `cv_factcheck`, `cv_review`, `case_studies` | `craft` |
+| **Iris** | Workspace organisation, communication, and proposed tracker changes | `inbox`, proposals, `record_update` | `inbox` |
+| **Echo** | Reflection, alternatives, and interview preparation | `perspective`, `steady`, `interview_prep` | `perspective` |
+| **Piper** | Pipeline metrics, follow-up monitoring, and weekly reviews | `review`, `followups`, `bottlenecks` | `review` |
 
 The names are visual identities only. Internal workflow ids and the `actor` values in `activity.csv` do not change, so scripts, agents and older logs keep working.
 

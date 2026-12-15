@@ -6,6 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>hireframe</title>
+<link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="style.css">
 
 <body>
@@ -84,6 +85,9 @@
     </div>
   </form>
 </dialog>
+<dialog id="recipeDialog" class="recipe-dialog" aria-labelledby="recTitle">
+  <div id="recipeBody"></div>
+</dialog>
 <div id="toast" role="status" hidden></div>
 <input type="file" id="pfile" accept=".csv,text/csv" hidden>
 <input type="file" id="hfile" accept=".csv,text/csv" hidden>
@@ -94,6 +98,7 @@
 <script src="onboarding.js"></script>
 <script src="settings.js"></script>
 <script src="agents.js"></script>
+<script src="recipes.js"></script>
 <script src="office.js"></script>
 <script src="app.js"></script>
 </body>

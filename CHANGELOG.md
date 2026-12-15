@@ -2,6 +2,16 @@
 
 All notable changes to hireframe. Dates are when the release commit was made. A version is only "published" once its GitHub Release exists with desktop builds; until then it is tagged in Git only.
 
+## 0.7.0 - Integrated Workspace, Guided Recipes & Board (2026-12-15)
+
+- **Workspace & Navigation.** Consolidated navigation into **Workspace** (`Dashboard`, `Workspace`, `Opportunities`, `CV & Portfolio`, `Interviews & Follow-ups`) and **Operations** (`Activity & Proposals`, `Settings`), preserving legacy hash aliases. Added an accessible 3-way **Office | Tracker | Board** view switcher sharing `state.rows`, `state.filter`, and `#q` search without duplicating data.
+- **Definitive Specialist Alignment.** Aligned code, UI labels, recipes, and docs: **Scout** (opportunity discovery & fit), **Milo** (CV, portfolio & case studies), **Iris** (workspace organisation, communication & proposed changes), **Echo** (reflection, alternatives & interview preparation), and **Piper** (pipeline metrics, follow-ups & weekly reviews).
+- **Guided Recipe System (14 activities across 5 phases).** Added `scripts/recipes.py` and `app/recipes.js` with a Guided Recipe Runner supporting live task polling, cancellation, and explicit 3-state human review (**Pending review**, **Accept**, **Edit**, **Reject** — no automatic writes or silent acceptance).
+- **Dashboard, Opportunities, CV & Interviews.** Redesigned `Dashboard` with real denominators, bottleneck diagnosis, weekly activity, response patterns, and single-primary-action **Actions today**. `Opportunities` filters out closed/rejected/gated roles by default, adds role-family chips, and separates hard gates from inferred fit. `CV & Portfolio` removes the Montaigne banner and integrates CV review and case-study selection. `Interviews & Follow-ups` connects interview prep (Echo) and follow-ups (Piper) to the canonical tracker.
+- **Provider Honesty & Usage Provenance.** Separated 5 provider states (`Installed`, `Authenticated`, `Available`, `Tested`, `Working`), added `Antigravity CLI` (`agy`) failing closed (`supported: False`), and added explicit usage provenance tags (`Measured`, `Estimated`, `Not reported`).
+- **Design System Integration Layer.** Extracted semantic tokens into `app/tokens.css` and documented the integration map in `docs/design-system-integration.md`. Fonts remain local system stacks (no external Google Fonts requests) pending the revised Claude Design artefact.
+- **Known Limitations.** Windows 10/11 runtime and interactive browser click-through are not tested by hand in this release candidate.
+
 ## 0.6.3 - Runtime ACL, external links and Dreams isolation (2026-12-15)
 
 Published as a [GitHub Release](https://github.com/joselblas/hireframe/releases/tag/v0.6.3) on 2026-12-15 by the `Desktop Release` workflow: `Hireframe_0.6.3_aarch64.dmg`, the Windows `.msi` and `-setup.exe`, the signed macOS updater bundle, and `latest.json` (the in-app updater now offers 0.6.3 on macOS and Windows).
