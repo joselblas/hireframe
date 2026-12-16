@@ -32,8 +32,8 @@
   --bg: #FFFFFF;
   --surface: var(--bg);
   --surface-raised: #FFFFFF;
-  --surface-soft: #FAF8F4;
-  --surface-sunken: #F3F0E9;
+  --surface-soft: #F7F6F3;
+  --surface-sunken: #F0EEE9;
   --track: var(--surface-sunken);
 
   /* Ink */
@@ -44,8 +44,8 @@
   --ink-faint: var(--ink-3);
 
   /* Lines & Borders */
-  --line: #E9E5DB;
-  --line-strong: #D4CFC2;
+  --line: #EAE7E0;
+  --line-strong: #D6D2C7;
   --edge: #8F8B80;
 
   /* 2. Semantic Interaction & Status Colors (Light) */
@@ -113,6 +113,14 @@
   --st-err: var(--red-ink);
   --st-err-bg: var(--red-soft);
 
+  /* Sidebar Badges & Origin Pills (Light) */
+  --nav-badge-bg: var(--blue);
+  --nav-badge-ink: var(--on-blue);
+  --origin-ai-bg: #1C1B19;
+  --origin-ai-ink: #FFFFFF;
+  --origin-rules-bg: var(--surface-sunken);
+  --origin-rules-ink: var(--ink-2);
+
   /* 3. Agent Identity Colors (independent of status & data visualization) */
   --agent-scout: #0F766E;
   --agent-scout-soft: #E6F4F2;
@@ -154,11 +162,13 @@
   --focus: var(--blue);
   --focus-ring: 0 0 0 3px var(--blue-soft);
 
-  /* Shape */
+  /* Shape & Icons */
   --r-sm: 6px;
-  --r-md: 8px;
-  --r-lg: 12px;
+  --r-md: 10px;
+  --r-lg: 14px;
   --r-pill: 999px;
+  --icon-sm: 15px;
+  --icon-md: 16px;
 
   /* 5. Typography
      Approved: Instrument Sans (primary UI), JetBrains Mono (technical), Pixelify Sans (pixel-art moments).
@@ -198,13 +208,15 @@
   --s-7: 48px;
   --s-8: 72px;
 
-  --gutter: clamp(16px, 3vw, 48px);
+  --side-w: 228px;
+  --content-max: 1180px;
+  --gutter: clamp(20px, 3vw, 40px);
   --grid-gap: var(--s-5);
   --stack-gap: var(--s-5);
   --card-pad: var(--s-5);
   --row-pad-y: var(--s-3);
-  --ctrl-h: 40px;
-  --ctrl-h-sm: 32px;
+  --ctrl-h: 36px;
+  --ctrl-h-sm: 30px;
   --target: var(--ctrl-h);
 
   /* 7. Motion */
@@ -221,8 +233,8 @@
   --stack-gap: var(--s-4);
   --card-pad: var(--s-4);
   --row-pad-y: var(--s-2);
-  --ctrl-h: 36px;
-  --ctrl-h-sm: 28px;
+  --ctrl-h: 32px;
+  --ctrl-h-sm: 26px;
 }
 
 :root[data-theme="dark"] {
@@ -305,6 +317,14 @@
   --st-done-bg: var(--green-soft);
   --st-err: var(--red-ink);
   --st-err-bg: var(--red-soft);
+
+  /* Sidebar Badges & Origin Pills (Dark) */
+  --nav-badge-bg: var(--blue);
+  --nav-badge-ink: var(--on-blue);
+  --origin-ai-bg: #EEF0F4;
+  --origin-ai-ink: #101217;
+  --origin-rules-bg: var(--surface-sunken);
+  --origin-rules-ink: var(--ink-2);
 
   /* Agent Identity Colors (Dark) */
   --agent-scout: #5EEAD4;

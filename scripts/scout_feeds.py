@@ -37,6 +37,7 @@ from urllib.parse import urljoin
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import hfcore  # noqa: E402
 import llm  # noqa: E402
+import web_intel  # noqa: E402
 
 UA = {"User-Agent": "hireframe/1.0 (personal job search; +https://github.com/joselblas/hireframe)"}
 FETCH_ERRORS = (urllib.error.URLError, http.client.HTTPException, OSError, ValueError, ET.ParseError)
@@ -144,6 +145,19 @@ def fetch_source(src):
         import alerts
         folder = Path(src.get("_data") or ".") / (target or "mail-inbox")
         out = alerts.as_feed_jobs(str(folder), days=14, details=10) if folder.exists() else []
+    elif kind == "jsonld":
+        body = get(target)
+        out = web_intel.parse_jsonld_jobpostings(body, base_url=target, default_company=name)
+    elif kind == "workable":
+        raw = get("https://apply.workable.com/api/v1/widget/accounts/%s" % target)
+        out = web_intel.parse_workable_jobs(raw, default_company=name)
+    elif kind == "smartrecruiters":
+        raw = get("https://api.smartrecruiters.com/v1/companies/%s/postings" % target)
+        out = web_intel.parse_smartrecruiters_jobs(raw, default_company=name)
+    elif kind == "recruitee":
+        base = target if target.startswith("http") else ("https://%s.recruitee.com/api/offers/" % target)
+        raw = get(base)
+        out = web_intel.parse_recruitee_jobs(raw, default_company=name)
     else:
         raise ValueError("unknown source type %r" % kind)
     for o in out:
@@ -304,19 +318,38 @@ def rough_score(job, facts_low):
     return round(min(4.0, s), 1), ", ".join(have[:4]), ("missing: " + ", ".join(miss[:3])) if miss else "", miss
 
 
-def score(job, facts, cfg, use_model, data_dir=None):
+def score(job, facts, cfg, use_model, data_dir=None, meta_out=None):
     rs, rm, rg, rmiss = rough_score(job, facts.lower())
     if use_model and facts:
         if rs < 2.2 and not job.get("dream"):
             return rs, "rough-prefilter", rm, rg, rmiss
         try:
+            import automation
             import cache_store
             import context_engine
             import router
             import usage
-            privacy = cfg.get("PRIVACY") or "local-only"
-            routed = router.route_task("job_scoring", privacy=privacy, trigger_source="scheduled")
+            lpol = {"allow_ai": True, "routing_override": None, "escalate_complex": False}
+            if data_dir:
+                auto = automation.load_automation(data_dir)
+                lpol = automation.get_level_policy(auto)
+                if not lpol["allow_ai"]:
+                    return rs, "rough", rm, rg, rmiss
+            privacy = (cfg.get("PRIVACY") or "local-only").strip().lower()
+            cur_pol = router.get_policy()
+            eff_pol = lpol["routing_override"] if (lpol["routing_override"] and cur_pol != "user_selected") else cur_pol
+            routed = router.route_task(
+                "job_scoring",
+                privacy=privacy,
+                escalate=bool(lpol.get("escalate_complex")),
+                policy=eff_pol,
+                trigger_source="scheduled",
+            )
             prov_obj = routed.get("provider")
+            if prov_obj and data_dir:
+                ok_budget, _ = usage.check_budget(data_dir, prov_obj)
+                if not ok_budget:
+                    prov_obj = None
             cs = cache_store.CacheStore(data_dir) if data_dir else None
             sig = cache_store.profile_signature(data_dir) if data_dir else ""
             cache_key_payload = {
@@ -328,6 +361,8 @@ def score(job, facts, cfg, use_model, data_dir=None):
             if cs:
                 hit = cs.get("job_scoring", cache_key_payload, config_sig=sig)
                 if isinstance(hit, dict) and "score" in hit:
+                    if isinstance(meta_out, dict):
+                        meta_out.update({"provider_name": hit.get("provider", "cache"), "model": hit.get("model", ""), "usage_source": "cache"})
                     usage.record_execution(data_dir, {
                         "task": "Score job (cached): %s (%s)" % (job.get("role", ""), job.get("company", "")),
                         "workflow": "job_scoring",
@@ -360,6 +395,12 @@ def score(job, facts, cfg, use_model, data_dir=None):
                     out_m = str(j.get("match", ""))[:120]
                     out_g = str(j.get("gap", ""))[:120]
                     out_miss = [str(x).lower() for x in j.get("skills_missing", [])][:8]
+                    if isinstance(meta_out, dict):
+                        meta_out.update({
+                            "provider_name": prov_obj.get("name") or cfg.get("MODEL_PROVIDER") or "model",
+                            "model": u.get("model") or cfg.get("MODEL") or "",
+                            "usage_source": u.get("usage_source", "unavailable"),
+                        })
                     if cs:
                         cs.put("job_scoring", cache_key_payload, {
                             "score": out_s, "match": out_m, "gap": out_g, "skills_missing": out_miss,
@@ -394,102 +435,221 @@ def score(job, facts, cfg, use_model, data_dir=None):
 
 # ---------- main ----------
 def run(data, cfg, dry=False, max_score=40):
+    import time
+    data = Path(data)
+    t_run0 = time.monotonic()
+    started_at = web_intel._utc_now_iso()
     prof = hfcore.load_yaml(data / "profile.yml")
     facts = ""
     try:
         facts = (data / "career-context.md").read_text(encoding="utf-8")
     except OSError:
         pass
-    sources = [s for s in hfcore.read_csv(data / "sources.csv") if str(s.get("enabled", "yes")).strip().lower() not in ("no", "0", "false", "", "manual")]
+    all_sources = hfcore.read_csv(data / "sources.csv")
     dreams = [d for d in hfcore.read_csv(data / "dreams.csv") if (d.get("company") or "").strip()]
-    if not sources and not dreams:
+    enabled_sources = [s for s in all_sources if str(s.get("enabled", "yes")).strip().lower() not in ("no", "0", "false", "", "manual")]
+    watched_dreams = [d for d in dreams if str(d.get("watch_feed") or "").strip().lower() in ("1", "true", "yes")]
+    if not enabled_sources and not watched_dreams:
         return {"error": "no sources", "new": 0, "candidates": []}
-    dream_why_map = {hfcore.norm(d.get("company")): (d.get("why") or "").strip() for d in dreams if (d.get("company") or "").strip()}
+
     tracker_p = data / "tracker.csv"
     rows = hfcore.read_csv(tracker_p)
-    seen = {(hfcore.norm(r.get("company")), hfcore.norm(r.get("role"))) for r in rows}
-    seen_urls = {r.get("url") for r in rows if r.get("url")}
-    use_model = (cfg.get("MODEL_PROVIDER") or "none") != "none"
+    intel_records = web_intel.load_records(data)
+    use_model = True
+    try:
+        import automation
+        auto = automation.load_automation(data)
+        lpol = automation.get_level_policy(auto)
+        if not lpol["allow_ai"]:
+            use_model = False
+    except Exception:
+        use_model = (cfg.get("MODEL_PROVIDER") or "none") != "none"
     if use_model:
         try:
             llm.check_privacy(cfg)
         except llm.ModelError as e:
             hfcore.log(data, "scout", "model refused", str(e))
             use_model = False
+
     today = date.today().isoformat()
-    new_rows, cands, errors = [], [], []
-    for src in sources:
-        src["_data"] = str(data)
-        try:
-            jobs = fetch_source(src)
-        except FETCH_ERRORS as e:
-            errors.append("%s: %s" % (src.get("name") or src.get("target"), str(e)[:80]))
-            continue
+    new_rows, cands, errors, intel_items, source_reports = [], [], [], [], []
+    seen_batch_keys = set()
+    seen_batch_urls = set()
+
+    def _process_jobs(jobs, src_name, src_type, is_dream_watch=False):
+        st = {
+            "name": src_name,
+            "type": src_type,
+            "status": "ok",
+            "fetched": len(jobs),
+            "duplicates": 0,
+            "possible_duplicates": 0,
+            "gated": 0,
+            "gated_reasons": {},
+            "passed": 0,
+            "new": 0,
+            "error": "",
+            "duration_ms": 0,
+        }
         for job in jobs:
-            key = (hfcore.norm(job["company"]), hfcore.norm(job["role"]))
-            if not job["role"] or key in seen or (job["url"] and job["url"] in seen_urls):
+            if not (job.get("role") or "").strip():
                 continue
-            seen.add(key)
+            rec = web_intel.reconcile_listing(intel_records, rows, job)
+            nu = rec["normalized_url"]
+            comp_n = hfcore.norm(job.get("company") or "")
+            key = (comp_n, hfcore.norm(job.get("role") or ""))
+            if rec["confirmed_duplicate"] or key in seen_batch_keys or (nu and (nu, comp_n) in seen_batch_urls):
+                st["duplicates"] += 1
+                if rec["matched_record_id"]:
+                    intel_items.append({"job": job, "source_type": src_type, "matched_record_id": rec["matched_record_id"]})
+                continue
+            seen_batch_keys.add(key)
+            if nu:
+                seen_batch_urls.add((nu, comp_n))
+            if rec["possible_duplicate_of"]:
+                st["possible_duplicates"] += 1
             g = gate(job, prof)
-            row = {"date_found": today, "company": job["company"], "role": job["role"], "source": job["source"],
-                   "gate_result": g, "status": "gated" if g.startswith("fail") else "new", "url": job["url"],
-                   "notes": "auto scout"}
-            if not g.startswith("fail") and len(cands) < max_score:
-                s, who, m, gap, miss = score(job, facts, cfg, use_model)
-                row["score"] = s
-                row["notes"] = "auto scout; score %s; %s" % (who, gap)
-                cands.append({"date_found": today, "company": job["company"], "role": job["role"], "url": job["url"],
-                              "location": job.get("location", ""), "source": job["source"], "gate_result": g, "score": s,
-                              "scorer": who, "match": m, "gap": gap, "skills_missing": "; ".join(miss),
-                              "text": (job.get("text") or "")[:5000]})
+            row = {
+                "date_found": today, "company": job["company"], "role": job["role"], "source": job["source"],
+                "gate_result": g, "status": "gated" if g.startswith("fail") else "new", "url": job["url"],
+                "notes": "dream watch suggestion" if is_dream_watch else "auto scout",
+            }
+            ai_meta = {}
+            if g.startswith("fail"):
+                st["gated"] += 1
+                st["gated_reasons"][g] = st["gated_reasons"].get(g, 0) + 1
+            else:
+                st["passed"] += 1
+                if len(cands) < max_score:
+                    s_meta = {}
+                    s, who, m, gap, miss = score(job, facts, cfg, use_model, data_dir=data, meta_out=s_meta)
+                    row["score"] = s
+                    row["notes"] = ("%s; score %s; %s" % ("dream watch suggestion" if is_dream_watch else "auto scout", who, gap)).strip("; ")
+                    ai_meta = {
+                        "scorer": who,
+                        "provider_name": s_meta.get("provider_name", "none" if who.startswith("rough") else ""),
+                        "model": s_meta.get("model", ""),
+                        "fit_score": s,
+                        "match": m,
+                        "gap": gap,
+                        "skills_missing": miss,
+                        "usage_source": s_meta.get("usage_source", "none"),
+                    }
+                    cands.append({
+                        "date_found": today, "company": job["company"], "role": job["role"], "url": job["url"],
+                        "location": job.get("location", ""), "source": job["source"], "gate_result": g, "score": s,
+                        "scorer": who, "match": m, "gap": gap, "skills_missing": "; ".join(miss),
+                        "text": (job.get("text") or "")[:5000],
+                    })
+            st["new"] += 1
             new_rows.append(row)
-    for d in dreams:
-        if str(d.get("watch_feed") or "").strip().lower() not in ("1", "true", "yes"):
+            intel_items.append({
+                "job": job,
+                "source_type": src_type,
+                "gate_result": g,
+                "possible_duplicate_of": rec["possible_duplicate_of"],
+                "ai_assessment": ai_meta,
+            })
+        return st
+
+    for src in all_sources:
+        en = str(src.get("enabled", "yes")).strip().lower()
+        sname = src.get("name") or src.get("target") or "source"
+        stype = (src.get("type") or "").strip().lower()
+        if en == "manual":
+            source_reports.append({
+                "name": sname, "type": stype, "status": "skipped_manual",
+                "fetched": 0, "duplicates": 0, "possible_duplicates": 0, "gated": 0,
+                "gated_reasons": {}, "passed": 0, "new": 0, "error": "Manual browser source", "duration_ms": 0,
+            })
             continue
+        if en in ("no", "0", "false", ""):
+            continue
+        src_copy = dict(src)
+        src_copy["_data"] = str(data)
+        t0 = time.monotonic()
+        try:
+            jobs = fetch_source(src_copy)
+            rep = _process_jobs(jobs, sname, stype, is_dream_watch=False)
+            rep["duration_ms"] = int((time.monotonic() - t0) * 1000)
+            source_reports.append(rep)
+        except FETCH_ERRORS as e:
+            msg = "%s: %s" % (sname, str(e)[:120])
+            errors.append(msg)
+            source_reports.append({
+                "name": sname, "type": stype, "status": "failed",
+                "fetched": 0, "duplicates": 0, "possible_duplicates": 0, "gated": 0,
+                "gated_reasons": {}, "passed": 0, "new": 0, "error": str(e)[:160],
+                "duration_ms": int((time.monotonic() - t0) * 1000),
+            })
+
+    for d in watched_dreams:
+        t0 = time.monotonic()
+        cname = d.get("company") or "dream"
         try:
             djobs = fetch_dream_company(d, errors=errors)
+            rep = _process_jobs(djobs, "dream:" + cname, "dream_watch", is_dream_watch=True)
+            rep["duration_ms"] = int((time.monotonic() - t0) * 1000)
+            source_reports.append(rep)
         except FETCH_ERRORS as e:
-            errors.append("dream %s: %s" % (d.get("company"), str(e)[:80]))
-            continue
-        for job in djobs:
-            key = (hfcore.norm(job["company"]), hfcore.norm(job["role"]))
-            if not job["role"] or key in seen or (job["url"] and job["url"] in seen_urls):
-                continue
-            seen.add(key)
-            g = gate(job, prof)
-            row = {"date_found": today, "company": job["company"], "role": job["role"], "source": job["source"],
-                   "gate_result": g, "status": "gated" if g.startswith("fail") else "new", "url": job["url"],
-                   "notes": "dream watch suggestion"}
-            if not g.startswith("fail") and len(cands) < max_score:
-                s, who, m, gap, miss = score(job, facts, cfg, use_model)
-                row["score"] = s
-                row["notes"] = "dream watch suggestion; score %s; %s" % (who, gap)
-                cands.append({"date_found": today, "company": job["company"], "role": job["role"], "url": job["url"],
-                              "location": job.get("location", ""), "source": job["source"], "gate_result": g, "score": s,
-                              "scorer": who, "match": m, "gap": gap, "skills_missing": "; ".join(miss),
-                              "text": (job.get("text") or "")[:5000]})
-            new_rows.append(row)
-    if not dry and new_rows:
-        with hfcore.locked_file(tracker_p):
-            latest_rows = hfcore.read_csv(tracker_p)
-            latest_seen = {(hfcore.norm(r.get("company")), hfcore.norm(r.get("role"))) for r in latest_rows}
-            latest_urls = {(r.get("url") or "").strip() for r in latest_rows if r.get("url")}
-            truly_new = [
-                r for r in new_rows
-                if (hfcore.norm(r.get("company")), hfcore.norm(r.get("role"))) not in latest_seen
-                and not (r.get("url") and (r.get("url") or "").strip() in latest_urls)
-            ]
-            if truly_new:
-                hfcore.backup_tracker(data, "scout")
-                head = hfcore.tracker_head(tracker_p)
-                hfcore.write_csv(tracker_p, latest_rows + truly_new, head)
-        with hfcore.locked_file(data / "candidates.csv"):
-            hfcore.write_csv(data / "candidates.csv", cands, CAND_HEAD)
-        hfcore.log(data, "scout", "listings logged", "%d new, %d passed or unclear, %d stopped at a gate" % (
-            len(new_rows), len(cands), sum(1 for r in new_rows if r["status"] == "gated")), "tracker.csv")
+            errors.append("dream %s: %s" % (cname, str(e)[:120]))
+            source_reports.append({
+                "name": "dream:" + cname, "type": "dream_watch", "status": "failed",
+                "fetched": 0, "duplicates": 0, "possible_duplicates": 0, "gated": 0,
+                "gated_reasons": {}, "passed": 0, "new": 0, "error": str(e)[:160],
+                "duration_ms": int((time.monotonic() - t0) * 1000),
+            })
+
+    ok_cnt = sum(1 for r in source_reports if r["status"] == "ok")
+    fail_cnt = sum(1 for r in source_reports if r["status"] == "failed")
+    man_cnt = sum(1 for r in source_reports if r["status"] == "skipped_manual")
+    overall_status = "failed" if (fail_cnt > 0 and ok_cnt == 0) else ("partial" if fail_cnt > 0 else "ok")
+    discovery_report = {
+        "run_id": "run-" + str(int(time.time())),
+        "started_at": started_at,
+        "completed_at": web_intel._utc_now_iso(),
+        "duration_ms": int((time.monotonic() - t_run0) * 1000),
+        "status": overall_status,
+        "sources": source_reports,
+        "totals": {
+            "sources_total": len(source_reports),
+            "sources_ok": ok_cnt,
+            "sources_failed": fail_cnt,
+            "sources_skipped_manual": man_cnt,
+            "fetched": sum(r["fetched"] for r in source_reports),
+            "duplicates": sum(r["duplicates"] for r in source_reports),
+            "possible_duplicates": sum(r["possible_duplicates"] for r in source_reports),
+            "gated": sum(r["gated"] for r in source_reports),
+            "passed": sum(r["passed"] for r in source_reports),
+            "new": len(new_rows),
+        },
+    }
+
+    if not dry:
+        if new_rows:
+            with hfcore.locked_file(tracker_p):
+                latest_rows = hfcore.read_csv(tracker_p)
+                latest_seen = {(hfcore.norm(r.get("company")), hfcore.norm(r.get("role"))) for r in latest_rows}
+                latest_urls = {web_intel.cache_store.normalize_url(r.get("url") or "") for r in latest_rows if r.get("url")}
+                truly_new = [
+                    r for r in new_rows
+                    if (hfcore.norm(r.get("company")), hfcore.norm(r.get("role"))) not in latest_seen
+                    and not (r.get("url") and web_intel.cache_store.normalize_url(r.get("url") or "") in latest_urls)
+                ]
+                if truly_new:
+                    hfcore.backup_tracker(data, "scout")
+                    head = hfcore.tracker_head(tracker_p)
+                    hfcore.write_csv(tracker_p, latest_rows + truly_new, head)
+            with hfcore.locked_file(data / "candidates.csv"):
+                hfcore.write_csv(data / "candidates.csv", cands, CAND_HEAD)
+            hfcore.log(data, "scout", "listings logged", "%d new, %d passed or unclear, %d stopped at a gate" % (
+                len(new_rows), len(cands), sum(1 for r in new_rows if r["status"] == "gated")), "tracker.csv")
+        if intel_items:
+            web_intel.upsert_records_batch(data, intel_items)
+        web_intel.append_run(data, discovery_report)
     for e in errors:
         hfcore.log(data, "scout", "source failed", e, "sources.csv")
-    return {"new": len(new_rows), "candidates": cands, "errors": errors, "scorer": "model" if use_model else "rough"}
+    return {"new": len(new_rows), "candidates": cands, "errors": errors, "scorer": "model" if use_model else "rough", "discovery_report": discovery_report}
 
 
 def main():

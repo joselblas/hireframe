@@ -57,7 +57,8 @@ import recipes  # noqa: E402
 import router  # noqa: E402
 import secrets_store  # noqa: E402
 import task_store  # noqa: E402
-import usage  # noqa: E402
+import usage
+import web_intel  # noqa: E402
 import workspace_state  # noqa: E402
 CONFIG = Path.home() / ".config" / "hireframe" / "config"
 DEFAULT_DATA = Path.home() / "Documents" / "hireframe-private"
@@ -471,6 +472,9 @@ class Handler(BaseHTTPRequestHandler):
                 ],
             })
 
+        if rest == "intel/summary" and method == "GET":
+            return self.send_json(200, web_intel.latest_summary(data))
+
         if rest == "usage" and method == "GET":
             return self.send_json(200, usage.summarize_usage(data))
 
@@ -768,6 +772,12 @@ def free_port(start):
     return None
 
 
+class _HireframeHTTPServer(ThreadingHTTPServer):
+    request_queue_size = 128
+    daemon_threads = True
+    allow_reuse_address = True
+
+
 def main():
     ap = argparse.ArgumentParser(description="Serve the hireframe dashboard with your folder connected.")
     ap.add_argument("--data", help="your private folder (default from config, then ~/Documents/hireframe-private)")
@@ -806,8 +816,7 @@ def main():
     Handler.data_dir = data
     Handler.token = secrets.token_urlsafe(24)
     Handler.port = port
-    httpd = ThreadingHTTPServer(("127.0.0.1", port), Handler)
-    httpd.daemon_threads = True
+    httpd = _HireframeHTTPServer(("127.0.0.1", port), Handler)
 
     url = "http://127.0.0.1:%d/app/?token=%s" % (port, Handler.token)
     if args.ready_json:

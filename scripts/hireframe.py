@@ -546,6 +546,7 @@ def daily(args):
         "mode": mode, "shortlist_by": made_by, "scorer": scout.get("scorer"), "agent": cfg.get("AGENT"),
         "model": "%s %s" % (cfg.get("MODEL_PROVIDER"), cfg.get("MODEL") or ""), "privacy": cfg.get("PRIVACY"),
         "setup_needed": not has_facts, "new_listings": scout.get("new", 0), "source_errors": scout.get("errors", []),
+        "discovery_report": scout.get("discovery_report"),
         "top": top, "reminders": rem, "skills_to_check": skills_to_check(data), "perspective": persp,
     }
     (data / "today.json").write_text(json.dumps(today, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")

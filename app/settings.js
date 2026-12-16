@@ -20,6 +20,7 @@
     setupChkSkip: (function () { try { return localStorage.getItem("hf.setup_chk_skip") === "1"; } catch (e) { return false; } })(),
     editProvider: null,
     testingId: "",
+    errors: {},
     updater: { checking: false, installing: false, status: null }
   };
 
@@ -48,27 +49,40 @@
     }).then(function (r) { return r.json(); });
   }
 
+  function fetchSection(key, path) {
+    return api(path).then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    }).then(function (data) {
+      delete st.errors[key];
+      return data;
+    }).catch(function (err) {
+      st.errors[key] = (err && err.message) ? err.message : "Request failed";
+      return null;
+    });
+  }
+
   function refreshAll() {
     if (!window.HireframeCtx || !window.HireframeCtx.hasToken()) return Promise.resolve();
     st.loading = true;
     return Promise.all([
-      api("system/status").then(function (r) { return r.json(); }),
-      api("profile").then(function (r) { return r.json(); }),
-      api("providers").then(function (r) { return r.json(); }),
-      api("browser-agents").then(function (r) { return r.json(); }),
-      api("automation").then(function (r) { return r.json(); }),
-      api("usage").then(function (r) { return r.json(); }),
-      api("efficiency").then(function (r) { return r.json(); }),
-      api("privacy").then(function (r) { return r.json(); }),
+      fetchSection("status", "system/status"),
+      fetchSection("profile", "profile"),
+      fetchSection("providers", "providers"),
+      fetchSection("browserAgents", "browser-agents"),
+      fetchSection("automation", "automation"),
+      fetchSection("usage", "usage"),
+      fetchSection("efficiency", "efficiency"),
+      fetchSection("privacy", "privacy"),
     ]).then(function (res) {
-      st.status = res[0];
-      st.profile = res[1];
-      st.providers = res[2];
-      st.browserAgents = res[3];
-      st.automation = res[4];
-      st.usage = res[5];
-      st.efficiency = res[6];
-      st.privacy = res[7];
+      if (res[0] !== null) st.status = res[0];
+      if (res[1] !== null) st.profile = res[1];
+      if (res[2] !== null) st.providers = res[2];
+      if (res[3] !== null) st.browserAgents = res[3];
+      if (res[4] !== null) st.automation = res[4];
+      if (res[5] !== null) st.usage = res[5];
+      if (res[6] !== null) st.efficiency = res[6];
+      if (res[7] !== null) st.privacy = res[7];
       st.loaded = true;
       st.loading = false;
       var invR = tauriInvoke();
@@ -78,8 +92,6 @@
         }).catch(function () {});
       }
       window.HireframeCtx.render();
-    }).catch(function () {
-      st.loading = false;
     });
   }
 
@@ -608,16 +620,21 @@
       return '<section class="card"><p class="muted">' + esc(txt("Connect to your local Hireframe server (`hireframe serve` or desktop app) to configure Settings.", "Conéctate al servidor local de Hireframe para configurar Ajustes.")) + '</p></section>';
     }
     if (!st.loaded && !st.loading) refreshAll();
+    var errKeys = Object.keys(st.errors || {});
+    var errBanner = errKeys.length
+      ? '<section class="card" style="margin-bottom:16px;border-color:var(--red)"><div class="st-prov-head"><div><strong>' + esc(txt("Some settings sections failed to load", "Algunas secciones de ajustes no se pudieron cargar")) + '</strong><p class="muted small">' + esc(errKeys.map(function (k) { return k + ": " + st.errors[k]; }).join(" · ")) + '</p></div><button type="button" class="btn sm ghost" data-act="st-retry-load">' + esc(txt("Retry", "Reintentar")) + '</button></div></section>'
+      : '';
     var body = st.tab === "general" ? renderGeneral() :
                st.tab === "profile" ? renderProfile() :
                st.tab === "providers" ? renderProviders() :
                st.tab === "browser" ? renderBrowserAgents() :
                st.tab === "automation" ? renderAutomation() :
                st.tab === "usage" ? renderUsage() : renderPrivacy();
-    return renderTabs() + '<div class="st-body">' + body + '</div>';
+    return renderTabs() + errBanner + '<div class="st-body">' + body + '</div>';
   }
 
   function handleAction(act, el) {
+    if (act === "st-retry-load") { refreshAll(); return true; }
     if (act === "st-tab") { st.tab = el.dataset.tab; window.HireframeCtx.render(); return true; }
     if (act === "st-rerun-ob") {
       if (window.HireframeOnboarding) window.HireframeOnboarding.reset();
