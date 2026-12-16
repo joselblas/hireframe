@@ -682,6 +682,7 @@
 
   function render() {
     if (window.HireframeRecipes) window.HireframeRecipes.ensureLoaded(recipeCtx());
+    if (!state.intel && state.dir && state.dir.server) loadIntel();
     renderNav(); renderTop();
     var v = state.view, box = $("#view");
     try {
@@ -1556,7 +1557,63 @@
   }
 
   /* ---------- Opportunities (2.0) ---------- */
+  function loadIntel() {
+    if (!(state.dir && state.dir.server) || loadIntel.busy) return;
+    loadIntel.busy = true;
+    srvApi("intel/summary").then(function (r) { return r.json(); }).then(function (d) {
+      state.intel = d && typeof d === "object" ? d : null;
+      loadIntel.busy = false;
+      if (state.view === "opportunities" || state.view === "today") {
+        $("#view").innerHTML = viewOpportunities();
+      }
+    }).catch(function () { loadIntel.busy = false; });
+  }
+  function intelForRow(r) {
+    var intel = state.intel;
+    if (!intel) return null;
+    var url = ((r.raw && r.raw.url) || r.url || "").trim();
+    if (url && intel.by_url) {
+      var cleanUrl = url.split("#")[0];
+      if (intel.by_url[cleanUrl]) return intel.by_url[cleanUrl];
+      var baseUrl = cleanUrl.split("?")[0].replace(/\/+$/, "") || cleanUrl;
+      if (intel.by_url[baseUrl]) return intel.by_url[baseUrl];
+    }
+    if (intel.by_key) {
+      var key = normCo(r.company || "") + "||" + normCo(r.role || "");
+      if (intel.by_key[key]) return intel.by_key[key];
+    }
+    return null;
+  }
+  function scoutRunBanner() {
+    var es = state.lang === "es";
+    var rep = (state.intel && state.intel.latest_run) || (state.today && state.today.discovery_report) || null;
+    if (!rep || !rep.totals) return "";
+    var tot = rep.totals;
+    var st = rep.status || "ok";
+    var pillCls = st === "failed" ? "is-err" : (st === "partial" ? "is-waiting" : "is-done");
+    var stLbl = st === "failed" ? (es ? "Búsqueda fallida" : "Search failed") : (st === "partial" ? (es ? "Búsqueda parcial" : "Partial search") : (es ? "Búsqueda completa" : "Search complete"));
+    var summary = (tot.sources_ok || 0) + " " + (es ? "fuentes OK" : "sources OK") +
+      (tot.sources_failed ? (" · " + tot.sources_failed + " " + (es ? "fallidas" : "failed")) : "") +
+      (tot.sources_skipped_manual ? (" · " + tot.sources_skipped_manual + " " + (es ? "manuales" : "manual")) : "") +
+      " · " + (tot.new || 0) + " " + (es ? "nuevas" : "new") +
+      " · " + (tot.duplicates || 0) + " " + (es ? "duplicadas" : "duplicates") +
+      " · " + (tot.gated || 0) + " " + (es ? "filtradas" : "gated");
+    var srcList = (rep.sources || []).map(function (src) {
+      var sCls = src.status === "failed" ? "is-err" : (src.status === "skipped_manual" ? "is-paused" : "is-done");
+      return '<li style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:4px 0;border-bottom:1px solid var(--line)">' +
+        '<span><span class="status-pill ' + sCls + '">' + esc(src.status) + '</span> <strong>' + esc(src.name) + '</strong> <span class="muted small">(' + esc(src.type) + ')</span></span>' +
+        '<span class="muted small mono">' + esc(src.error ? src.error : ("fetched " + src.fetched + " · new " + src.new + " · dup " + src.duplicates + " · gated " + src.gated)) + '</span></li>';
+    }).join("");
+    return '<section class="card" style="margin-bottom:16px">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">' +
+        '<div><span class="status-pill ' + pillCls + '">' + esc(stLbl) + '</span> <span class="muted small" style="margin-left:8px">' + esc(summary) + '</span></div>' +
+        '<span class="muted small mono">' + esc(rep.completed_at || "") + '</span>' +
+      '</div>' +
+      (srcList ? '<details style="margin-top:8px"' + (st !== "ok" ? " open" : "") + '><summary class="small muted" style="cursor:pointer">' + esc(es ? "Detalle por fuente" : "Per-source report") + '</summary><ul style="list-style:none;margin:8px 0 0;padding:0">' + srcList + '</ul></details>' : "") +
+    '</section>';
+  }
   function viewOpportunities() {
+    if (!state.intel && state.dir && state.dir.server) loadIntel();
     var es = state.lang === "es";
     var na = neverApplyList();
     var tab = state.oppTab || "active";
@@ -1583,7 +1640,7 @@
     var filtered = state.oppFamily === "all" ? activeRows : activeRows.filter(function (r) { return roleFamilyOf(r.role) === state.oppFamily; });
     filtered = filtered.slice().sort(function (a, b) { return (b.score || 0) - (a.score || 0); });
 
-    var h = tabBar + '<div class="controls" style="margin-bottom:16px">' +
+    var h = tabBar + scoutRunBanner() + '<div class="controls" style="margin-bottom:16px">' +
       '<div class="chips" role="group" aria-label="' + esc(es ? "Familia de rol" : "Role family") + '">' +
       '<button class="chip" type="button" data-act="opp-family" data-f="all" aria-pressed="' + (state.oppFamily === "all") + '">' + esc((es ? "Todas" : "All") + " (" + activeRows.length + ")") + '</button>' +
       famList.map(function (fm) {
@@ -1602,11 +1659,23 @@
 
     h += '<div class="opp-grid">' + filtered.slice(0, 30).map(function (r) {
       var idx = state.rows.indexOf(r);
+      var intel = intelForRow(r);
+      var sf = (intel && intel.source_facts) || {};
+      var ev = (intel && intel.evidence) || {};
+      var ai = (intel && intel.ai_assessment) || {};
+      var det = (intel && intel.deterministic) || {};
       var gateText = r.gate || (r.gated ? "fail" : "pass");
       var gateCls = r.gated ? "is-err" : (String(gateText).indexOf("unclear") === 0 ? "is-waiting" : "is-done");
-      var fresh = r.dFound ? (days(r.dFound, state.ref) === 0 ? (es ? "Nueva hoy" : "New today") : days(r.dFound, state.ref) + "d") : "—";
+      var isNewToday = !!(r.raw && r.raw.date_found && r.raw.date_found === todayISO());
+      var fresh = r.dFound ? (isNewToday ? (es ? "Nueva hoy" : "New today") : (es ? "Anterior · " : "Earlier · ") + days(r.dFound, state.ref) + "d") : "—";
       var url = (r.raw && r.raw.url) || "";
       var dimsLine = r.dims ? ("D:" + r.dims[0] + " S:" + r.dims[1] + " L:" + r.dims[2] + " E:" + r.dims[3] + " T:" + r.dims[4]) : (es ? "Sin desglose de dimensiones" : "No dimension breakdown");
+      var factsParts = [];
+      if (sf.work_arrangement && sf.work_arrangement !== "unknown") factsParts.push(sf.work_arrangement + (ev.work_arrangement_quote ? ' ("' + ev.work_arrangement_quote + '")' : ""));
+      if (sf.location) factsParts.push(sf.location);
+      if (sf.salary) factsParts.push(sf.salary);
+      if (intel && intel.timestamps && intel.timestamps.first_discovered_at) factsParts.push((es ? "Detectada: " : "First seen: ") + intel.timestamps.first_discovered_at.slice(0, 10));
+      var fitProv = ai.scorer ? (ai.scorer + (ai.provider_name && ai.provider_name !== "none" ? " · " + ai.provider_name : "")) : "";
       var cta = window.HireframeEligibility
         ? window.HireframeEligibility.primaryActionForOpportunity(r, state.lang)
         : { act: r.applied ? "opp-view-tracker" : "opp-prepare", label: r.applied ? (es ? "Ver en Seguimiento" : "View in Tracker") : (es ? "Preparar candidatura" : "Prepare application") };
@@ -1614,14 +1683,17 @@
         '<div class="opp-card-head">' +
           '<div><h3>' + esc(r.company) + ' · ' + esc(r.role) + '</h3>' +
           '<p class="muted small">' + esc((r.source || "unknown") + " · " + roleFamilyOf(r.role) + " · " + fresh + (r.applied ? " · " + r.stateText : "")) + '</p></div>' +
-          '<div style="display:flex;gap:6px;align-items:center">' +
+          '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">' +
+            (isNewToday ? '<span class="tag calm">' + esc(es ? "Nueva hoy" : "New today") + '</span>' : '<span class="tag">' + esc(es ? "Histórica" : "Earlier") + '</span>') +
+            (det.possible_duplicate_of ? '<span class="tag caution">' + esc(es ? "Posible duplicada" : "Possible duplicate") + '</span>' : '') +
+            (intel && Array.isArray(intel.changes) && intel.changes.length ? '<span class="tag accent">' + esc(es ? "Cambio detectado" : "Snapshot changed") + '</span>' : '') +
             '<span class="status-pill ' + gateCls + '">' + esc(es ? "Filtro: " + gateText : "Gate: " + gateText) + '</span>' +
             '<span class="tag accent">' + esc(r.score != null ? r.score.toFixed(1) : "—") + '</span>' +
           '</div>' +
         '</div>' +
         '<div class="opp-split">' +
-          '<div><strong>' + esc(es ? "Requisitos obligatorios" : "Hard requirements") + '</strong><p class="muted" style="margin-top:4px">' + esc(r.gated ? (es ? "Bloqueado por filtro: " + gateText : "Blocked by gate: " + gateText) : (es ? "Sin bloqueos detectados (" + gateText + ")" : "No gate blockers (" + gateText + ")")) + '</p></div>' +
-          '<div><strong>' + esc(es ? "Encaje inferido" : "Inferred fit") + '</strong><p class="muted" style="margin-top:4px">' + esc(dimsLine) + (r.notes ? " · " + esc(r.notes.slice(0, 120)) : "") + '</p></div>' +
+          '<div><strong>' + esc(es ? "Hechos y requisitos de fuente" : "Source facts & hard gates") + '</strong><p class="muted" style="margin-top:4px">' + esc(r.gated ? (es ? "Bloqueado por filtro: " + gateText : "Blocked by gate: " + gateText) : (es ? "Sin bloqueos (" + gateText + ")" : "No gate blockers (" + gateText + ")")) + (factsParts.length ? " · " + esc(factsParts.join(" · ")) : "") + '</p></div>' +
+          '<div><strong>' + esc(es ? "Evaluación de encaje" : "Fit assessment") + (fitProv ? ' <span class="muted small">(' + esc(fitProv) + ')</span>' : '') + '</strong><p class="muted" style="margin-top:4px">' + esc(ai.match || dimsLine) + (ai.gap ? " · " + esc(ai.gap) : (r.notes ? " · " + esc(r.notes.slice(0, 120)) : "")) + '</p></div>' +
         '</div>' +
         '<div class="primary-action-row">' +
           '<button type="button" class="btn sm accent" data-act="' + esc(cta.act) + '" data-i="' + idx + '">' + esc(cta.label) + '</button>' +

@@ -57,7 +57,8 @@ import recipes  # noqa: E402
 import router  # noqa: E402
 import secrets_store  # noqa: E402
 import task_store  # noqa: E402
-import usage  # noqa: E402
+import usage
+import web_intel  # noqa: E402
 import workspace_state  # noqa: E402
 CONFIG = Path.home() / ".config" / "hireframe" / "config"
 DEFAULT_DATA = Path.home() / "Documents" / "hireframe-private"
@@ -470,6 +471,9 @@ class Handler(BaseHTTPRequestHandler):
                     "Submitting applications and sending messages always require your explicit approval.",
                 ],
             })
+
+        if rest == "intel/summary" and method == "GET":
+            return self.send_json(200, web_intel.latest_summary(data))
 
         if rest == "usage" and method == "GET":
             return self.send_json(200, usage.summarize_usage(data))

@@ -130,16 +130,18 @@
           ]
         };
       }
+      var drep = s.today && s.today.discovery_report;
       var srcErrs = (s.today && Array.isArray(s.today.source_errors) && s.today.source_errors.length)
         ? s.today.source_errors
         : ((done && done.result && Array.isArray(done.result.errors)) ? done.result.errors : []);
-      if (srcErrs.length) {
+      if (srcErrs.length || (drep && (drep.status === "partial" || drep.status === "failed"))) {
+        var failN = srcErrs.length || ((drep && drep.totals && drep.totals.sources_failed) || 1);
         var errSum = topN > 0
-          ? (topN === 1 ? tl("off.scout.top1") : t("off.scout.top", { n: topN })) + " · " + srcErrs.length + " " + (s.lang === "es" ? "fuente(s) con error" : "source error(s)")
-          : srcErrs.length + " " + (s.lang === "es" ? "fuente(s) con error en la última búsqueda" : "source error(s) in latest discovery");
+          ? (topN === 1 ? tl("off.scout.top1") : t("off.scout.top", { n: topN })) + " · " + failN + " " + (s.lang === "es" ? "fuente(s) con error" : "source error(s)")
+          : failN + " " + (s.lang === "es" ? "fuente(s) con error en la última búsqueda" : "source error(s) in latest discovery");
         var errDet = (s.lang === "es"
           ? "Algunas fuentes fallaron; las demás se procesaron. Las ofertas que no cumplen tus filtros quedan paradas en el filtro sin perderse."
-          : "Some feeds failed while other sources ran normally. Listings that miss your gates are stopped at a gate (logged, not shortlisted).") + " " + srcErrs[0];
+          : "Some feeds failed while other sources ran normally. Listings that miss your gates are stopped at a gate (logged, not shortlisted).") + (srcErrs[0] ? " " + srcErrs[0] : "");
         return {
           status: "needs_attention",
           tagCls: "attn-soft",
@@ -147,8 +149,22 @@
           summary: errSum,
           detail: errDet,
           actions: [
-            { type: "link", href: "#today", label: tl("nav.today"), cls: "btn accent sm" },
+            { type: "link", href: "#opportunities", label: tl("nav.opportunities"), cls: "btn accent sm" },
             { type: "link", href: "#activity", label: tl("nav.activity"), cls: "btn ghost sm" }
+          ]
+        };
+      }
+      if (drep && drep.totals) {
+        var dtot = drep.totals;
+        return {
+          status: "completed",
+          tagCls: "calm",
+          tagLabel: tl("off.st.completed"),
+          summary: (dtot.sources_ok || 0) + " " + (s.lang === "es" ? "fuentes OK" : "sources OK") + " · " + (dtot.new || 0) + " " + (s.lang === "es" ? "nuevas" : "new"),
+          detail: (dtot.passed || 0) + " " + (s.lang === "es" ? "superaron filtros" : "passed gates") + ", " + (dtot.duplicates || 0) + " " + (s.lang === "es" ? "duplicadas" : "duplicates"),
+          actions: [
+            { type: "link", href: "#opportunities", label: tl("nav.opportunities"), cls: "btn accent sm" },
+            { type: "link", href: "#tracker", label: tl("nav.tracker"), cls: "btn ghost sm" }
           ]
         };
       }
