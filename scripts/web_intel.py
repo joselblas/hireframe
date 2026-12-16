@@ -11,7 +11,6 @@ import html
 import json
 import os
 import re
-import tempfile
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -70,22 +69,8 @@ def _runs_path(data_dir):
 
 
 def _write_atomic(path, payload_dict):
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
     raw = (json.dumps(payload_dict, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
-    fd, tmp = tempfile.mkstemp(prefix=".hf-intel-", suffix=".tmp", dir=str(path.parent))
-    try:
-        with os.fdopen(fd, "wb") as f:
-            f.write(raw)
-            f.flush()
-            os.fsync(f.fileno())
-        os.replace(tmp, path)
-    except BaseException:
-        try:
-            os.unlink(tmp)
-        except OSError:
-            pass
-        raise
+    hfcore.write_bytes_atomic(path, raw)
 
 
 def _load_records_unlocked(data_dir):
@@ -149,19 +134,7 @@ def append_run(data_dir, report):
         if len(lines) > MAX_RUNS_KEEP:
             lines = lines[-MAX_RUNS_KEEP:]
         raw = ("\n".join(lines) + "\n").encode("utf-8")
-        fd, tmp = tempfile.mkstemp(prefix=".hf-runs-", suffix=".tmp", dir=str(p.parent))
-        try:
-            with os.fdopen(fd, "wb") as f:
-                f.write(raw)
-                f.flush()
-                os.fsync(f.fileno())
-            os.replace(tmp, p)
-        except BaseException:
-            try:
-                os.unlink(tmp)
-            except OSError:
-                pass
-            raise
+        hfcore.write_bytes_atomic(p, raw)
 
 
 def reconcile_listing(records_map, tracker_rows, job):

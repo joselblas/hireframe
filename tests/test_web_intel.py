@@ -301,6 +301,172 @@ class WebIntelTests(unittest.TestCase):
             proc.terminate()
             proc.wait(timeout=5)
 
+    def test_8_windows_msvcrt_locking_and_thread_serialization(self):
+        import types
+        target = self.data_dir / "intel" / "win_lock_test.json"
+        lock_calls = []
+        state = {"held": False, "transient": 1}
+
+        def fake_locking(fd, mode, nbytes):
+            if mode == 1:  # LK_LOCK
+                if state["transient"] > 0:
+                    state["transient"] -= 1
+                    raise PermissionError("simulated sharing violation")
+                assert not state["held"], "concurrent msvcrt lock entered!"
+                state["held"] = True
+                lock_calls.append(("lock", nbytes))
+            elif mode == 0:  # LK_UNLCK
+                state["held"] = False
+                lock_calls.append(("unlock", nbytes))
+
+        fake_msvcrt = types.SimpleNamespace(LK_LOCK=1, LK_UNLCK=0, locking=fake_locking)
+        with mock.patch.object(hfcore, "fcntl", None), mock.patch.object(hfcore, "msvcrt", fake_msvcrt):
+            with hfcore.locked_file(target):
+                with hfcore.locked_file(target):  # same-thread re-entry must not deadlock
+                    pass
+            lock_file = hfcore._lock_path(target)
+            self.assertGreaterEqual(lock_file.stat().st_size, 1)
+            self.assertEqual(lock_calls, [("lock", 1), ("unlock", 1)])
+
+            # Concurrent threads under Windows locking must serialize cleanly
+            errors = []
+
+            def worker(idx):
+                try:
+                    web_intel.upsert_records_batch(self.data_dir, [{
+                        "job": {"company": f"WinCo{idx}", "role": "Designer", "url": f"https://win.example/{idx}", "text": "Remote"},
+                        "source_type": "rss", "gate_result": "pass",
+                    }])
+                except Exception as exc:
+                    errors.append(exc)
+
+            threads = [threading.Thread(target=worker, args=(i,)) for i in range(6)]
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join()
+            self.assertEqual(errors, [])
+            self.assertEqual(len(web_intel.load_records(self.data_dir)), 6)
+
+    def test_9_atomic_replace_retry_and_temp_cleanup_on_failure(self):
+        target = self.data_dir / "intel" / "atomic_test.json"
+        hfcore.write_text_atomic(target, '{"ok":1}\n')
+        real_replace = os.replace
+        calls = {"n": 0}
+
+        def flaky_replace(src, dst):
+            calls["n"] += 1
+            if calls["n"] <= 2:
+                raise PermissionError("simulated AV lock")
+            return real_replace(src, dst)
+
+        with mock.patch("os.replace", side_effect=flaky_replace):
+            hfcore.write_text_atomic(target, '{"ok":2}\n')
+        self.assertEqual(calls["n"], 3)
+        self.assertEqual(json.loads(target.read_text(encoding="utf-8")), {"ok": 2})
+
+        # Permanent failure must clean temp files and preserve original file
+        with mock.patch("os.replace", side_effect=PermissionError("persistent lock")):
+            with self.assertRaises(PermissionError):
+                hfcore.write_text_atomic(target, '{"ok":3}\n')
+        self.assertEqual(json.loads(target.read_text(encoding="utf-8")), {"ok": 2})
+        leftover_tmps = list(target.parent.glob(".hf-tmp-*.tmp"))
+        self.assertEqual(leftover_tmps, [])
+
+    def test_10_corrupted_records_and_truncated_runs_recovery(self):
+        intel_dir = self.data_dir / "intel"
+        intel_dir.mkdir(parents=True, exist_ok=True)
+        (intel_dir / "records.json").write_text("{corrupt json", encoding="utf-8")
+        (intel_dir / "runs.jsonl").write_text('{"run_id":"r1","status":"ok"}\n{"truncated":\n', encoding="utf-8")
+
+        recs = web_intel.upsert_records_batch(self.data_dir, [{
+            "job": {"company": "RecoverCo", "role": "Staff Designer", "url": "https://rec.example/1", "text": "Remote"},
+            "source_type": "jsonld", "gate_result": "pass",
+        }])
+        self.assertEqual(len(recs), 1)
+        self.assertTrue(list(intel_dir.glob("records.corrupt-*.json")))
+
+        web_intel.append_run(self.data_dir, {"run_id": "r2", "status": "ok"})
+        runs = web_intel.load_runs(self.data_dir)
+        self.assertEqual([r["run_id"] for r in runs], ["r2", "r1"])
+
+    def test_11_v080_backwards_compat_tracker_integrity_and_empty_intel_degradation(self):
+        # Fresh v0.8.0 workspace has no intel/ directory -> graceful empty summary without creating intel/
+        empty_sum = web_intel.latest_summary(self.data_dir)
+        self.assertIsNone(empty_sum["latest_run"])
+        self.assertEqual(empty_sum["record_count"], 0)
+        self.assertFalse((self.data_dir / "intel").exists())
+
+        # Legacy v0.8.0 27-column tracker with historical milestones & dreams without watch_feed=1
+        hist_row = {col: "" for col in hfcore.TRACKER_HEAD}
+        hist_row.update({
+            "date_found": "2026-10-01",
+            "company": "V080 Corp",
+            "role": "Senior Product Designer",
+            "source": "Manual",
+            "score": "4.5",
+            "gate_result": "pass",
+            "status": "rejected",
+            "date_applied": "2026-10-02",
+            "date_outcome": "2026-10-20",
+            "outcome": "rejected",
+            "notes": "Historical v0.8.0 row",
+            "url": "https://v080.example/jobs/42",
+            "reached_response": "1",
+            "date_responded": "2026-10-08",
+            "reached_interview": "1",
+            "date_interview": "2026-10-15",
+        })
+        hfcore.write_csv(self.data_dir / "tracker.csv", [hist_row], hfcore.TRACKER_HEAD)
+        hfcore.write_csv(
+            self.data_dir / "dreams.csv",
+            [{"company": "DreamUnwatched", "careers_url": "http://127.0.0.1:9/dead", "news_url": "", "why": "admire", "added": "2026-10-01", "watch_feed": "0"}],
+            ["company", "careers_url", "news_url", "why", "added", "watch_feed"],
+        )
+
+        # Feed returns: (1) URL-variant duplicate of hist_row, (2) uncertain similar role at V080 Corp, (3) new listing
+        rss_xml = """<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel><title>Jobs</title>
+  <item><title>V080 Corp: Senior Product Designer</title><link>https://v080.example/jobs/42?utm_source=feed</link><description>Remote Europe Figma design systems</description></item>
+  <item><title>V080 Corp: Senior Product Designer Core</title><link>https://v080.example/jobs/99</link><description>Remote Europe Figma design systems</description></item>
+  <item><title>FreshCo: Staff UX Designer</title><link>https://fresh.example/jobs/1</link><description>Remote Europe Figma design systems</description></item>
+</channel></rss>"""
+        _FixtureHandler.routes = {"/feed.xml": (200, "application/rss+xml", rss_xml)}
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _FixtureHandler)
+        port = srv.server_address[1]
+        t = threading.Thread(target=srv.serve_forever, daemon=True)
+        t.start()
+        try:
+            hfcore.write_csv(
+                self.data_dir / "sources.csv",
+                [{"name": "RSS Compat", "type": "rss", "target": f"http://127.0.0.1:{port}/feed.xml", "enabled": "yes"}],
+                ["name", "type", "target", "enabled"],
+            )
+            cfg = {"PRIVACY": "local-only"}
+            res1 = scout_feeds.run(self.data_dir, cfg)
+            res2 = scout_feeds.run(self.data_dir, cfg)
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
+        self.assertEqual(res1["discovery_report"]["totals"]["duplicates"], 1)
+        self.assertEqual(res1["discovery_report"]["totals"]["possible_duplicates"], 1)
+        self.assertEqual(res1["new"], 2)  # FreshCo + separate uncertain V080 Corp role
+        self.assertEqual(res2["new"], 0)  # Repeated run creates zero new tracker rows
+
+        rows = hfcore.read_csv(self.data_dir / "tracker.csv")
+        self.assertEqual(len(rows), 3)
+        preserved = [r for r in rows if r["url"] == "https://v080.example/jobs/42"][0]
+        self.assertEqual(preserved["date_found"], "2026-10-01")
+        self.assertEqual(preserved["status"], "rejected")
+        self.assertEqual(preserved["reached_interview"], "1")
+        self.assertEqual(preserved["date_interview"], "2026-10-15")
+        self.assertEqual(preserved["notes"], "Historical v0.8.0 row")
+
+        recs = web_intel.load_records(self.data_dir)
+        uncertain = [r for r in recs.values() if r["source_facts"]["normalized_url"] == "https://v080.example/jobs/99"][0]
+        self.assertIn("V080 Corp", uncertain["deterministic"]["possible_duplicate_of"])
+
 
 if __name__ == "__main__":
     unittest.main()

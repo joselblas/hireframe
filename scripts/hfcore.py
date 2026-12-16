@@ -13,13 +13,20 @@ import os
 import re
 import sys
 import tempfile
+import threading
+import time
 from datetime import date, datetime
 from pathlib import Path
 
 try:
     import fcntl
-except ImportError:  # Windows fallback: advisory lock unavailable
+except ImportError:  # Windows: use msvcrt advisory byte-range lock
     fcntl = None
+
+try:
+    import msvcrt
+except ImportError:
+    msvcrt = None
 
 REPO = Path(__file__).resolve().parent.parent
 _env_cfg_dir = os.environ.get("HIREFRAME_CONFIG_DIR", "").strip()
@@ -149,26 +156,78 @@ def _lock_path(path):
     return p.parent / (".%s.lock" % p.name)
 
 
+_THREAD_LOCKS_GUARD = threading.Lock()
+_THREAD_LOCKS = {}
+_THREAD_LOCK_DEPTHS = {}
+
+
+def _thread_lock_for(lp):
+    key = str(lp.resolve())
+    with _THREAD_LOCKS_GUARD:
+        lk = _THREAD_LOCKS.get(key)
+        if lk is None:
+            lk = threading.RLock()
+            _THREAD_LOCKS[key] = lk
+        return key, lk
+
+
+def _acquire_os_lock(f):
+    if fcntl is not None:
+        fcntl.flock(f.fileno(), fcntl.LOCK_EX)
+        return
+    if msvcrt is not None:
+        f.seek(0, os.SEEK_END)
+        if f.tell() == 0:
+            f.write(b"0")
+            f.flush()
+        deadline = time.monotonic() + 60.0
+        while True:
+            try:
+                f.seek(0)
+                msvcrt.locking(f.fileno(), msvcrt.LK_LOCK, 1)
+                return
+            except OSError:
+                if time.monotonic() >= deadline:
+                    raise
+                time.sleep(0.05)
+
+
+def _release_os_lock(f):
+    if fcntl is not None:
+        fcntl.flock(f.fileno(), fcntl.LOCK_UN)
+        return
+    if msvcrt is not None:
+        f.seek(0)
+        msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+
+
 @contextlib.contextmanager
 def locked_file(path):
-    """Acquire an exclusive cross-process advisory lock for `path`.
+    """Acquire an exclusive cross-process and cross-thread lock for `path`.
 
     Uses a sibling `.<name>.lock` file that is never deleted after use so all
-    processes lock the same inode. Releases safely on exit or exception.
+    processes lock the same inode. Uses fcntl.flock on POSIX, msvcrt.locking
+    on Windows, and a per-path threading.RLock for in-process serialization.
     """
     lp = _lock_path(path)
     lp.parent.mkdir(parents=True, exist_ok=True)
-    f = open(lp, "a+", encoding="utf-8")
-    try:
-        if fcntl is not None:
-            fcntl.flock(f.fileno(), fcntl.LOCK_EX)
-        yield
-    finally:
+    key, tlock = _thread_lock_for(lp)
+    with tlock:
+        depth = _THREAD_LOCK_DEPTHS.get(key, 0)
+        _THREAD_LOCK_DEPTHS[key] = depth + 1
+        f = None
         try:
-            if fcntl is not None:
-                fcntl.flock(f.fileno(), fcntl.LOCK_UN)
+            if depth == 0:
+                f = open(lp, "a+b")
+                _acquire_os_lock(f)
+            yield
         finally:
-            f.close()
+            _THREAD_LOCK_DEPTHS[key] = depth
+            if f is not None:
+                try:
+                    _release_os_lock(f)
+                finally:
+                    f.close()
 
 
 @contextlib.contextmanager
@@ -197,8 +256,18 @@ def write_bytes_atomic(path, data):
             f.flush()
             os.fsync(f.fileno())
         if p.exists():
-            os.chmod(tmp, os.stat(p).st_mode & 0o777)
-        os.replace(tmp, p)
+            try:
+                os.chmod(tmp, os.stat(p).st_mode & 0o777)
+            except OSError:
+                pass
+        for attempt in range(5):
+            try:
+                os.replace(tmp, p)
+                break
+            except PermissionError:
+                if attempt == 4:
+                    raise
+                time.sleep(0.02 * (attempt + 1))
     except BaseException:
         try:
             os.unlink(tmp)
