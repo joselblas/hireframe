@@ -15,7 +15,11 @@ import csv
 import sys
 from collections import Counter, defaultdict
 from datetime import date, datetime
+from pathlib import Path
 from statistics import median
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import hfcore  # noqa: E402
 
 
 def d(s):
@@ -61,10 +65,12 @@ def main(path):
         sys.exit("Tracker is empty.")
 
     today = date.today()
-    applied = [r for r in rows if (r.get("status") or "").strip() == "applied"]
-    responded = [r for r in applied if (r.get("outcome") or "").strip() not in ("", "no-response")]
-    interviews = [r for r in applied if (r.get("outcome") or "").strip() in ("interview", "offer")]
-    offers = [r for r in applied if (r.get("outcome") or "").strip() == "offer"]
+    applied = [r for r in rows if hfcore.is_applied_record(r)]
+    inbound = [r for r in rows if hfcore.is_inbound_opportunity(r)]
+    eligible = [r for r in rows if hfcore.is_applied_record(r) or hfcore.is_inbound_opportunity(r)]
+    responded = [r for r in eligible if hfcore.reached_response(r)]
+    interviews = [r for r in eligible if hfcore.reached_interview(r)]
+    offers = [r for r in eligible if hfcore.reached_offer(r)]
 
     print("# Funnel report\n")
     print(f"Rows: {len(rows)}. Generated {today}.\n")
@@ -72,9 +78,12 @@ def main(path):
     print("| Stage | Count |\n|---|---|")
     print(f"| Listings logged | {len(rows)} |")
     print(f"| Stopped at a gate | {sum(1 for r in rows if (r.get('gate_result') or '').startswith('fail'))} |")
-    print(f"| Applied | {len(applied)} |")
-    print(f"| Any outcome | {len(responded)} ({pct(len(responded), len(applied))}) |")
-    print(f"| Interview or offer | {len(interviews)} ({pct(len(interviews), len(applied))}) |")
+    print(f"| Applied (sent) | {len(applied)} |")
+    if inbound:
+        print(f"| Inbound opportunities | {len(inbound)} |")
+    denom = len(applied) + len(inbound)
+    print(f"| Any outcome / response | {len(responded)} ({pct(len(responded), denom)}) |")
+    print(f"| Interview or offer | {len(interviews)} ({pct(len(interviews), denom)}) |")
     print(f"| Offer | {len(offers)} |")
 
     print("\n## Gate failures by reason\n")
@@ -86,32 +95,35 @@ def main(path):
     else:
         print("None logged.")
 
-    print("\n## By source (applied only)\n")
+    print("\n## By source (applied + inbound)\n")
     by = defaultdict(list)
-    for r in applied:
+    for r in eligible:
         by[source_key(r.get("source"))].append(r)
     print("| Source | Applied | Any outcome | Interview+ | Median days to outcome |\n|---|---|---|---|---|")
     for src, rs in sorted(by.items(), key=lambda kv: -len(kv[1])):
-        out = [x for x in rs if (x.get("outcome") or "").strip() not in ("", "no-response")]
-        iv = [x for x in rs if (x.get("outcome") or "").strip() in ("interview", "offer")]
+        app_cnt = sum(1 for x in rs if hfcore.is_applied_record(x))
+        out = [x for x in rs if hfcore.reached_response(x)]
+        iv = [x for x in rs if hfcore.reached_interview(x)]
         days = []
         for x in out:
-            a, b = d(x.get("date_applied")), d(x.get("date_outcome"))
-            if a and b:
+            a = d(x.get("date_applied"))
+            b = d(x.get("date_responded")) or d(x.get("date_outcome"))
+            if a and b and b >= a:
                 days.append((b - a).days)
-        print(f"| {src} | {len(rs)} | {len(out)} | {len(iv)} | {median(days) if days else 'n/a'} |")
+        print(f"| {src} | {app_cnt} | {len(out)} | {len(iv)} | {median(days) if days else 'n/a'} |")
 
-    print("\n## By fit score band (applied only)\n")
+    print("\n## By fit score band (applied + inbound)\n")
     bb = defaultdict(list)
-    for r in applied:
+    for r in eligible:
         bb[band(r.get("score"))].append(r)
     print("| Band | Applied | Any outcome | Interview+ |\n|---|---|---|---|")
     for k in ("4.0+", "3.0-3.9", "<3.0", "unscored"):
         rs = bb.get(k, [])
         if rs:
-            out = [x for x in rs if (x.get("outcome") or "").strip() not in ("", "no-response")]
-            iv = [x for x in rs if (x.get("outcome") or "").strip() in ("interview", "offer")]
-            print(f"| {k} | {len(rs)} | {len(out)} | {len(iv)} |")
+            app_cnt = sum(1 for x in rs if hfcore.is_applied_record(x))
+            out = [x for x in rs if hfcore.reached_response(x)]
+            iv = [x for x in rs if hfcore.reached_interview(x)]
+            print(f"| {k} | {app_cnt} | {len(out)} | {len(iv)} |")
 
     print("\n## Automatic rejections\n")
     auto = [r for r in applied if (r.get("outcome") or "").strip() == "rejected-auto"]

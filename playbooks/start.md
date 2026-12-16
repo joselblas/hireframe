@@ -56,7 +56,7 @@ Before you hand over the files, show a short summary and ask: "Anything here tha
 
 For `tracker.csv` write only the header row:
 
-`date_found,company,role,source,score,gate_result,status,date_applied,date_outcome,outcome,notes,domain,skill,level,evidence,terms,cv_version,portfolio_lead,url`
+`date_found,company,role,source,score,gate_result,status,date_applied,date_outcome,outcome,notes,domain,skill,level,evidence,terms,cv_version,portfolio_lead,url,dream,dream_why,reached_response,date_responded,reached_interview,date_interview,reached_offer,date_offer`
 
 If `tracker.csv` already exists in the private folder (the installer makes it), never replace it.
 

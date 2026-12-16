@@ -161,6 +161,12 @@ def cmd_update(args):
             "evidence": args.evidence,
             "terms": args.terms,
             "url": args.url,
+            "reached_response": args.reached_response,
+            "date_responded": args.date_responded,
+            "reached_interview": args.reached_interview,
+            "date_interview": args.date_interview,
+            "reached_offer": args.reached_offer,
+            "date_offer": args.date_offer,
         }
         changed_cols = []
         for col, val in updates.items():
@@ -177,6 +183,18 @@ def cmd_update(args):
 
         if not changed_cols:
             return _out({"ok": False, "error": "No update fields provided."}, 1)
+
+        explicit_ms = {k for k in hfcore.MILESTONE_COLS if updates.get(k) is not None}
+        before_ms = {k: row.get(k, "") for k in hfcore.MILESTONE_COLS}
+        hfcore.latch_milestones(row, event_date=args.date_outcome)
+        for col in hfcore.MILESTONE_COLS:
+            if col in explicit_ms:
+                row[col] = str(updates[col])
+            elif row.get(col) != before_ms.get(col) and row.get(col):
+                if col not in head:
+                    head.append(col)
+                if col not in changed_cols:
+                    changed_cols.append(col)
 
         hfcore.backup_tracker(data, args.actor or "cli")
         hfcore.write_csv(tp, rows, head)
@@ -236,6 +254,12 @@ def main(argv=None):
     p_upd.add_argument("--level")
     p_upd.add_argument("--evidence")
     p_upd.add_argument("--terms")
+    p_upd.add_argument("--reached-response")
+    p_upd.add_argument("--date-responded")
+    p_upd.add_argument("--reached-interview")
+    p_upd.add_argument("--date-interview")
+    p_upd.add_argument("--reached-offer")
+    p_upd.add_argument("--date-offer")
     p_upd.add_argument("--expected-fingerprint")
     p_upd.add_argument("--actor", default="claude")
 

@@ -667,18 +667,16 @@ def _run_select_case_studies(data_dir, params, provider_id=None):
 def _run_pipeline_analytics(data_dir, recipe_id):
     _, rows = _read_tracker_rows(data_dir)
     total = len(rows)
-    applied_rows = [
-        r for r in rows
-        if (r.get("date_applied") or "").strip()
-        or (r.get("status") or "").strip().lower() in ("applied", "screen", "interview", "offer", "rejected")
-        or (r.get("status") or "").strip().lower().startswith("in conversation")
-    ]
+    applied_rows = [r for r in rows if hfcore.is_applied_record(r)]
+    inbound_rows = [r for r in rows if hfcore.is_inbound_opportunity(r)]
     applied = len(applied_rows)
-    heard_rows = [r for r in applied_rows if (r.get("outcome") or "").strip().lower() not in ("", "no-response")]
+    inbound = len(inbound_rows)
+    heard_rows = [r for r in rows if hfcore.reached_response(r) and (hfcore.is_applied_record(r) or hfcore.is_inbound_opportunity(r))]
+    heard_applied = [r for r in applied_rows if hfcore.reached_response(r)]
     heard = len(heard_rows)
-    inter_rows = [r for r in applied_rows if "interview" in (r.get("status") or "").lower() or "interview" in (r.get("outcome") or "").lower()]
+    inter_rows = [r for r in rows if hfcore.reached_interview(r) and (hfcore.is_applied_record(r) or hfcore.is_inbound_opportunity(r))]
     inter = len(inter_rows)
-    offers = sum(1 for r in applied_rows if "offer" in (r.get("status") or "").lower() or "offer" in (r.get("outcome") or "").lower())
+    offers = sum(1 for r in rows if hfcore.reached_offer(r) and (hfcore.is_applied_record(r) or hfcore.is_inbound_opportunity(r)))
 
     today_dt = date.today()
     overdue = []
@@ -695,13 +693,13 @@ def _run_pipeline_analytics(data_dir, recipe_id):
             except ValueError:
                 pass
 
-    app_to_resp = round(100.0 * heard / applied, 1) if applied else None
+    app_to_resp = round(100.0 * len(heard_applied) / applied, 1) if applied else None
     resp_to_int = round(100.0 * inter / heard, 1) if heard else None
 
     bottleneck = "Insufficient applied data."
     if applied > 0:
         if app_to_resp is not None and app_to_resp < 15:
-            bottleneck = f"Application to response ({heard}/{applied} = {app_to_resp}%) is the primary bottleneck."
+            bottleneck = f"Application to response ({len(heard_applied)}/{applied} = {app_to_resp}%) is the primary bottleneck."
         elif resp_to_int is not None and resp_to_int < 25:
             bottleneck = f"Response to interview ({inter}/{heard} = {resp_to_int}%) is the primary bottleneck."
         else:
@@ -715,7 +713,9 @@ def _run_pipeline_analytics(data_dir, recipe_id):
         "metrics": {
             "total_logged": total,
             "applied": applied,
+            "inbound": inbound,
             "heard_back": heard,
+            "heard_from_applied": len(heard_applied),
             "interviews": inter,
             "offers": offers,
             "app_to_response_pct": app_to_resp,
@@ -907,8 +907,15 @@ def apply_recipe_proposals(data_dir, recipe_id, approved_items):
                 if target is None:
                     continue
                 for k, v in after.items():
-                    if k in head and v is not None:
+                    if v is not None:
+                        if k not in head:
+                            head.append(k)
                         target[k] = str(v)
+                hfcore.latch_milestones(target, event_date=after.get("date_outcome"))
+                for col in hfcore.MILESTONE_COLS:
+                    if target.get(col) and col not in head:
+                        head.append(col)
+                hfcore.backup_tracker(data_dir, "recipe")
                 tmp = tracker_path.with_suffix(".csv.tmp")
                 with tmp.open("w", encoding="utf-8", newline="") as f:
                     w = csv.DictWriter(f, fieldnames=head)

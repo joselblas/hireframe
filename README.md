@@ -10,9 +10,9 @@ What started as a local job search helper is now a personal workspace that coord
 
 [Español](README.es.md) · [Live demo](https://joselblas.github.io/hireframe/app/) · [Set up](https://joselblas.github.io/hireframe/setup/) · [Story](https://joselblas.github.io/hireframe/story/) · [Desktop app](https://github.com/joselblas/hireframe/releases/latest) · [Changelog](CHANGELOG.md) · [Recruitment Office](docs/recruitment-office.md) · [Architecture](docs/architecture.md) · [Efficiency](docs/efficiency.md) · [Privacy](docs/privacy.md) · [Models](docs/models.md)
 
-![Today: five jobs ready to send](docs/screenshots/today-light.png)
+![Opportunities: active roles ready to prepare](docs/screenshots/today-light.png)
 
-*Screenshots are from v0.5 and show the earlier rounded style. New ones for v0.6 are pending.*
+*Primary screenshots (`overview-light.png`, `overview-dark.png`, `today-light.png`, `tracker.png`) updated for v0.7.2 using synthetic data. Secondary screenshots remain from earlier releases.*
 
 ## Install in one step
 
@@ -121,14 +121,14 @@ What you see in the office comes from real tasks only. Nobody pretends to work, 
 
 Light by default with a dark option, English and Spanish, built for keyboard and screen readers to WCAG 2.1 AA. The axe-core check last passed on every page in v0.5; it has not been re-run on the v0.6 Office and navigation yet.
 
-| Today | Activity | Dark |
+| Dashboard (Light) | Dashboard (Dark) | Tracker |
 |---|---|---|
-| ![Today](docs/screenshots/today-light.png) | ![Activity](docs/screenshots/activity-light.png) | ![Dark](docs/screenshots/today-dark.png) |
+| ![Dashboard Light](docs/screenshots/overview-light.png) | ![Dashboard Dark](docs/screenshots/overview-dark.png) | ![Tracker](docs/screenshots/tracker.png) |
 
 The menu has three groups.
 
 - **Daily.** **Today**: a point of view for your week, then up to five jobs with score, gates, match and gap, and three actions on each: Prepare CV draft, Log applied, Skip. **Workspace**: the Office and the Tracker, two views of the same data that you switch without losing anything. **Activity**: what was done, by whom, and what waits for your approval. **Proposed updates** and **Follow-ups**.
-- **Tools.** **Overview** (funnel, odds of an interview with an honest range, fit, sources), **Log an update**, **CV and portfolio**, **Proof**, **Weekly review**, **Steady**, and **Interview prep** (coming).
+- **Tools.** **Dashboard** (cumulative historical funnel distinguishing sent applications from inbound opportunities, odds of an interview with an honest range, weekly activity, response patterns, sources), **Log an update**, **CV and portfolio**, **Proof**, **Weekly review**, **Steady**, and **Interviews & Follow-ups**.
 - **App.** **Settings**: General, Profile, AI Providers, Browser & Agents, Automation (4 levels, with approval rules that never unlock), Usage & Efficiency, Privacy & Security, and a first-run checklist. **About**.
 
 ## Under the hood
@@ -140,10 +140,10 @@ Everything is context, written as text. Claude or any agent works from plain fil
 | Agent rules for any tool | `AGENTS.md` |
 | Playbooks: onboarding, daily, scout, gates, craft, CV, apply, inbox, outreach, reminders, perspective | `playbooks/` |
 | Claude skills (same playbooks, condensed) | `skills/`, zipped to `dist/skills/` by the installer |
-| Scripts, Python standard library only | `scripts/`: `hireframe.py`, `scout_feeds.py`, `llm.py`, `providers.py`, `secrets_store.py`, `profile_store.py`, `automation.py`, `context_engine.py`, `cache_store.py`, `router.py`, `usage.py`, `cv_factcheck.py`, `liveness.py`, `email_sweep.py`, `funnel.py`, `perspective.py`, `serve.py`, `task_store.py`, `cli_agent_runner.py`, `tracker_cli.py`, `workspace_state.py`, `hfcore.py`, `career_parser.py`, `privacy_check.py` |
-| Dashboard, no framework | `app/` (`app.js`, `office.js`, `agents.js`, `onboarding.js`, `settings.js`, `philosophy.js`, `philosophy-voices.json`, `perspective-lines.json`) |
+| Scripts, Python standard library only | `scripts/`: `hireframe.py`, `scout_feeds.py`, `llm.py`, `providers.py`, `secrets_store.py`, `profile_store.py`, `automation.py`, `context_engine.py`, `cache_store.py`, `router.py`, `usage.py`, `cv_factcheck.py`, `liveness.py`, `email_sweep.py`, `funnel.py`, `perspective.py`, `recipes.py`, `serve.py`, `task_store.py`, `cli_agent_runner.py`, `tracker_cli.py`, `workspace_state.py`, `hfcore.py`, `career_parser.py`, `privacy_check.py` |
+| Dashboard, no framework | `app/` (`app.js`, `eligibility.js`, `recipes.js`, `office.js`, `agents.js`, `onboarding.js`, `settings.js`, `philosophy.js`, `philosophy-voices.json`, `perspective-lines.json`) |
 | Desktop wrapper (macOS & Windows beta) | `desktop/` (Tauri v2) |
-| Tests | `python3 -m unittest discover -s tests -v` (133 in v0.6.3) and `cargo test` in `desktop/src-tauri` (6) |
+| Tests | `node tests/test_frontend_continuity.js` (17), `python3 -m unittest discover -s tests -v` (143), and `cargo test` in `desktop/src-tauri` (6) |
 | Docs for developers | [architecture](docs/architecture.md), [release process](docs/release-process.md), [roadmap and limitations](docs/roadmap-and-limitations.md) |
 
 ## Principles

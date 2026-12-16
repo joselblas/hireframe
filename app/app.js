@@ -3,8 +3,9 @@
   "use strict";
 
   var DIMS = ["domain", "skill", "level", "evidence", "terms"];
-  var EXTRA = ["cv_version", "portfolio_lead", "dream", "dream_why"];
-  var APP_META = { version: "0.7.1", date: "2026-12-15" };
+  var MILESTONES = ["reached_response", "date_responded", "reached_interview", "date_interview", "reached_offer", "date_offer"];
+  var EXTRA = ["cv_version", "portfolio_lead", "dream", "dream_why"].concat(MILESTONES);
+  var APP_META = { version: "0.7.2", date: "2026-12-16" };
   var DIM_KEY = { domain: "dim.domain", skill: "dim.skill", level: "dim.level", evidence: "dim.evidence", terms: "dim.terms" };
   var OUTCOMES = ["", "rejected", "rejected-auto", "interview", "offer", "withdrawn", "no-response"];
   var STATUSES = ["found", "gated", "skipped", "tailored", "applied", "closed"];
@@ -505,9 +506,15 @@
     var vals = DIMS.map(function (d) { return parseFloat(r[d]); });
     if (vals.every(function (v) { return !isNaN(v); })) o.dims = vals;
     o.dFound = toDate(r.date_found); o.dApplied = toDate(r.date_applied); o.dOutcome = toDate(r.date_outcome);
-    o.applied = window.HireframeEligibility
-      ? window.HireframeEligibility.isAppliedRecord(o)
+    o.dResponded = toDate(r.date_responded); o.dInterview = toDate(r.date_interview); o.dOffer = toDate(r.date_offer);
+    var E = window.HireframeEligibility;
+    o.applied = E
+      ? E.isAppliedRecord(o)
       : (!!o.dApplied || /^(applied|screen|interview|offer)$/i.test((r.status || "").trim()) || /^in conversation/i.test((r.status || "").trim()));
+    o.reachedOffer = E ? E.reachedOffer(o) : (/^(1|true|yes)$/i.test(String(r.reached_offer || "").trim()) || !!o.dOffer || o.outcome === "offer" || (r.status || "").trim().toLowerCase() === "offer");
+    o.reachedInterview = E ? E.reachedInterview(o) : (o.reachedOffer || /^(1|true|yes)$/i.test(String(r.reached_interview || "").trim()) || !!o.dInterview || o.outcome === "interview" || /^(interview|screen)$/i.test((r.status || "").trim()) || /^in conversation/i.test((r.status || "").trim()));
+    o.reachedResponse = E ? E.reachedResponse(o) : (o.reachedInterview || /^(1|true|yes)$/i.test(String(r.reached_response || "").trim()) || !!o.dResponded || (!!o.outcome && o.outcome !== "no-response"));
+    o.inbound = E ? E.isInboundOpportunity(o) : (!o.applied && (o.reachedResponse || o.reachedInterview || o.reachedOffer));
     var sk = (r.status || "").trim().toLowerCase();
     if (o.gated) { o.stateKey = "gated"; o.stateText = tl("st.gated") + ": " + o.gate.replace(/^fail:?/, ""); }
     else if (o.outcome === "interview" || o.outcome === "offer" || sk === "interview" || sk === "screen" || sk === "offer" || sk.indexOf("in conversation") === 0) {
@@ -546,10 +553,13 @@
   function stats() {
     var rows = state.rows;
     var applied = rows.filter(function (r) { return r.applied; });
-    var heard = applied.filter(function (r) { return r.outcome && r.outcome !== "no-response"; });
-    var inter = applied.filter(function (r) { return r.stateKey === "interview"; });
+    var inbound = rows.filter(function (r) { return r.inbound; });
+    var heard = rows.filter(function (r) { return r.reachedResponse && (r.applied || r.inbound); });
+    var heardApplied = applied.filter(function (r) { return r.reachedResponse; });
+    var inter = rows.filter(function (r) { return r.reachedInterview && (r.applied || r.inbound); });
+    var offers = rows.filter(function (r) { return r.reachedOffer && (r.applied || r.inbound); });
     var gated = rows.filter(function (r) { return r.gated; });
-    return { rows: rows, applied: applied, heard: heard, inter: inter, gated: gated };
+    return { rows: rows, applied: applied, inbound: inbound, heard: heard, heardApplied: heardApplied, inter: inter, offers: offers, gated: gated };
   }
   function pct(a, b) { return b ? Math.round(100 * a / b) + "%" : "n/a"; }
   function wilson(k, n) {
@@ -746,16 +756,18 @@
     var s = stats();
     var es = state.lang === "es";
     var nApp = s.applied.length;
+    var nInb = s.inbound.length;
     var nResp = s.heard.length;
+    var nRespApp = s.heardApplied.length;
     var nInt = s.inter.length;
-    var nOff = s.rows.filter(function (r) {
-      return String((r.raw && r.raw.status) || "").toLowerCase() === "offer" || String(r.outcome || "").toLowerCase() === "offer";
-    }).length;
-    var respRate = nApp ? (Math.round(1000 * nResp / nApp) / 10) + "% (" + nResp + "/" + nApp + ")" : "—";
+    var nOff = s.offers.length;
+    var respRate = nApp
+      ? (Math.round(1000 * nRespApp / nApp) / 10) + "% (" + nRespApp + "/" + nApp + (nInb ? (es ? ", +" + nInb + " entr." : ", +" + nInb + " inbound") : "") + ")"
+      : (nInb ? (es ? "+" + nInb + (nInb === 1 ? " entrante" : " entrantes") : "+" + nInb + " inbound") : "—");
     var intRate = nResp ? (Math.round(1000 * nInt / nResp) / 10) + "% (" + nInt + "/" + nResp + ")" : "—";
 
     var kpis = [
-      [nApp, es ? "Candidaturas enviadas" : "Applications sent", ""],
+      [nApp, (es ? "Candidaturas enviadas" : "Applications sent") + (nInb ? (es ? (nInb === 1 ? " · +1 entrante" : " · +" + nInb + " entrantes") : " · +" + nInb + " inbound") : ""), ""],
       [nResp, (es ? "Respuestas · " : "Responses · ") + respRate, ""],
       [nInt, (es ? "Entrevistas · " : "Interviews · ") + intRate, "accent"],
       [nOff, es ? "Ofertas" : "Offers", ""]
@@ -767,8 +779,8 @@
     // B. Pipeline health & bottleneck
     var bottleneck = nApp === 0
       ? (es ? "Aún no hay candidaturas registradas." : "No applied roles logged yet.")
-      : (nResp / nApp < 0.15)
-        ? (es ? "Cuello de botella principal: candidatura → respuesta (" + nResp + "/" + nApp + "). Revisa enfoque de rol y CV." : "Primary bottleneck: application to response (" + nResp + "/" + nApp + "). Review role fit and CV clarity.")
+      : (nRespApp / nApp < 0.15)
+        ? (es ? "Cuello de botella principal: candidatura → respuesta (" + nRespApp + "/" + nApp + "). Revisa enfoque de rol y CV." : "Primary bottleneck: application to response (" + nRespApp + "/" + nApp + "). Review role fit and CV clarity.")
         : (nResp > 0 && nInt / nResp < 0.25)
           ? (es ? "Cuello de botella principal: respuesta → entrevista (" + nInt + "/" + nResp + ")." : "Primary bottleneck: response to interview (" + nInt + "/" + nResp + ").")
           : (es ? "Conversión equilibrada para el tamaño de muestra actual." : "Pipeline conversions are balanced for the current sample size.");
@@ -781,7 +793,9 @@
     var wFound = state.rows.filter(function (r) { return inWindow(r.dFound, 0, 7); }).length;
     var wApp = state.rows.filter(function (r) { return inWindow(r.dApplied, 0, 7); }).length;
     var pApp = state.rows.filter(function (r) { return inWindow(r.dApplied, 7, 14); }).length;
-    var wInt = state.rows.filter(function (r) { return r.stateKey === "interview" && inWindow(r.dOutcome || r.dApplied, 0, 7); }).length;
+    var wInt = state.rows.filter(function (r) {
+      return r.reachedInterview && inWindow(r.dInterview || (r.stateKey === "interview" ? (r.dOutcome || r.dApplied) : null), 0, 7);
+    }).length;
     var weekHtml = '<ul class="bars">' +
       '<li class="b-row"><span class="b-label">' + esc(es ? "Encontradas (7d)" : "Found (7d)") + '</span><span class="b-track"><i style="width:' + Math.min(100, wFound * 10) + '%"></i></span><span class="b-val">' + wFound + '</span></li>' +
       '<li class="b-row"><span class="b-label">' + esc(es ? "Enviadas (7d)" : "Sent (7d)") + '</span><span class="b-track"><i style="width:' + Math.min(100, wApp * 20) + '%"></i></span><span class="b-val">' + wApp + ' <small class="muted">(' + (es ? "ant: " : "prev: ") + pApp + ')</small></span></li>' +
@@ -824,8 +838,13 @@
     h += card("c12", es ? "Acciones para hoy" : "Actions today", es ? "Una acción principal clara por elemento" : "One clear primary action per item", actionsBody);
 
     // D. Response Patterns (time to response, source, role family)
-    var respDays = s.applied.filter(function (r) { return r.dApplied && r.dOutcome && r.dOutcome >= r.dApplied; })
-      .map(function (r) { return days(r.dApplied, r.dOutcome); }).sort(function (a, b) { return a - b; });
+    var respDays = s.applied.filter(function (r) {
+      var dr = r.dResponded || (r.outcome && r.outcome !== "no-response" ? r.dOutcome : null);
+      return r.dApplied && dr && dr >= r.dApplied;
+    }).map(function (r) {
+      var dr = r.dResponded || r.dOutcome;
+      return days(r.dApplied, dr);
+    }).sort(function (a, b) { return a - b; });
     var respTimeText = respDays.length >= 3
       ? (es ? "Mediana: " : "Median: ") + respDays[Math.floor(respDays.length / 2)] + "d (" + respDays[0] + "–" + respDays[respDays.length - 1] + "d, n=" + respDays.length + ")"
       : (es ? "Datos insuficientes (<3 respuestas con fecha)" : "Insufficient data (<3 dated responses)");
@@ -834,7 +853,7 @@
       var fam = roleFamilyOf(r.role);
       byFam[fam] = byFam[fam] || { a: 0, h: 0 };
       byFam[fam].a++;
-      if (r.outcome && r.outcome !== "no-response") byFam[fam].h++;
+      if (r.reachedResponse) byFam[fam].h++;
     });
     var famKeys = Object.keys(byFam).sort(function (a, b) { return byFam[b].a - byFam[a].a; });
     var famHtml = famKeys.length
@@ -863,14 +882,21 @@
   }
   function funnelHTML(s) {
     var steps = [["f.logged", s.rows.length], ["f.passed", s.rows.length - s.gated.length], ["f.applied", s.applied.length], ["f.heard", s.heard.length], ["f.inter", s.inter.length]];
-    var top = steps[0][1] || 1, n = s.applied.length;
+    var top = steps[0][1] || 1, n = s.applied.length, nInb = s.inbound ? s.inbound.length : 0;
+    var es = state.lang === "es";
+    var inbNote = nInb === 1
+      ? (es ? "Incluye 1 oportunidad entrante en Respuestas/Entrevistas (no contada como Candidaturas enviadas)." : "Includes 1 inbound opportunity in Responses/Interviews (not counted as Applications sent).")
+      : (es ? "Incluye " + nInb + " oportunidades entrantes en Respuestas/Entrevistas (no contadas como Candidaturas enviadas)." : "Includes " + nInb + " inbound opportunities in Responses/Interviews (not counted as Applications sent).");
     return '<ol class="funnel">' + steps.map(function (st, i) {
-      var of = i ? steps[i - 1][1] : 0, sub = i ? pct(st[1], of) + " " + tl("f.prev") : "";
+      var of = i === 3 && nInb ? (s.applied.length + nInb) : (i ? steps[i - 1][1] : 0);
+      var sub = i ? pct(st[1], of) + " " + (i === 3 && nInb ? (es ? "de enviadas + entr." : "of sent + inbound") : tl("f.prev")) : "";
       return '<li class="f-row"><div class="f-label">' + esc(tl(st[0])) + '</div><div class="f-track" aria-hidden="true"><div class="f-bar" style="width:' + (100 * st[1] / top) + '%"></div></div><div class="f-val">' + st[1] + (sub ? " <small>" + esc(sub) + "</small>" : "") + "</div></li>";
-    }).join("") + "</ol><p class=\"caveat\">" + esc(n < 30 ? t("caveat.small", { n: n }) : tl("caveat.mid")) + "</p>";
+    }).join("") + "</ol>" +
+      (nInb ? '<p class="caveat">' + esc(inbNote) + "</p>" : "") +
+      "<p class=\"caveat\">" + esc(n < 30 ? t("caveat.small", { n: n }) : tl("caveat.mid")) + "</p>";
   }
   function oddsCard(s) {
-    var n = s.applied.length, k = s.inter.length, w = wilson(k, n), p = n ? 100 * k / n : 0;
+    var n = s.applied.length + (s.inbound ? s.inbound.length : 0), k = s.inter.length, w = wilson(k, n), p = n ? 100 * k / n : 0;
     var est = k ? t("odds.about", { p: fmt(p) }) : t("odds.none", { n: n });
     var cap = t(n < 30 ? "odds.range" : "odds.range2", { a: fmt(w[0] * 100), b: fmt(w[1] * 100), n: n });
     var scale = Math.max(w[1] * 100, 5) * 1.1;
@@ -904,12 +930,12 @@
   }
   function swarmLabel(apps) {
     var g = { interview: [], rejected: [], other: [] };
-    apps.forEach(function (a) { (g[a.stateKey === "interview" ? "interview" : a.stateKey === "rejected" ? "rejected" : "other"]).push(a.score); });
+    apps.forEach(function (a) { (g[a.reachedInterview ? "interview" : a.stateKey === "rejected" ? "rejected" : "other"]).push(a.score); });
     function part(k, lbl) { var v = g[k]; if (!v.length) return ""; var m = v.reduce(function (p, c) { return p + c; }, 0) / v.length; return tl(lbl) + ": " + v.length + ", " + m.toFixed(1); }
     return [tl("card.swarm") + ". " + tl("kpi.applied") + " " + apps.length, part("interview", "lg.int"), part("rejected", "lg.rej"), part("other", "lg.wait")].filter(Boolean).join(". ");
   }
   function swarmHTML() {
-    var apps = state.rows.filter(function (r) { return r.applied && r.score != null; });
+    var apps = state.rows.filter(function (r) { return (r.applied || r.inbound) && r.score != null; });
     if (!apps.length) return '<p class="empty">' + esc(tl("swarm.none")) + "</p>";
     var W = 1000, H = 200, padL = 20, padR = 20, base = 140;
     var min = Math.min(3, Math.floor(Math.min.apply(null, apps.map(function (a) { return a.score; }))));
@@ -921,7 +947,7 @@
     var bk = {};
     apps.slice().sort(function (a, b) { return a.score - b.score; }).forEach(function (a) {
       var key = Math.round(a.score * 10), kk = bk[key] = (bk[key] || 0) + 1, cy = base - 12 - (kk - 1) * 20, cx = x(a.score), ti = esc(a.company) + ", " + a.score.toFixed(1) + ", " + esc(a.stateText);
-      if (a.stateKey === "interview") svg += '<circle cx="' + cx + '" cy="' + cy + '" r="8" fill="var(--accent)"><title>' + ti + "</title></circle>";
+      if (a.reachedInterview) svg += '<circle cx="' + cx + '" cy="' + cy + '" r="8" fill="var(--accent)"><title>' + ti + "</title></circle>";
       else if (a.stateKey === "rejected") svg += '<circle cx="' + cx + '" cy="' + cy + '" r="8" fill="var(--ink-faint)"><title>' + ti + "</title></circle>";
       else svg += '<circle cx="' + cx + '" cy="' + cy + '" r="7" fill="none" stroke="var(--ink)" stroke-width="1.5"><title>' + ti + "</title></circle>";
     });
@@ -938,10 +964,16 @@
   }
   function sourcesHTML() {
     var by = {};
-    state.rows.filter(function (r) { return r.applied; }).forEach(function (r) { var s = r.source || "unknown"; by[s] = by[s] || { a: 0, h: 0, i: 0 }; by[s].a++; if (r.outcome && r.outcome !== "no-response") by[s].h++; if (r.stateKey === "interview") by[s].i++; });
-    var keys = Object.keys(by).sort(function (a, b) { return by[b].a - by[a].a; });
+    state.rows.filter(function (r) { return r.applied || r.inbound; }).forEach(function (r) {
+      var s = r.source || "unknown";
+      by[s] = by[s] || { a: 0, h: 0, i: 0 };
+      if (r.applied) by[s].a++;
+      if (r.reachedResponse) by[s].h++;
+      if (r.reachedInterview) by[s].i++;
+    });
+    var keys = Object.keys(by).sort(function (a, b) { return (by[b].a || by[b].h) - (by[a].a || by[a].h); });
     if (!keys.length) return '<p class="empty">' + esc(tl("noapps")) + "</p>";
-    var top = by[keys[0]].a;
+    var top = Math.max(1, by[keys[0]].a || by[keys[0]].h);
     return '<ul class="bars">' + keys.map(function (k) { var v = by[k]; return '<li class="b-row"><span class="b-label">' + esc(k) + '</span><span class="b-track" aria-hidden="true"><i style="width:' + (100 * v.a / top) + '%"></i></span><span class="b-val" aria-hidden="true">' + v.a + " / " + v.h + " / " + v.i + '</span><span class="sr">' + esc(t("src.read", { a: v.a, h: v.h, i: v.i })) + "</span></li>"; }).join("") + "</ul>";
   }
   function waitingHTML() {
@@ -1315,7 +1347,7 @@
     else { if (ta) { ta.focus(); ta.select(); try { document.execCommand("copy"); } catch (e) { /* ignore */ } } done(); }
   }
   function steadyCardFor(r, extra) {
-    var s = stats(), n = s.applied.length, k = s.inter.length, p = n ? Math.round(100 * (n - k) / n) : 0;
+    var s = stats(), n = s.applied.length + (s.inbound ? s.inbound.length : 0), k = s.inter.length, p = n ? Math.round(100 * (n - k) / n) : 0;
     var lines = I.wit[state.lang === "es" ? 1 : 0], h = 0, name = r.company || "";
     for (var i = 0; i < name.length; i++) h = (h + name.charCodeAt(i)) % 997;
     var wit = r.outcome === "rejected-auto" ? tl("wit.auto") : lines[h % lines.length];
@@ -1444,6 +1476,7 @@
     } else {
       var row = state.rows[p.match]; if (!row) return false;
       var rw = row.raw; rw.outcome = p.outcome; rw.date_outcome = p.outcome === "no-response" ? "" : date; if (!rw.status) rw.status = "applied";
+      if (window.HireframeEligibility) window.HireframeEligibility.latchMilestones(rw, rw.date_outcome);
       state.rows[p.match] = normalise(rw);
       if (state.selected === row) state.selected = state.rows[p.match];
     }
@@ -1466,7 +1499,10 @@
       var o = { applied: 0, replies: 0, rej: 0, int: 0 };
       state.rows.forEach(function (r) {
         if (inR(r.dApplied, a, b)) o.applied++;
-        if (inR(r.dOutcome, a, b) && r.outcome && r.outcome !== "no-response") { o.replies++; if (r.outcome.indexOf("rejected") === 0) o.rej++; if (r.outcome === "interview" || r.outcome === "offer") o.int++; }
+        var dr = r.dResponded || (r.outcome && r.outcome !== "no-response" ? r.dOutcome : null);
+        if (inR(dr, a, b)) { o.replies++; if (r.outcome.indexOf("rejected") === 0) o.rej++; }
+        var di = r.dInterview || ((r.outcome === "interview" || r.outcome === "offer" || r.stateKey === "interview") ? r.dOutcome : null);
+        if (r.reachedInterview && inR(di, a, b)) o.int++;
       });
       return o;
     }
@@ -2335,9 +2371,13 @@
       var row = state.rows[d.row], rw = row.raw, idx = d.row;
       if (w.flow === "reply") {
         rw.outcome = MAP[d.reply]; rw.date_outcome = date; rw.status = rw.status || "applied"; addNote(rw, d.note);
+        if (window.HireframeEligibility) window.HireframeEligibility.latchMilestones(rw, date);
       } else {
         var sl = tl(STAGE.filter(function (o) { return o[0] === d.stage; })[0][1]);
         if (!rw.outcome || rw.outcome === "no-response") { rw.outcome = "interview"; rw.date_outcome = date; }
+        rw.reached_interview = "1"; rw.reached_response = "1";
+        if (!rw.date_interview) rw.date_interview = date;
+        if (!rw.date_responded) rw.date_responded = date;
         addNote(rw, "Interview, " + sl + "." + (d.note ? " " + d.note : ""));
       }
       state.rows[idx] = normalise(rw);
@@ -2374,9 +2414,17 @@
   }
   function saveEditor() {
     var form = $("#editForm"), raw = state.editing ? state.editing.raw : {}, isNew = !state.editing;
+    var prevSt = String(raw.status || "").trim().toLowerCase(), prevOut = String(raw.outcome || "").trim().toLowerCase();
     ["company", "role", "source", "date_found", "date_applied", "date_outcome", "gate_result", "score", "status", "outcome", "notes"].concat(DIMS, EXTRA).forEach(function (k) { if (form.elements[k]) { if (form.elements[k].type === "checkbox") raw[k] = form.elements[k].checked ? "1" : ""; else raw[k] = form.elements[k].value.trim(); } });
     if (raw.outcome && !raw.date_outcome && raw.outcome !== "no-response") raw.date_outcome = todayISO();
     if (raw.status === "applied" && !raw.date_applied) raw.date_applied = todayISO();
+    if (raw.date_responded) raw.reached_response = "1";
+    if (raw.date_interview) { raw.reached_interview = "1"; raw.reached_response = "1"; }
+    if (raw.date_offer) { raw.reached_offer = "1"; raw.reached_interview = "1"; raw.reached_response = "1"; }
+    var nextSt = String(raw.status || "").trim().toLowerCase(), nextOut = String(raw.outcome || "").trim().toLowerCase();
+    if (isNew || nextSt !== prevSt || nextOut !== prevOut) {
+      if (window.HireframeEligibility) window.HireframeEligibility.latchMilestones(raw, raw.date_outcome);
+    }
     if (isNew) { state.head.forEach(function (h) { if (raw[h] == null) raw[h] = ""; }); state.rows.push(normalise(raw)); }
     else { var idx = state.rows.indexOf(state.editing), sel = state.selected === state.editing; state.rows[idx] = normalise(raw); if (sel) state.selected = state.rows[idx]; }
     state.dirty = true; render(); persist();
@@ -2619,7 +2667,7 @@
   }
   function disconnectDir() { state.dir = null; state.dirName = ""; state.dirState = "none"; state.fstat = {}; state.stale = false; idbDel("dir").catch(function () {}); renderNav(); renderTop(); }
   function createTracker() {
-    var head = "date_found,company,role,source,score,gate_result,status,date_applied,date_outcome,outcome,notes,domain,skill,level,evidence,terms,cv_version,portfolio_lead,url\n";
+    var head = "date_found,company,role,source,score,gate_result,status,date_applied,date_outcome,outcome,notes,domain,skill,level,evidence,terms,cv_version,portfolio_lead,url,dream,dream_why,reached_response,date_responded,reached_interview,date_interview,reached_offer,date_offer\n";
     state.dir.getFileHandle("tracker.csv", { create: true }).then(function (h) { return writeTo(h, head); }).then(function () { toast(t("toast.created", { d: state.dirName })); return scanFolder(true); }).catch(function (e) { toast(e.message); });
   }
   function autoScan() { if (state.dirState === "ready" && !document.hidden) scanFolder(false); }

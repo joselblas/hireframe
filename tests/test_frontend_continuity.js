@@ -176,4 +176,96 @@ test("14. resolveDreamItems deduplicates shared companies and excludes never_app
   assert.ok(appJs.includes("HireframeEligibility.resolveDreamItems(state.rows, state.dreams, na)"));
 });
 
+// 15. Cumulative historical milestones survive rejection, withdrawal, and no-response
+test("15. Historical milestones survive rejection, withdrawal, and no-response", () => {
+  const rowIntRej = { company: "Northstar", role: "Lead", status: "interview", outcome: "interview", date_applied: "2026-11-01", date_outcome: "2026-11-10" };
+  E.latchMilestones(rowIntRej, "2026-11-10");
+  rowIntRej.status = "closed";
+  rowIntRej.outcome = "rejected";
+  rowIntRej.date_outcome = "2026-11-20";
+  assert.strictEqual(E.reachedInterview(rowIntRej), true);
+  assert.strictEqual(E.reachedResponse(rowIntRej), true);
+  assert.strictEqual(E.reachedOffer(rowIntRej), false);
+  assert.strictEqual(rowIntRej.date_interview, "2026-11-10");
+
+  const rowIntWithdrawn = Object.assign({}, rowIntRej, { outcome: "withdrawn" });
+  assert.strictEqual(E.reachedInterview(rowIntWithdrawn), true);
+  assert.strictEqual(E.reachedResponse(rowIntWithdrawn), true);
+
+  const rowIntSilent = Object.assign({}, rowIntRej, { status: "applied", outcome: "no-response", date_outcome: "" });
+  assert.strictEqual(E.reachedInterview(rowIntSilent), true);
+  assert.strictEqual(E.reachedResponse(rowIntSilent), true);
+
+  const rowOfferWithdrawn = { company: "Harbor", role: "Staff", status: "offer", outcome: "offer", date_applied: "2026-11-01", date_outcome: "2026-11-25" };
+  E.latchMilestones(rowOfferWithdrawn, "2026-11-25");
+  rowOfferWithdrawn.status = "closed";
+  rowOfferWithdrawn.outcome = "withdrawn";
+  assert.strictEqual(E.reachedOffer(rowOfferWithdrawn), true);
+  assert.strictEqual(E.reachedInterview(rowOfferWithdrawn), true);
+  assert.strictEqual(E.reachedResponse(rowOfferWithdrawn), true);
+});
+
+// 16. Inbound interview counted in interviews/responses without counting as sent application
+test("16. Inbound interview counts as interview & response but NOT as sent application", () => {
+  const inboundKnown = {
+    company: "Inbound Co A", role: "UX Designer", status: "closed", outcome: "rejected",
+    date_applied: "", date_outcome: "2026-12-15",
+    reached_response: "1", date_responded: "2026-11-23",
+    reached_interview: "1", date_interview: "2026-12-08"
+  };
+  const inboundUnknownDate = {
+    company: "Inbound Co B", role: "Senior Designer", status: "closed", outcome: "rejected",
+    date_applied: "", date_outcome: "2026-10-21",
+    reached_response: "1", date_responded: "",
+    reached_interview: "1", date_interview: ""
+  };
+  const inboundRespOnly = {
+    company: "Inbound Co C", role: "Freelance", status: "applied", outcome: "no-response",
+    date_applied: "2026-11-20", date_outcome: "2026-12-15",
+    reached_response: "1", date_responded: "2026-11-20",
+    reached_interview: "", date_interview: ""
+  };
+  const falsePositive = {
+    company: "FalsePos Co", role: "Director", status: "closed", outcome: "rejected",
+    date_applied: "2026-08-21", date_outcome: "2026-09-01",
+    reached_response: "", date_responded: "",
+    reached_interview: "", date_interview: ""
+  };
+
+  assert.strictEqual(E.isAppliedRecord(inboundKnown), false);
+  assert.strictEqual(E.isInboundOpportunity(inboundKnown), true);
+  assert.strictEqual(E.reachedInterview(inboundKnown), true);
+  assert.strictEqual(E.reachedResponse(inboundKnown), true);
+
+  assert.strictEqual(E.isAppliedRecord(inboundUnknownDate), false);
+  assert.strictEqual(E.isInboundOpportunity(inboundUnknownDate), true);
+  assert.strictEqual(E.reachedInterview(inboundUnknownDate), true);
+
+  assert.strictEqual(E.isAppliedRecord(inboundRespOnly), true);
+  assert.strictEqual(E.reachedResponse(inboundRespOnly), true);
+  assert.strictEqual(E.reachedInterview(inboundRespOnly), false);
+
+  assert.strictEqual(E.isAppliedRecord(falsePositive), true);
+  assert.strictEqual(E.reachedInterview(falsePositive), false);
+  assert.strictEqual(E.reachedResponse(falsePositive), true); // rejected is a non-empty outcome
+});
+
+// 17. Editor milestone inputs & manual correction wiring
+test("17. Editor exposes milestone fields and manual correction does not auto-relatch unchecked flags", () => {
+  for (const col of E.MILESTONE_COLS) {
+    assert.ok(indexHtml.includes(`name="${col}"`), `Missing ${col} in index.html`);
+  }
+  assert.ok(appJs.includes("reachedResponse") && appJs.includes("reachedInterview") && appJs.includes("reachedOffer"));
+  assert.ok(appJs.includes("nextSt !== prevSt || nextOut !== prevOut"));
+});
+
+// 18. Dashboard metric semantics: bottleneck uses sent-only rate & funnel uses explicit sent + inbound denominator
+test("18. Dashboard metric semantics use consistent denominators and proper singular/plural grammar", () => {
+  assert.ok(appJs.includes("nRespApp / nApp < 0.15"));
+  assert.ok(appJs.includes('nRespApp + "/" + nApp'));
+  assert.ok(!appJs.includes("nResp / nApp < 0.15"));
+  assert.ok(appJs.includes('"of sent + inbound"'));
+  assert.ok(appJs.includes("Includes 1 inbound opportunity in Responses/Interviews"));
+});
+
 console.log(`\nALL ${passed} FRONTEND CONTINUITY TESTS PASSED.`);
