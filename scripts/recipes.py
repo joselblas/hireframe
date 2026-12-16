@@ -411,6 +411,16 @@ def _try_ai(data_dir, prompt, system="", provider_id=None, workflow="job_analysi
     cfg = hfcore.settings(data_dir, hfcore.read_config())
     privacy = (cfg.get("PRIVACY") or "local-only").strip().lower()
 
+    import automation
+    import cli_agent_runner
+    import usage
+    auto = automation.load_automation(data_dir)
+    lpol = automation.get_level_policy(auto)
+    if not lpol["allow_ai"]:
+        return None, "Level 1 (Manual): AI execution disabled by usage level."
+
+    prov = None
+    decision = {}
     if provider_id:
         reg = providers.load_registry()
         prov = next((p for p in reg.get("providers", []) if p.get("id") == provider_id), None)
@@ -418,27 +428,83 @@ def _try_ai(data_dir, prompt, system="", provider_id=None, workflow="job_analysi
             return None, "Selected provider not found."
         if privacy == "local-only" and not providers.is_trusted_local(prov):
             return None, "Blocked by PRIVACY=local-only."
-        if prov.get("type") == "cli_agent":
-            return None, "Direct recipe inline AI uses inference providers; use task runner for CLI agents."
-        try:
-            txt, u = llm.ask_with_usage(prompt, system=system, cfg=cfg, max_tokens=700, provider_obj=prov)
-            return txt, {"provider": prov.get("name"), "model": prov.get("model"), "usage": u}
-        except Exception as e:
-            return None, str(e)
+    else:
+        cur_pol = router.get_policy()
+        eff_pol = lpol["routing_override"] if (lpol["routing_override"] and cur_pol != "user_selected") else cur_pol
+        allow_cli = bool(lpol["allow_cli"] and auto.get("cli_agent_execution_enabled", False))
+        decision = router.route_task(
+            workflow,
+            privacy=privacy,
+            escalate=bool(lpol["escalate_complex"]),
+            policy=eff_pol,
+            allow_cli_agents=allow_cli,
+            trigger_source="user",
+        )
+        if decision.get("mode") in ("model", "cli_agent") and decision.get("provider"):
+            prov = decision["provider"]
+        elif decision.get("mode") == "error":
+            return None, decision.get("reason") or "Routing blocked."
 
-    decision = router.route_task(
-        workflow,
-        privacy=privacy,
-        allow_cli_agents=False,
-    )
-    if decision.get("route") in ("local_model", "external_model") and decision.get("provider"):
-        prov = decision["provider"]
-        try:
-            txt, u = llm.ask_with_usage(prompt, system=system, cfg=cfg, max_tokens=700, provider_obj=prov)
-            return txt, {"provider": prov.get("name"), "model": prov.get("model"), "usage": u}
-        except Exception as e:
-            return None, str(e)
-    return None, decision.get("reason") or "Running in deterministic local mode."
+    if not prov:
+        return None, decision.get("reason") or "Running in deterministic local mode."
+
+    if prov.get("type") == "cli_agent":
+        if not auto.get("cli_agent_execution_enabled", False):
+            return None, "CLI agent execution is disabled in Automation settings."
+        full_prompt = (system + "\n\n" + prompt).strip() if system else prompt
+        cres = cli_agent_runner.run_agent_prompt(
+            prov.get("provider") or "",
+            full_prompt,
+            mode="text_only",
+            model=prov.get("model") or None,
+        )
+        if not cres.get("ok"):
+            providers.record_execution_outcome(prov.get("id"), False, cres.get("error") or "CLI agent execution failed.")
+            return None, cres.get("error") or "CLI agent execution failed."
+        providers.record_execution_outcome(prov.get("id"), True)
+        cu = cres.get("usage") or {}
+        usage.record_execution(data_dir, {
+            "task": "Recipe: " + workflow,
+            "workflow": workflow,
+            "provider_id": prov.get("id", ""),
+            "provider_name": prov.get("name", prov.get("provider", "")),
+            "integration_type": "cli_agent",
+            "model": prov.get("model", ""),
+            "status": "ok",
+            "duration_ms": cres.get("duration_ms", 0),
+            "input_tokens": cu.get("input_tokens"),
+            "output_tokens": cu.get("output_tokens"),
+            "cached_tokens": cu.get("cached_tokens"),
+            "reported_cost_usd": cu.get("reported_cost_usd"),
+            "usage_source": cu.get("usage_source", cres.get("usage_source", "unavailable")),
+            "routing_policy": decision.get("policy", ""),
+            "summary": "Recipe %s via CLI agent" % workflow,
+        })
+        return cres["output"], {"provider": prov.get("name"), "model": prov.get("model"), "usage": cu}
+
+    try:
+        txt, u = llm.ask_with_usage(prompt, system=system, cfg=cfg, max_tokens=700, provider_obj=prov)
+        usage.record_execution(data_dir, {
+            "task": "Recipe: " + workflow,
+            "workflow": workflow,
+            "provider_id": prov.get("id", ""),
+            "provider_name": prov.get("name", prov.get("provider", "")),
+            "integration_type": prov.get("type", "local"),
+            "model": prov.get("model", ""),
+            "status": "ok",
+            "duration_ms": u.get("duration_ms", 0),
+            "input_tokens": u.get("input_tokens"),
+            "output_tokens": u.get("output_tokens"),
+            "cached_tokens": u.get("cached_tokens"),
+            "usage_source": u.get("usage_source", "unavailable"),
+            "routing_policy": decision.get("policy", ""),
+            "summary": "Recipe %s via %s" % (workflow, prov.get("name", "model")),
+        })
+        providers.record_execution_outcome(prov.get("id"), True)
+        return txt, {"provider": prov.get("name"), "model": prov.get("model"), "usage": u}
+    except Exception as e:
+        providers.record_execution_outcome(prov.get("id"), False, str(e))
+        return None, str(e)
 
 
 def _match_tracker_row(rows, text, company_hint="", role_hint=""):
@@ -846,7 +912,9 @@ def run_recipe(data_dir, recipe_id, params=None, provider_id=None):
             "company": params.get("company") or opp.get("company") or "",
             "role": params.get("role") or opp.get("role") or "",
             "url": params.get("url") or opp.get("url") or "",
-            "job_text": params.get("job_text") or "",
+            "text": params.get("text") or params.get("job_text") or "",
+            "job_text": params.get("job_text") or params.get("text") or "",
+            "provider_id": provider_id or "",
         }
         try:
             task = automation.TASKS.start_task(data_dir, wf, task_params, trigger_source="user")

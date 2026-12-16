@@ -30,6 +30,7 @@ import argparse
 import hmac
 import json
 import mimetypes
+mimetypes.add_type("font/woff2", ".woff2")
 import os
 import re
 import secrets
@@ -310,10 +311,10 @@ class Handler(BaseHTTPRequestHandler):
             cfg = hfcore.settings(data, hfcore.read_config())
             sjson = self._load_settings_json()
             auto = automation.load_automation(data)
-            prov = providers.list_providers()
+            prov = providers.list_providers(check_local=True)
             dp = next((p for p in prov["providers"] if p["id"] == prov.get("default_provider_id")), None)
             return self.send_json(200, {
-                "version": "0.7.2",
+                "version": "0.8.0",
                 "data_dir": str(data),
                 "onboarding_completed": bool(sjson.get("onboarding_completed", False)),
                 "profile_configured": profile_store.is_profile_configured(data),
@@ -352,7 +353,7 @@ class Handler(BaseHTTPRequestHandler):
 
         if rest == "providers":
             if method == "GET":
-                res = providers.list_providers()
+                res = providers.list_providers(check_local=True)
                 res["discovery"] = providers.discover_environment()
                 res["workflows"] = list(providers.WORKFLOWS)
                 res["capabilities"] = list(providers.CAPABILITIES)
@@ -434,21 +435,20 @@ class Handler(BaseHTTPRequestHandler):
                 item["configured"] = bool(reg_match and reg_match.get("enabled", True))
                 item["last_status"] = (reg_match or {}).get("last_status") or "not_tested"
                 item["last_tested"] = (reg_match or {}).get("last_tested") or ""
+                item["last_error"] = (reg_match or {}).get("last_error") or ""
                 item["cli_tested_ok"] = bool(reg_match and reg_match.get("last_status") == "ok")
-                item["auth_verified"] = False
                 cfg = hfcore.read_config()
                 privacy = (cfg.get("PRIVACY") or "local-only").strip().lower()
-                installed = bool(a.get("installed"))
-                tested = bool((reg_match or {}).get("last_tested"))
-                working = bool(item["cli_tested_ok"] and item["supported_by_runner"] and item["configured"])
-                available = bool(installed and item["supported_by_runner"] and (privacy != "local-only" or a.get("is_local")))
-                item["status_honest"] = {
-                    "installed": installed,
-                    "authenticated": None,
-                    "available": available,
-                    "tested": tested,
-                    "working": working,
+                status_target = reg_match or {
+                    "type": "cli_agent",
+                    "provider": a.get("provider") or a.get("template") or "",
+                    "executable": a.get("executable") or "",
+                    "is_local": a.get("is_local", False),
+                    "enabled": True,
                 }
+                sh = providers.compute_provider_status(status_target, privacy=privacy, configured=item["configured"])
+                item["auth_verified"] = sh["authenticated"] is True
+                item["status_honest"] = sh
                 agents_out.append(item)
             return self.send_json(200, {
                 "browsers": hireframe.browsers(),

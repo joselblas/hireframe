@@ -22,7 +22,8 @@ except ImportError:  # Windows fallback: advisory lock unavailable
     fcntl = None
 
 REPO = Path(__file__).resolve().parent.parent
-CONFIG_DIR = Path.home() / ".config" / "hireframe"
+_env_cfg_dir = os.environ.get("HIREFRAME_CONFIG_DIR", "").strip()
+CONFIG_DIR = Path(_env_cfg_dir).expanduser() if _env_cfg_dir else (Path.home() / ".config" / "hireframe")
 CONFIG = CONFIG_DIR / "config"
 OLD_DEFAULT_DATA = Path.home() / "Documents" / "hireframe-private"
 DEFAULT_DATA = Path.home() / "hireframe-private"

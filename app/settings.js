@@ -169,7 +169,7 @@
           '<label><span>' + esc(txt("Top shortlist size", "Tamaño de lista diaria")) + '</span><input id="stGenTopN" type="number" min="1" max="20" value="' + esc(s.top_n || 5) + '"></label>' +
         '</div>' +
         '<div class="st-kv"><span>' + esc(txt("Data folder", "Carpeta de datos")) + '</span><code>' + esc(s.data_dir || "-") + '</code></div>' +
-        '<div class="st-kv"><span>' + esc(txt("Version", "Versión")) + '</span><span>' + esc(s.version || "0.7.2") + '</span></div>' +
+        '<div class="st-kv"><span>' + esc(txt("Version", "Versión")) + '</span><span>' + esc(s.version || "0.8.0") + '</span></div>' +
         (ctx.folderHtml ? '<section class="folder" id="settingsFolderHost" aria-label="' + esc(txt("Your folder", "Tu carpeta")) + '" style="margin-top:16px">' + ctx.folderHtml() + '</section>' : '') +
         renderUpdatesSection(s) +
         '<div class="fu-actions">' +
@@ -248,6 +248,7 @@
             (p.enabled === false ? ' <span class="tag">' + esc(txt("Disabled", "Desactivado")) + '</span>' : '') +
             '<p class="muted small">' + esc(p.model || p.executable || p.url || "-") + keyInfo + (p.last_tested ? " · " + esc(p.last_tested) : "") + '</p>' +
             (p.last_error ? '<p class="small" style="color:var(--caution)">' + esc(p.last_error) + '</p>' : '') +
+            (p.status_honest && !p.status_honest.available && p.status_honest.reason ? '<p class="small muted">' + esc(p.status_honest.reason) + '</p>' : '') +
           '</div>' +
           '<div class="fu-actions">' +
             '<button type="button" class="btn sm ghost" data-act="st-prov-test" data-id="' + esc(p.id) + '"' + (st.testingId === p.id ? " disabled" : "") + '>' + esc(st.testingId === p.id ? txt("Testing...", "Probando...") : txt("Test", "Probar")) + '</button>' +
@@ -270,9 +271,12 @@
     openai: { label: "External API: OpenAI", type: "api", name: "OpenAI", modelPh: "gpt-4o-mini", urlPh: "https://api.openai.com/v1", defUrl: "https://api.openai.com/v1", defModel: "gpt-4o-mini" },
     anthropic: { label: "External API: Anthropic", type: "api", name: "Anthropic", modelPh: "claude-sonnet-4-20250514", urlPh: "https://api.anthropic.com/v1", defUrl: "https://api.anthropic.com/v1", defModel: "claude-sonnet-4-20250514" },
     gemini: { label: "External API: Google Gemini", type: "api", name: "Google Gemini", modelPh: "gemini-2.5-flash", urlPh: "", defUrl: "", defModel: "gemini-2.5-flash" },
+    mistral: { label: "External API: Mistral API", type: "api", name: "Mistral API", modelPh: "mistral-small-latest", urlPh: "https://api.mistral.ai/v1", defUrl: "https://api.mistral.ai/v1", defModel: "mistral-small-latest" },
     custom_api: { label: "External API: Custom OpenAI-compatible", type: "api", name: "Custom API", modelPh: "model-id", urlPh: "https://api.example.com/v1", defUrl: "" },
     claude: { label: "CLI Agent: Claude Code", type: "cli_agent", name: "Claude Code" },
     codex: { label: "CLI Agent: Codex CLI", type: "cli_agent", name: "Codex CLI" },
+    antigravity: { label: "CLI Agent: Antigravity CLI", type: "cli_agent", name: "Antigravity CLI" },
+    mistral_vibe: { label: "CLI Agent: Mistral Vibe CLI", type: "cli_agent", name: "Mistral Vibe CLI" },
     gemini_cli: { label: "CLI Agent: Gemini CLI", type: "cli_agent", name: "Gemini CLI" },
     opencode: { label: "CLI Agent: OpenCode", type: "cli_agent", name: "OpenCode" },
     goose: { label: "CLI Agent: Goose", type: "cli_agent", name: "Goose" },
@@ -360,7 +364,7 @@
   function renderProviders() {
     var reg = st.providers || { providers: [], workflow_routing: {} };
     var list = reg.providers || [];
-    var locals = list.filter(function (p) { return p.type === "local"; });
+    var locals = list.filter(function (p) { return p.type === "local" || p.type === "local_llm"; });
     var apis = list.filter(function (p) { return p.type === "api"; });
     var clis = list.filter(function (p) { return p.type === "cli_agent"; });
     var secInfo = (reg.discovery && reg.discovery.secret_storage) || {};
@@ -424,7 +428,7 @@
       (window.HireframePhilosophy ? window.HireframePhilosophy.render("providers_complexity", "inline") : "") +
       renderProviderGroup(txt("Local inference providers", "Proveedores locales"), txt("Run on your own hardware. Nothing leaves your computer.", "Funcionan en tu equipo. Nada sale de tu ordenador."), locals, reg.default_provider_id) +
       renderProviderGroup(txt("External API providers", "Proveedores API externos"), txt("You supply your own API key and pay the provider directly. Never used silently as fallback.", "Usas tu propia clave API y pagas al proveedor. Nunca se usan en silencio como respaldo."), apis, reg.default_provider_id) +
-      renderProviderGroup(txt("Installed CLI agents", "Agentes CLI instalados"), txt("Terminal agents with their own authentication and file/tool capabilities.", "Agentes de terminal con su propia autenticación y herramientas."), reg.default_agent_id) +
+      renderProviderGroup(txt("Installed CLI agents", "Agentes CLI instalados"), txt("Terminal agents with their own authentication and file/tool capabilities.", "Agentes de terminal con su propia autenticación y herramientas."), clis, reg.default_agent_id) +
       '<section class="card"><div class="card-head"><h2>' + esc(txt("Workflow routing", "Asignación por flujo")) + '</h2><p>' + esc(txt("Assign specific providers to workflows. Hireframe never falls back to a paid provider silently.", "Asigna proveedores específicos a cada flujo. Hireframe nunca recurre en silencio a un proveedor de pago.")) + '</p></div>' +
       '<div class="table-wrap"><table class="craft-table"><tbody>' + routingRows + '</tbody></table></div>' +
       '<div class="fu-actions" style="margin-top:12px"><button type="button" class="btn" data-act="st-save-routing">' + esc(txt("Save routing", "Guardar asignación")) + '</button></div></section>' +
@@ -798,7 +802,13 @@
       return true;
     }
     if (act === "st-auto-lvl") {
-      jsonPut("automation", { level: +el.dataset.v, apply_level_defaults: true }).then(refreshAll);
+      jsonPut("automation", { level: +el.dataset.v, apply_level_defaults: true }).then(function (r) {
+        if (r && r.level) {
+          st.automation = r;
+          window.HireframeCtx.render();
+        }
+        refreshAll();
+      });
       return true;
     }
     if (act === "st-pause-all") {

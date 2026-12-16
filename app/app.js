@@ -5,7 +5,7 @@
   var DIMS = ["domain", "skill", "level", "evidence", "terms"];
   var MILESTONES = ["reached_response", "date_responded", "reached_interview", "date_interview", "reached_offer", "date_offer"];
   var EXTRA = ["cv_version", "portfolio_lead", "dream", "dream_why"].concat(MILESTONES);
-  var APP_META = { version: "0.7.2", date: "2026-12-16" };
+  var APP_META = { version: "0.8.0", date: "2026-12-16" };
   var DIM_KEY = { domain: "dim.domain", skill: "dim.skill", level: "dim.level", evidence: "dim.evidence", terms: "dim.terms" };
   var OUTCOMES = ["", "rejected", "rejected-auto", "interview", "offer", "withdrawn", "no-response"];
   var STATUSES = ["found", "gated", "skipped", "tailored", "applied", "closed"];
@@ -444,7 +444,7 @@
     if (v) for (var x in v) s = s.split("{" + x + "}").join(v[x]);
     return s;
   }
-  function tl(k) { return I[k][state.lang === "es" ? 1 : 0]; }
+  function tl(k) { var e = I[k]; return e ? e[state.lang === "es" ? 1 : 0] : k; }
   function store(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* ignore */ } }
   function fetchStore(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 
@@ -1682,7 +1682,12 @@
   /* ---------- Today (legacy alias) ---------- */
   var PMODES = ["auto", "stoic", "ikigai", "critical", "balance", "socratic", "pragmatist", "epicurean", "taoist", "existentialist", "ubuntu", "off"];
   var PAUTO = { dream_marked: ["ikigai", "socratic", "existentialist", "critical"], dream_waiting: ["stoic", "balance", "pragmatist", "taoist"], dream_rejected: ["balance", "epicurean", "socratic", "stoic"], rejections: ["critical", "pragmatist", "socratic", "balance"], silence: ["stoic", "ubuntu", "pragmatist", "taoist"], overload: ["balance", "taoist", "epicurean", "stoic"], quiet: ["taoist", "existentialist", "ikigai", "pragmatist"], interview: ["stoic", "ikigai", "socratic"], start: ["ikigai", "socratic", "existentialist"], steady: ["ikigai", "critical", "balance", "stoic"] };
-  function persMode() { var s = state.settings && state.settings.philosophy; return s || fetchStore("hf.philosophy") || "auto"; }
+  function persMode() {
+    var s = state.settings && state.settings.philosophy;
+    if (s && PMODES.indexOf(s) >= 0) return s;
+    var ls = fetchStore("hf.philosophy");
+    return (ls && PMODES.indexOf(ls) >= 0) ? ls : "auto";
+  }
   function loadLines() {
     if (state.lines || loadLines.busy) return;
     loadLines.busy = true;
@@ -1749,7 +1754,11 @@
     var chosen = mode;
     if (mode === "auto") { var order = (PAUTO[sit] || PAUTO.steady).filter(function (m) { return avoid.indexOf(m) < 0; }); if (!order.length) order = PMODES.filter(function (m) { return m !== "auto" && m !== "off" && avoid.indexOf(m) < 0; }); chosen = order.length ? order[day % Math.min(2, order.length)] : "socratic"; }
     var L = state.lines[chosen]; if (!L) return null;
-    var pool = L[sit + "_" + lg] || L[lg], x = pool[day % pool.length], act = x[2];
+    var pool = L[sit + "_" + lg] || L[lg];
+    if (!Array.isArray(pool) || !pool.length) return null;
+    var x = pool[day % pool.length];
+    if (!x) return null;
+    var act = x[2];
     if (sit === "dream_waiting" && ctx.other_active > 0 && state.lines._dream_waiting_guard) {
       var g = state.lines._dream_waiting_guard[lg] || "";
       if (g) act = act + " " + g.split("{n}").join(String(ctx.other_active));

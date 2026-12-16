@@ -2,6 +2,15 @@
 
 All notable changes to hireframe. Dates are when the release commit was made. A version is only "published" once its GitHub Release exists with desktop builds; until then it is tagged in Git only.
 
+## 0.8.0 - AI Execution Recovery, Design System & Linux Targets (2026-12-16)
+
+- **Design System & Local Typography.** Replaced the Blueprint & Burnt Orange tokens with a white-dominant Light Mode (`#FFFFFF` / `#FAF8F4` / `#2457D6`), deep cool-charcoal Dark Mode (`#101217` / `#1A1E28` / `#7EA3FF`), semantic status indicators (green done, red error, blue waiting/review, neutral graphite idle/working/paused), and independent agent identity tokens (`Scout`, `Milo`, `Iris`, `Echo`, `Piper`). Bundled official SIL OFL 1.1 variable WOFF2 fonts (`Instrument Sans`, `JetBrains Mono`, `Pixelify Sans`) in `app/fonts/` with `font/woff2` MIME registration in `scripts/serve.py`.
+- **Responsive Navigation, Tracker & Board.** Fixed collapsed narrow-viewport navigation (`390px`–`845px`) to wrap cleanly without clipping or stray dividers, improved Tracker `.table-wrap` scrolling and single-line ISO dates, and tuned `.board-grid` column sizing so all five pipeline columns fit cleanly at desktop widths.
+- **AI Execution Recovery & Usage Levels 1–4.** Restored end-to-end CLI and model routing (`Claude Code`, `Codex CLI`, `Antigravity CLI`), added explicit `provider_id` passthrough from `#recipeDialog` to `TaskManager`, persisted `routing_policy`, `routing_reason`, `escalated`, and `usage` provenance on task records, fixed Level 3 permission UI sync, and fixed `#office` / `#steady` (`tl(k)` / `persMode()`) and `AI Providers` (`renderProviderGroup` / `local_llm`) crashes.
+- **Unified Provider Status Contract.** Consolidated `/api/providers` and `/api/browser-agents` onto `providers.compute_provider_status()` so `Installed`, `Authenticated`, `Available`, `Tested`, and `Working` states stay consistent across Settings tabs, and propagated real execution outcomes via `record_execution_outcome()`.
+- **Linux Release Targets.** Added `ubuntu-22.04` to `.github/workflows/desktop-release.yml` and configured `deb`/`rpm` `python3` runtime dependencies in `desktop/src-tauri/tauri.conf.json` to produce `.deb`, `.AppImage`, and `.rpm` artifacts alongside macOS and Windows.
+- **Known Limitations.** Windows 10/11 and Linux desktop runtimes have not been manually verified on hardware in this release (built and packaged via GitHub Actions).
+
 ## 0.7.2 - Cumulative Historical Milestones & Funnel Continuity (2026-12-16)
 
 - **Cumulative Historical Milestones.** Added six additive, backwards-compatible columns to `tracker.csv` (`reached_response`, `date_responded`, `reached_interview`, `date_interview`, `reached_offer`, `date_offer`). Milestone flags use `1` or empty, and `date_*` columns store optional ISO dates (`YYYY-MM-DD`; empty means unknown, never fabricated). Reaching a response, interview, or offer now latches additively so later rejections, withdrawals, closures, or `no-response` updates never erase historical funnel milestones.

@@ -37,6 +37,7 @@ CLOUD_URLS = {
     "openai": "https://api.openai.com/v1",
     "anthropic": "https://api.anthropic.com/v1",
     "gemini": "https://generativelanguage.googleapis.com/v1beta",
+    "mistral": "https://api.mistral.ai/v1",
 }
 LOOPBACK = {"127.0.0.1", "localhost", "::1", "[::1]"}
 
@@ -194,6 +195,8 @@ def ask_with_usage(prompt, system="", cfg=None, max_tokens=800, timeout=180, jso
         key = secret(secret_name)
     elif prov == "openai":
         key = secret("OPENAI_API_KEY")
+    elif prov == "mistral":
+        key = secret("MISTRAL_API_KEY")
     elif prov == "custom_api":
         key = secret("CUSTOM_API_KEY")
     else:
@@ -248,6 +251,39 @@ def local_models():
         except Exception:
             continue
     return found
+
+
+def local_runtime_status():
+    """Return honest per-runtime availability and installed model counts."""
+    import shutil
+    runtimes = {}
+    specs = (
+        ("ollama", "http://127.0.0.1:11434/api/tags", "models", "name", "ollama"),
+        ("lmstudio", "http://127.0.0.1:1234/v1/models", "data", "id", "lms"),
+        ("llamacpp", "http://127.0.0.1:8080/v1/models", "data", "id", "llama-server"),
+    )
+    for name, url, key, field, exe in specs:
+        installed = bool(shutil.which(exe))
+        if name == "lmstudio" and not installed:
+            installed = Path("/Applications/LM Studio.app").exists() or Path.home().joinpath(".lmstudio/bin/lms").exists()
+        reachable = False
+        models = []
+        err = ""
+        try:
+            with urllib.request.urlopen(url, timeout=1.5) as r:
+                j = json.loads(r.read().decode("utf-8"))
+            reachable = True
+            models = [m.get(field) for m in j.get(key, []) if m.get(field)]
+        except Exception as e:
+            err = str(e)[:160]
+        runtimes[name] = {
+            "installed": installed,
+            "reachable": reachable,
+            "models": models,
+            "model_count": len(models),
+            "error": "" if reachable else err,
+        }
+    return runtimes
 
 
 def main(argv):

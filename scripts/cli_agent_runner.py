@@ -12,6 +12,7 @@ Security model and honest limitations:
   Therefore, this runner fails closed for any agent that cannot enforce
   tool-disabled, non-interactive text-only execution via CLI flags.
 """
+import json
 import math
 import os
 import shutil
@@ -46,6 +47,8 @@ SAFE_ENV_KEYS = (
 
 AGENT_ALIASES = {
     "gemini_cli": "gemini",
+    "vibe": "mistral_vibe",
+    "agy": "antigravity",
 }
 
 AGENT_CONTRACTS = {
@@ -56,18 +59,58 @@ AGENT_CONTRACTS = {
         "modes": ("text_only",),
         "restrictions_enforceable": True,
         "prompt_via": "stdin",
+        "supports_model": True,
+        "supports_streaming": True,
         "version_assumption": "Claude Code CLI >= 2.1.x (--print, --no-session-persistence, --tools \"\", --strict-mcp-config, --disable-slash-commands, --permission-mode dontAsk, --setting-sources \"\", --no-chrome)",
+        "unsupported_reason": "",
+    },
+    "codex": {
+        "name": "Codex CLI",
+        "executable": "codex",
+        "supported": True,
+        "modes": ("text_only",),
+        "restrictions_enforceable": True,
+        "prompt_via": "stdin",
+        "supports_model": True,
+        "supports_streaming": True,
+        "version_assumption": "Codex CLI >= 0.177.x (exec --sandbox read-only --ephemeral --skip-git-repo-check --ignore-user-config --ignore-rules --json -)",
         "unsupported_reason": "",
     },
     "gemini": {
         "name": "Gemini CLI",
         "executable": "gemini",
+        "supported": True,
+        "modes": ("text_only",),
+        "restrictions_enforceable": True,
+        "prompt_via": "stdin",
+        "supports_model": True,
+        "supports_streaming": True,
+        "version_assumption": "Gemini CLI >= 0.72.x (-p '' --approval-mode plan --sandbox --output-format json)",
+        "unsupported_reason": "",
+    },
+    "antigravity": {
+        "name": "Antigravity CLI",
+        "executable": "agy",
+        "supported": True,
+        "modes": ("text_only",),
+        "restrictions_enforceable": True,
+        "prompt_via": "arg",
+        "supports_model": True,
+        "supports_streaming": True,
+        "version_assumption": "Antigravity CLI >= 1.5.x (--mode plan --sandbox --output-format json -p <prompt>)",
+        "unsupported_reason": "",
+    },
+    "mistral_vibe": {
+        "name": "Mistral Vibe CLI",
+        "executable": "vibe",
         "supported": False,
         "modes": (),
         "restrictions_enforceable": False,
         "prompt_via": "stdin",
-        "version_assumption": "Gemini CLI 0.72.x",
-        "unsupported_reason": "Gemini CLI -p does not disable built-in tools without an unverified Policy Engine config; --allowed-tools is deprecated.",
+        "supports_model": False,
+        "supports_streaming": False,
+        "version_assumption": "Not installed / unverified",
+        "unsupported_reason": "Mistral Vibe CLI is not installed and has no verified tool-disabled non-interactive contract on this machine.",
     },
     "aider": {
         "name": "Aider",
@@ -76,18 +119,10 @@ AGENT_CONTRACTS = {
         "modes": (),
         "restrictions_enforceable": False,
         "prompt_via": "stdin",
+        "supports_model": False,
+        "supports_streaming": False,
         "version_assumption": "Aider 0.86.x",
         "unsupported_reason": "Aider is a file-editing agent without an enforceable tool-disabled non-interactive mode.",
-    },
-    "codex": {
-        "name": "Codex CLI",
-        "executable": "codex",
-        "supported": False,
-        "modes": (),
-        "restrictions_enforceable": False,
-        "prompt_via": "stdin",
-        "version_assumption": "Not installed / unverified",
-        "unsupported_reason": "Codex CLI is not installed and has no verified tool-disabled non-interactive contract.",
     },
     "opencode": {
         "name": "OpenCode",
@@ -96,6 +131,8 @@ AGENT_CONTRACTS = {
         "modes": (),
         "restrictions_enforceable": False,
         "prompt_via": "stdin",
+        "supports_model": False,
+        "supports_streaming": False,
         "version_assumption": "Not installed / unverified",
         "unsupported_reason": "OpenCode is not installed and has no verified tool-disabled non-interactive contract.",
     },
@@ -106,18 +143,10 @@ AGENT_CONTRACTS = {
         "modes": (),
         "restrictions_enforceable": False,
         "prompt_via": "stdin",
+        "supports_model": False,
+        "supports_streaming": False,
         "version_assumption": "Not installed / unverified",
         "unsupported_reason": "Goose is not installed and has no verified tool-disabled non-interactive contract.",
-    },
-    "antigravity": {
-        "name": "Antigravity CLI",
-        "executable": "agy",
-        "supported": False,
-        "modes": (),
-        "restrictions_enforceable": False,
-        "prompt_via": "stdin",
-        "version_assumption": "Unverified",
-        "unsupported_reason": "Antigravity CLI has no verified tool-disabled non-interactive text-only contract yet.",
     },
 }
 
@@ -170,9 +199,10 @@ def _resolve_executable(exe):
     return shutil.which(exe, path=_augmented_path(os.environ.get("PATH", "")))
 
 
-def _build_argv(agent_key, exe_path, mode):
+def _build_argv(agent_key, exe_path, mode, model=None, streaming=False, prompt=""):
+    m = str(model or "").strip()
     if agent_key == "claude" and mode == "text_only":
-        return [
+        argv = [
             exe_path,
             "--print",
             "--no-session-persistence",
@@ -186,19 +216,183 @@ def _build_argv(agent_key, exe_path, mode):
             "",
             "--no-chrome",
             "--output-format",
-            "text",
+            "stream-json" if streaming else "json",
         ]
+        if streaming:
+            argv.append("--verbose")
+        if m:
+            argv.extend(["--model", m])
+        return argv
+    if agent_key == "codex" and mode == "text_only":
+        argv = [
+            exe_path,
+            "exec",
+            "--sandbox",
+            "read-only",
+            "--ephemeral",
+            "--skip-git-repo-check",
+            "--ignore-user-config",
+            "--ignore-rules",
+            "--color",
+            "never",
+            "--json",
+        ]
+        if m:
+            argv.extend(["-m", m])
+        argv.append("-")
+        return argv
+    if agent_key == "gemini" and mode == "text_only":
+        argv = [
+            exe_path,
+            "--skip-trust",
+            "-p",
+            "",
+            "--approval-mode",
+            "plan",
+            "--sandbox",
+            "--output-format",
+            "stream-json" if streaming else "json",
+        ]
+        if m:
+            argv.extend(["-m", m])
+        return argv
+    if agent_key == "antigravity" and mode == "text_only":
+        argv = [
+            exe_path,
+            "--mode",
+            "plan",
+            "--sandbox",
+            "--output-format",
+            "stream-json" if streaming else "json",
+        ]
+        if m:
+            argv.extend(["--model", m])
+        argv.extend(["-p", prompt])
+        return argv
     raise ValueError("Unsupported agent/mode combination: %s/%s" % (agent_key, mode))
 
 
-def _bounded_read(stream, max_bytes):
+def _empty_usage():
+    return {
+        "input_tokens": None,
+        "output_tokens": None,
+        "cached_tokens": None,
+        "usage_source": "unavailable",
+        "reported_cost_usd": None,
+    }
+
+
+def _parse_cli_output(agent_key, stdout_txt):
+    """Extract clean text and provider-reported usage from CLI JSON/JSONL output, falling back to plain text."""
+    raw = (stdout_txt or "").strip()
+    usage = _empty_usage()
+    if not raw:
+        return "", usage
+
+    # Try single JSON object first (claude --output-format json, gemini/agy --output-format json)
+    if raw.startswith("{"):
+        try:
+            obj = json.loads(raw)
+            if isinstance(obj, dict):
+                txt = obj.get("result") or obj.get("response") or obj.get("text") or obj.get("content") or ""
+                if isinstance(txt, list):
+                    txt = "".join(str(p.get("text", "")) if isinstance(p, dict) else str(p) for p in txt)
+                u = obj.get("usage") or {}
+                if isinstance(u, dict) and u:
+                    usage["input_tokens"] = u.get("input_tokens") if u.get("input_tokens") is not None else u.get("prompt_tokens")
+                    usage["output_tokens"] = u.get("output_tokens") if u.get("output_tokens") is not None else u.get("completion_tokens")
+                    usage["cached_tokens"] = u.get("cache_read_input_tokens") if u.get("cache_read_input_tokens") is not None else u.get("cached_tokens")
+                    if usage["input_tokens"] is not None or usage["output_tokens"] is not None:
+                        usage["usage_source"] = "provider"
+                if isinstance(obj.get("total_cost_usd"), (int, float)):
+                    usage["reported_cost_usd"] = round(float(obj["total_cost_usd"]), 6)
+                stats = obj.get("stats") or {}
+                if isinstance(stats, dict) and "models" in stats and isinstance(stats["models"], dict):
+                    in_tot, out_tot, cached_tot = 0, 0, 0
+                    found_any = False
+                    for mv in stats["models"].values():
+                        tok = (mv or {}).get("tokens") or {}
+                        if isinstance(tok, dict) and ("prompt" in tok or "candidates" in tok or "input" in tok):
+                            in_tot += int(tok.get("prompt", tok.get("input", 0)) or 0)
+                            out_tot += int(tok.get("candidates", tok.get("output", 0)) or 0)
+                            cached_tot += int(tok.get("cached", 0) or 0)
+                            found_any = True
+                    if found_any:
+                        usage["input_tokens"] = in_tot
+                        usage["output_tokens"] = out_tot
+                        usage["cached_tokens"] = cached_tot
+                        usage["usage_source"] = "provider"
+                if txt:
+                    return str(txt).strip(), usage
+        except ValueError:
+            pass
+
+    # Try JSONL stream (codex exec --json, claude/gemini/agy stream-json)
+    msgs = []
+    parsed_jsonl = False
+    for line in raw.splitlines():
+        ls = line.strip()
+        if not ls.startswith("{"):
+            continue
+        try:
+            ev = json.loads(ls)
+        except ValueError:
+            continue
+        if not isinstance(ev, dict):
+            continue
+        parsed_jsonl = True
+        etype = ev.get("type") or ""
+        if etype == "item.completed":
+            item = ev.get("item") or {}
+            if item.get("type") in ("agent_message", "message") and item.get("text"):
+                msgs.append(str(item["text"]))
+        elif etype == "turn.completed":
+            u = ev.get("usage") or {}
+            if isinstance(u, dict) and u:
+                usage["input_tokens"] = u.get("input_tokens")
+                usage["output_tokens"] = u.get("output_tokens")
+                usage["cached_tokens"] = u.get("cached_input_tokens")
+                if usage["input_tokens"] is not None or usage["output_tokens"] is not None:
+                    usage["usage_source"] = "provider"
+        elif etype == "result":
+            if ev.get("result") and not msgs:
+                msgs.append(str(ev["result"]))
+            u = ev.get("usage") or {}
+            if isinstance(u, dict) and u:
+                usage["input_tokens"] = u.get("input_tokens")
+                usage["output_tokens"] = u.get("output_tokens")
+                usage["cached_tokens"] = u.get("cache_read_input_tokens")
+                if usage["input_tokens"] is not None or usage["output_tokens"] is not None:
+                    usage["usage_source"] = "provider"
+            if isinstance(ev.get("total_cost_usd"), (int, float)):
+                usage["reported_cost_usd"] = round(float(ev["total_cost_usd"]), 6)
+        elif etype == "assistant":
+            msg = ev.get("message") or {}
+            for block in (msg.get("content") or []):
+                if isinstance(block, dict) and block.get("type") == "text" and block.get("text"):
+                    msgs.append(str(block["text"]))
+        elif etype in ("message", "content") and ev.get("role") == "assistant" and ev.get("content"):
+            msgs.append(str(ev["content"]))
+    if parsed_jsonl and msgs:
+        return "\n".join(m.strip() for m in msgs if m.strip()), usage
+
+    # Plain-text fallback (keeps compatibility with plain-text stubs)
+    return raw, usage
+
+
+def _bounded_read(stream, max_bytes, on_chunk=None):
     chunks = []
     total = 0
     truncated = False
     while True:
-        chunk = stream.read(4096)
+        chunk = stream.readline(4096) if on_chunk else stream.read(4096)
         if not chunk:
             break
+        if on_chunk:
+            try:
+                on_chunk(chunk.decode("utf-8", errors="replace"))
+            except Exception:
+                pass
         if total < max_bytes:
             keep = max_bytes - total
             if len(chunk) > keep:
@@ -304,7 +498,7 @@ def _write_stdin(stream, payload_bytes):
             pass
 
 
-def run_agent_prompt(agent_id, prompt, mode="text_only", timeout=DEFAULT_TIMEOUT_SEC, cancel_event=None, config=None):
+def run_agent_prompt(agent_id, prompt, mode="text_only", timeout=DEFAULT_TIMEOUT_SEC, cancel_event=None, config=None, model=None, on_chunk=None):
     """Execute a restricted non-interactive prompt on a supported CLI agent."""
     t0 = time.monotonic()
     if config is not None and not isinstance(config, dict):
@@ -341,7 +535,9 @@ def run_agent_prompt(agent_id, prompt, mode="text_only", timeout=DEFAULT_TIMEOUT
     if not exe_path:
         return _err(agent_key, mode, "executable_unavailable", "Executable '%s' not found or not executable." % exe_name)
 
-    argv = _build_argv(agent_key, exe_path, mode)
+    eff_model = model if model is not None else cfg.get("model")
+    argv = _build_argv(agent_key, exe_path, mode, model=eff_model, streaming=bool(on_chunk), prompt=prompt)
+    stdin_bytes = b"" if contract.get("prompt_via") == "arg" else prompt_bytes
     env = sanitized_env()
     proc = None
     out_res = ["", False]
@@ -360,9 +556,9 @@ def run_agent_prompt(agent_id, prompt, mode="text_only", timeout=DEFAULT_TIMEOUT
                 start_new_session=True,
             )
 
-            t_out = threading.Thread(target=lambda: out_res.__setitem__(slice(None), list(_bounded_read(proc.stdout, max_bytes))), daemon=True)
+            t_out = threading.Thread(target=lambda: out_res.__setitem__(slice(None), list(_bounded_read(proc.stdout, max_bytes, on_chunk=on_chunk))), daemon=True)
             t_err = threading.Thread(target=lambda: err_res.__setitem__(slice(None), list(_bounded_read(proc.stderr, max_bytes))), daemon=True)
-            t_in = threading.Thread(target=_write_stdin, args=(proc.stdin, prompt_bytes), daemon=True)
+            t_in = threading.Thread(target=_write_stdin, args=(proc.stdin, stdin_bytes), daemon=True)
             t_out.start()
             t_err.start()
             t_in.start()
@@ -402,16 +598,21 @@ def run_agent_prompt(agent_id, prompt, mode="text_only", timeout=DEFAULT_TIMEOUT
             if not stdout_txt.strip():
                 return _err(agent_key, mode, "empty_output", "Agent returned empty output.", duration_ms=dur, exit_code=rc, stderr=stderr_txt, truncated=truncated)
 
+            clean_output, usage_info = _parse_cli_output(agent_key, stdout_txt)
+            if not clean_output:
+                return _err(agent_key, mode, "empty_output", "Agent returned empty output.", duration_ms=dur, exit_code=rc, stderr=stderr_txt, truncated=truncated)
+
             return {
                 "ok": True,
-                "output": stdout_txt.strip(),
+                "output": clean_output,
                 "stderr": stderr_txt,
                 "truncated": truncated,
                 "exit_code": rc,
                 "duration_ms": dur,
                 "error_code": "",
                 "error": "",
-                "usage_source": "unavailable",
+                "usage_source": usage_info.get("usage_source", "unavailable"),
+                "usage": usage_info,
                 "agent_id": agent_key,
                 "mode": mode,
             }

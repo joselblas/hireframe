@@ -8,6 +8,7 @@
   var activeState = {
     recipe: null,
     prefill: {},
+    providerId: "auto",
     running: false,
     taskId: null,
     result: null,
@@ -142,7 +143,7 @@
     var rows = (activeState.ctx && activeState.ctx.rows) || [];
     var provList = (cache.providers && cache.providers.providers) || [];
     var availableProvs = provList.filter(function (p) {
-      return p.type !== "cli_agent" && (!p.status_honest || p.status_honest.available);
+      return !p.status_honest || p.status_honest.available;
     });
 
     var h = '<div class="recipe-runner">';
@@ -192,12 +193,14 @@
     });
 
     if (r.execution_mode !== "deterministic") {
+      var selProv = activeState.providerId || "auto";
       h += '<div class="recipe-field"><label for="recProvider">' + esc(txt("Execution provider", "Proveedor de ejecución")) + '</label>';
       h += '<select id="recProvider">';
-      h += '<option value="deterministic">' + esc(txt("Local deterministic rules (no AI call)", "Reglas locales deterministas (sin llamada IA)")) + '</option>';
+      h += '<option value="auto"' + (selProv === "auto" ? " selected" : "") + '>' + esc(txt("Auto (follow Usage Level & routing)", "Auto (según nivel de uso y enrutado)")) + '</option>';
+      h += '<option value="deterministic"' + (selProv === "deterministic" ? " selected" : "") + '>' + esc(txt("Local deterministic rules (no AI call)", "Reglas locales deterministas (sin llamada IA)")) + '</option>';
       availableProvs.forEach(function (p) {
         var st = p.status_honest && p.status_honest.working ? txt("working", "funciona") : txt("available", "disponible");
-        h += '<option value="' + esc(p.id) + '">' + esc(p.name + (p.model ? " · " + p.model : "") + " (" + st + ")") + '</option>';
+        h += '<option value="' + esc(p.id) + '"' + (selProv === p.id ? " selected" : "") + '>' + esc(p.name + (p.model ? " · " + p.model : "") + " (" + st + ")") + '</option>';
       });
       h += '</select></div>';
     }
@@ -221,11 +224,49 @@
         if (res.mode === "task" && res.task) {
           var tk = res.task;
           var tkCls = tk.status === "running" || tk.status === "queued" ? "is-working" : (tk.status === "paused_for_approval" ? "is-review" : (tk.status === "completed" ? "is-done" : "is-err"));
+          var provMeta = [];
+          if (tk.provider_name && tk.provider_name !== "none") provMeta.push(tk.provider_name + (tk.model ? " · " + tk.model : ""));
+          if (tk.routing_policy) provMeta.push(txt("policy: ", "política: ") + tk.routing_policy + (tk.escalated ? " (" + txt("escalated", "escalado") + ")" : ""));
+          var us = tk.usage || {};
+          var usageMeta = [];
+          if (typeof us.duration_ms === "number") usageMeta.push((us.duration_ms / 1000).toFixed(1) + "s");
+          if (us.input_tokens != null || us.output_tokens != null) {
+            usageMeta.push(txt("tokens: ", "tokens: ") + (us.input_tokens != null ? us.input_tokens : "?") + " in / " + (us.output_tokens != null ? us.output_tokens : "?") + " out");
+          }
+          if (us.usage_source) usageMeta.push(txt("usage: ", "uso: ") + us.usage_source);
           h += '<div class="callout info"><i>i</i><div><span class="status-pill ' + tkCls + '">' + esc(tk.status) + '</span> <strong style="margin-left:6px">' + esc(tk.target_label || tk.workflow) + '</strong>' +
+            (provMeta.length ? '<p class="muted small" style="margin-top:4px">' + esc(provMeta.join(" · ")) + '</p>' : '') +
+            (tk.routing_reason ? '<p class="muted small" style="margin-top:2px">' + esc(tk.routing_reason) + '</p>' : '') +
+            (usageMeta.length ? '<p class="muted small" style="margin-top:2px">' + esc(usageMeta.join(" · ")) + '</p>' : '') +
             (tk.summary ? '<p class="muted small" style="margin-top:4px">' + esc(tk.summary) + '</p>' : '') +
             (tk.error ? '<p class="small" style="color:var(--err);margin-top:4px">' + esc(tk.error) + '</p>' : '') +
-            (tk.status === "paused_for_approval" ? '<p style="margin-top:6px"><a class="btn sm accent" href="#activity">' + esc(txt("Review in Activity", "Revisar en Actividad")) + '</a></p>' : '') +
+            (tk.status === "paused_for_approval" ? '<p style="margin-top:6px"><a class="btn sm accent" id="recReviewActivityBtn" href="#activity">' + esc(txt("Review in Activity", "Revisar en Actividad")) + '</a></p>' : '') +
             '</div></div>';
+          if (tk.result && typeof tk.result === "object") {
+            var tr = tk.result;
+            if (tr.summary) {
+              h += '<div class="card" style="padding:16px"><strong>' + esc(txt("Result summary", "Resumen del resultado")) + '</strong><p style="margin-top:6px;white-space:pre-wrap">' + esc(tr.summary) + '</p></div>';
+            }
+            if (Array.isArray(tr.requirements) && tr.requirements.length) {
+              h += '<div class="card" style="padding:14px"><strong>' + esc(txt("Key requirements", "Requisitos clave")) + '</strong><ul style="margin:8px 0 0;padding-left:18px">' +
+                tr.requirements.map(function (req) { return '<li>' + esc(req) + '</li>'; }).join("") + '</ul></div>';
+            }
+            if (Array.isArray(tr.missing_info) && tr.missing_info.length) {
+              h += '<div class="card" style="padding:14px"><strong>' + esc(txt("Missing / to clarify", "Faltante / por aclarar")) + '</strong><ul style="margin:8px 0 0;padding-left:18px">' +
+                tr.missing_info.map(function (mi) { return '<li>' + esc(mi) + '</li>'; }).join("") + '</ul></div>';
+            }
+            if (tr.notes) {
+              h += '<div class="card" style="padding:14px"><strong>' + esc(txt("Notes", "Notas")) + '</strong><p style="margin-top:6px;white-space:pre-wrap">' + esc(tr.notes) + '</p></div>';
+            }
+            if (tr.draft_file || tr.preview) {
+              h += '<div class="card" style="padding:14px"><strong>' + esc(txt("Application draft", "Borrador de solicitud")) + '</strong>' +
+                (tr.draft_file ? '<p class="muted small" style="margin-top:4px">' + esc(tr.draft_file) + '</p>' : '') +
+                (tr.fact_check_ok === false && Array.isArray(tr.fact_errors) && tr.fact_errors.length ? '<p class="small" style="color:var(--err);margin-top:4px">' + esc(tr.fact_errors.join(" · ")) + '</p>' : '') +
+                (tr.message ? '<p class="muted small" style="margin-top:4px">' + esc(tr.message) + '</p>' : '') +
+                (tr.preview ? '<pre class="draft-pre" style="margin-top:8px;white-space:pre-wrap">' + esc(tr.preview) + '</pre>' : '') +
+                '</div>';
+            }
+          }
         }
         if (res.summary) {
           h += '<div class="card" style="padding:16px"><strong>' + esc(txt("Summary", "Resumen")) + '</strong><p style="margin-top:6px;white-space:pre-wrap">' + esc(res.summary) + '</p></div>';
@@ -293,7 +334,12 @@
     h += '</div>';
     body.innerHTML = h;
 
-    document.getElementById("recCloseBtn").onclick = closeDialog;
+    var closeBtn = document.getElementById("recCloseBtn");
+    if (closeBtn) closeBtn.onclick = closeDialog;
+    var revActBtn = document.getElementById("recReviewActivityBtn");
+    if (revActBtn) revActBtn.onclick = function () { closeDialog(); };
+    var provSelEl = document.getElementById("recProvider");
+    if (provSelEl) provSelEl.onchange = function () { activeState.providerId = provSelEl.value || "auto"; };
     var runBtn = document.getElementById("recRunBtn");
     if (runBtn) runBtn.onclick = executeActive;
     var cancelBtn = document.getElementById("recCancelBtn");
@@ -377,8 +423,10 @@
       return;
     }
     var params = collectParams();
+    Object.keys(params).forEach(function (k) { activeState.prefill[k] = params[k]; });
     var provEl = document.getElementById("recProvider");
-    var providerId = provEl ? provEl.value : "deterministic";
+    var providerId = provEl ? provEl.value : (activeState.providerId || "auto");
+    activeState.providerId = providerId;
 
     activeState.running = true;
     activeState.result = null;
@@ -425,6 +473,12 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: activeState.taskId })
       }).catch(function () {});
+    }
+    if (activeState.result && activeState.result.task) {
+      activeState.result.task.status = "cancelled";
+      activeState.result.task.summary = txt("Cancelled by user.", "Cancelado por el usuario.");
+    } else if (!activeState.result) {
+      activeState.result = { ok: false, error: txt("Cancelled.", "Cancelado.") };
     }
     activeState.running = false;
     renderDialogBody();
@@ -478,6 +532,7 @@
       }
       activeState.recipe = r;
       activeState.prefill = prefill || {};
+      activeState.providerId = "auto";
       activeState.running = false;
       activeState.result = null;
       activeState.taskId = null;

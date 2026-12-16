@@ -95,9 +95,9 @@ class CliAgentRouterTests(unittest.TestCase):
         self.assertEqual(res["error_code"], "privacy_blocked")
 
     def test_5_unsupported_cli_agent_fails_closed_no_paid_fallback(self):
-        providers.upsert_provider({"id": "agent-gemini", "template": "gemini_cli", "provider": "gemini", "type": "cli_agent", "make_default": True, "enabled": True}, sync_config=False)
+        providers.upsert_provider({"id": "agent-aider", "template": "aider", "provider": "aider", "type": "cli_agent", "make_default": True, "enabled": True}, sync_config=False)
         providers.upsert_provider({"id": "openai-1", "template": "openai", "provider": "openai", "type": "api", "model": "gpt-4o-mini", "enabled": True}, sync_config=False)
-        providers.set_workflow_routing({"job_analysis": "agent-gemini"})
+        providers.set_workflow_routing({"job_analysis": "agent-aider"})
         res = router.route_task("job_analysis", privacy="cloud-ok", allow_cli_agents=True, trigger_source="user")
         self.assertEqual(res["mode"], "error")
         self.assertEqual(res["error_code"], "unsupported_agent")

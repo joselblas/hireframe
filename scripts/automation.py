@@ -31,11 +31,57 @@ import task_store
 import usage
 
 AUTOMATION_LEVELS = {
-    1: {"id": "manual", "name": "Manual", "description": "You control the entire process. Local tools and manual execution only."},
+    1: {"id": "manual", "name": "Manual", "description": "You control the entire process. Local deterministic tools only; AI execution is disabled."},
     2: {"id": "assisted", "name": "AI Assisted", "description": "AI helps with individual tasks on demand: job analysis, CV tailoring, and answer drafts."},
     3: {"id": "agentic", "name": "Agentic", "description": "Agents run multi-step workflows and prepare application drafts, pausing at missing info or approval checkpoints."},
-    4: {"id": "maximum", "name": "Maximum automation", "description": "Scheduled discovery, screening, research, and draft preparation within your constraints and budgets."},
+    4: {"id": "maximum", "name": "Maximum automation", "description": "Maximum AI capability within your privacy and budget constraints: quality-first routing, complex escalation, and scheduled discovery."},
 }
+
+LEVEL_POLICIES = {
+    1: {
+        "allow_ai": False,
+        "allow_cli": False,
+        "routing_override": None,
+        "escalate_complex": False,
+        "context_enrichment": False,
+        "auto_prepare": False,
+        "scheduled_discovery": False,
+    },
+    2: {
+        "allow_ai": True,
+        "allow_cli": True,
+        "routing_override": None,
+        "escalate_complex": False,
+        "context_enrichment": True,
+        "auto_prepare": False,
+        "scheduled_discovery": False,
+    },
+    3: {
+        "allow_ai": True,
+        "allow_cli": True,
+        "routing_override": None,
+        "escalate_complex": False,
+        "context_enrichment": True,
+        "auto_prepare": True,
+        "scheduled_discovery": False,
+    },
+    4: {
+        "allow_ai": True,
+        "allow_cli": True,
+        "routing_override": "quality_first",
+        "escalate_complex": True,
+        "context_enrichment": True,
+        "auto_prepare": True,
+        "scheduled_discovery": True,
+    },
+}
+
+
+def get_level_policy(auto):
+    lvl = int((auto or {}).get("level") or 2)
+    pol = dict(LEVEL_POLICIES.get(lvl, LEVEL_POLICIES[2]))
+    pol["level"] = lvl if lvl in LEVEL_POLICIES else 2
+    return pol
 
 CONFIGURABLE_ACTIONS = (
     "search_jobs",
@@ -165,6 +211,7 @@ def load_automation(data_dir):
         base["effective_daily_time"] = "08:30"
     for a in LOCKED_APPROVAL_ACTIONS:
         base["permissions"][a] = "explicit_approval"
+    base["level_policy"] = get_level_policy(base)
     return base
 
 
@@ -226,7 +273,7 @@ def save_automation(data_dir, payload):
                 except (TypeError, ValueError):
                     pass
 
-        to_persist = {k: v for k, v in cur.items() if k not in ("schedule_time_source", "effective_daily_time", "explicitly_configured")}
+        to_persist = {k: v for k, v in cur.items() if k not in ("schedule_time_source", "effective_daily_time", "explicitly_configured", "level_policy")}
         to_persist["constraints"] = dict(cur["constraints"])
         if explicit_daily_time:
             to_persist["constraints"]["daily_time"] = explicit_daily_time
@@ -381,21 +428,130 @@ class TaskManager:
         cfg = hfcore.settings(data_dir, hfcore.read_config())
         privacy = cfg.get("PRIVACY") or "local-only"
         auto = load_automation(data_dir)
-        routed = router.route_task(
-            workflow,
-            privacy=privacy,
-            allow_cli_agents=bool(auto.get("cli_agent_execution_enabled", False)),
-            trigger_source=trigger_source,
-            cli_scheduled_allowed=bool(auto.get("scheduled_cli_agent_execution_enabled", False)),
-        )
+        lvl = int(auto.get("level") or 2)
+        lpol = get_level_policy(auto)
+        wf_action = {
+            "daily_scout": "search_jobs",
+            "analyze_job": "analyze_jobs",
+            "prepare_application": "generate_cv_drafts",
+        }.get(workflow)
+        perm_val = (auto.get("permissions") or {}).get(wf_action, "ask") if wf_action else "ask"
+        allow_cli = bool(lpol["allow_cli"] and auto.get("cli_agent_execution_enabled", False))
+        req_pid = str(params.get("provider_id") or "").strip()
+
+        if req_pid == "deterministic":
+            routed = {
+                "mode": "deterministic",
+                "provider": None,
+                "reason": "Selected local deterministic rules (no AI call)",
+                "policy": "deterministic",
+                "escalated": False,
+            }
+        elif not lpol["allow_ai"]:
+            if req_pid and req_pid != "auto":
+                routed = {
+                    "mode": "error",
+                    "provider": None,
+                    "reason": "Level 1 (Manual) disables AI providers. Switch to Level 2 (AI Assisted) or higher, or choose Local deterministic rules.",
+                    "policy": "manual",
+                    "escalated": False,
+                }
+            else:
+                routed = {
+                    "mode": "deterministic",
+                    "provider": None,
+                    "reason": "Level 1 (Manual): AI execution disabled by usage level",
+                    "policy": "manual",
+                    "escalated": False,
+                }
+        elif req_pid and req_pid != "auto":
+            reg = providers.load_registry()
+            req_prov = next((p for p in reg.get("providers", []) if p.get("id") == req_pid), None)
+            if not req_prov or not req_prov.get("enabled", True):
+                routed = {
+                    "mode": "error",
+                    "provider": req_prov,
+                    "reason": "Requested provider '%s' is not configured or is disabled." % req_pid,
+                    "policy": "user_selected",
+                    "escalated": False,
+                }
+            elif req_prov.get("type") == "cli_agent":
+                if not (allow_cli and trigger_source == "user"):
+                    routed = {
+                        "mode": "error",
+                        "provider": req_prov,
+                        "reason": "CLI agent execution is disabled in Automation settings or by Usage Level.",
+                        "policy": "user_selected",
+                        "escalated": False,
+                    }
+                else:
+                    st, code, msg = router._evaluate_cli_agent(req_prov, privacy)
+                    if st == "ok":
+                        routed = {
+                            "mode": "cli_agent",
+                            "provider": req_prov,
+                            "reason": "Selected provider: %s" % req_prov.get("name", req_pid),
+                            "policy": "user_selected",
+                            "escalated": False,
+                        }
+                    else:
+                        routed = {
+                            "mode": "error",
+                            "provider": req_prov,
+                            "error_code": code,
+                            "reason": msg,
+                            "policy": "user_selected",
+                            "escalated": False,
+                        }
+            else:
+                if privacy == "local-only" and not providers.is_trusted_local(req_prov):
+                    routed = {
+                        "mode": "error",
+                        "provider": req_prov,
+                        "reason": "Provider '%s' is external and blocked by PRIVACY=local-only." % req_prov.get("name", req_pid),
+                        "policy": "user_selected",
+                        "escalated": False,
+                    }
+                else:
+                    routed = {
+                        "mode": "model",
+                        "provider": req_prov,
+                        "reason": "Selected provider: %s" % req_prov.get("name", req_pid),
+                        "policy": "user_selected",
+                        "escalated": False,
+                    }
+        else:
+            cur_pol = router.get_policy()
+            eff_pol = lpol["routing_override"] if (lpol["routing_override"] and cur_pol != "user_selected") else cur_pol
+            routed = router.route_task(
+                workflow,
+                privacy=privacy,
+                escalate=bool(lpol["escalate_complex"]),
+                policy=eff_pol,
+                allow_cli_agents=allow_cli,
+                trigger_source=trigger_source,
+                cli_scheduled_allowed=bool(auto.get("scheduled_cli_agent_execution_enabled", False)),
+            )
         prov = routed.get("provider")
         pname = prov["name"] if prov else "none"
         ptype = prov["type"] if prov else "none"
         pmodel = prov.get("model", "") if prov else ""
         pid = prov["id"] if prov else ""
-        self._update(tid, data_dir=data_dir, provider_id=pid, provider_name=pname, integration_type=ptype, model=pmodel)
+        self._update(
+            tid,
+            data_dir=data_dir,
+            provider_id=pid,
+            provider_name=pname,
+            integration_type=ptype,
+            model=pmodel,
+            routing_policy=routed.get("policy", ""),
+            routing_reason=routed.get("reason", ""),
+            escalated=bool(routed.get("escalated")),
+        )
 
         try:
+            if wf_action and perm_val == "disabled":
+                raise RuntimeError("Action '%s' is disabled in Automation permissions." % wf_action.replace("_", " "))
             if routed.get("mode") == "error":
                 raise RuntimeError(routed.get("reason") or "CLI agent routing failed.")
             if cancel_ev.is_set():
@@ -430,11 +586,11 @@ class TaskManager:
             if workflow == "analyze_job":
                 company = params.get("company") or ""
                 role = params.get("role") or ""
-                text = params.get("text") or ""
+                text = params.get("text") or params.get("job_text") or ""
                 if routed.get("mode") == "cli_agent" and prov:
                     ctx = context_engine.build_context("job_analysis", data_dir, job={"company": company, "role": role, "text": text})
                     cmet = ctx["metrics"]
-                    cres = cli_agent_runner.run_agent_prompt(prov["provider"], ctx["system"] + "\n\n" + ctx["user"], mode="text_only", cancel_event=cancel_ev)
+                    cres = cli_agent_runner.run_agent_prompt(prov["provider"], ctx["system"] + "\n\n" + ctx["user"], mode="text_only", cancel_event=cancel_ev, model=pmodel)
                     if not cres["ok"]:
                         if cres["error_code"] == "cancelled":
                             self._update(tid, status="cancelled", completed_at=datetime.now().strftime("%Y-%m-%d %H:%M:%S"), error=cres["error"])
@@ -448,21 +604,42 @@ class TaskManager:
                             return
                         raise RuntimeError(cres["error"] or "CLI agent execution failed.")
                     raw = cres["output"]
+                    providers.record_execution_outcome(pid, True)
+                    cu = cres.get("usage") or {}
                     try:
                         s, e = raw.find("{"), raw.rfind("}")
                         parsed = json.loads(raw[s:e + 1]) if s >= 0 and e > s else {"summary": raw}
                     except ValueError:
                         parsed = {"summary": raw}
-                    self._update(tid, status="completed", completed_at=datetime.now().strftime("%Y-%m-%d %H:%M:%S"), result=parsed)
+                    self._update(
+                        tid,
+                        status="completed",
+                        completed_at=datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                        result=parsed,
+                        usage={
+                            "duration_ms": cres.get("duration_ms", 0),
+                            "input_tokens": cu.get("input_tokens"),
+                            "output_tokens": cu.get("output_tokens"),
+                            "cached_tokens": cu.get("cached_tokens"),
+                            "reported_cost_usd": cu.get("reported_cost_usd"),
+                            "usage_source": cu.get("usage_source", cres.get("usage_source", "unavailable")),
+                        },
+                    )
                     usage.record_execution(data_dir, {
                         "task_id": tid,
                         "task": "Analyze job: %s (%s)" % (role, company),
                         "workflow": workflow, "provider_id": pid, "provider_name": pname,
                         "integration_type": "cli_agent", "model": pmodel, "status": "ok",
-                        "duration_ms": cres.get("duration_ms", 0), "usage_source": "unavailable",
+                        "duration_ms": cres.get("duration_ms", 0),
+                        "input_tokens": cu.get("input_tokens"),
+                        "output_tokens": cu.get("output_tokens"),
+                        "cached_tokens": cu.get("cached_tokens"),
+                        "reported_cost_usd": cu.get("reported_cost_usd"),
+                        "usage_source": cu.get("usage_source", cres.get("usage_source", "unavailable")),
                         "cache_hit": False,
                         "context_chars_raw": cmet.get("raw_chars"), "context_chars_sent": cmet.get("sent_chars"),
                         "routing_policy": routed.get("policy", ""), "prompt_version": context_engine.PROMPT_VERSION,
+                        "escalated": bool(routed.get("escalated")),
                         "summary": "Analyzed %s at %s via CLI agent" % (role, company),
                     })
                     return
@@ -489,13 +666,26 @@ class TaskManager:
                     ctx = context_engine.build_context("job_analysis", data_dir, job={"company": company, "role": role, "text": text})
                     cmet = ctx["metrics"]
                     raw, u = llm.ask_with_usage(ctx["user"], system=ctx["system"], cfg=cfg, max_tokens=600, json_mode=True, provider_obj=prov)
+                    providers.record_execution_outcome(pid, True)
                     try:
                         s, e = raw.find("{"), raw.rfind("}")
                         parsed = json.loads(raw[s:e + 1]) if s >= 0 and e > s else {"summary": raw}
                     except ValueError:
                         parsed = {"summary": raw}
                     cs.put("job_analysis", ckey, parsed, config_sig=sig, provider=pname, model=pmodel)
-                    self._update(tid, status="completed", completed_at=datetime.now().strftime("%Y-%m-%d %H:%M:%S"), result=parsed)
+                    self._update(
+                        tid,
+                        status="completed",
+                        completed_at=datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                        result=parsed,
+                        usage={
+                            "duration_ms": u.get("duration_ms", 0),
+                            "input_tokens": u.get("input_tokens"),
+                            "output_tokens": u.get("output_tokens"),
+                            "cached_tokens": u.get("cached_tokens"),
+                            "usage_source": u.get("usage_source", "unavailable"),
+                        },
+                    )
                     usage.record_execution(data_dir, {
                         "task_id": tid,
                         "task": "Analyze job: %s (%s)" % (role, company),
@@ -520,7 +710,13 @@ class TaskManager:
                 else:
                     s, who, match, gap, miss = scout_feeds.score({"company": company, "role": role, "text": text}, facts, cfg, False)
                     res = {"summary": "Rough keyword analysis (%s)." % routed.get("reason", "no AI"), "score": s, "match": match, "gaps": miss}
-                    self._update(tid, status="completed", completed_at=datetime.now().strftime("%Y-%m-%d %H:%M:%S"), result=res)
+                    self._update(
+                        tid,
+                        status="completed",
+                        completed_at=datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                        result=res,
+                        usage={"duration_ms": int((time.monotonic() - t0) * 1000), "usage_source": "none"},
+                    )
                     usage.record_execution(data_dir, {
                         "task_id": tid,
                         "task": "Analyze job: %s (%s)" % (role, company),
@@ -536,7 +732,7 @@ class TaskManager:
             if workflow == "prepare_application":
                 company = params.get("company") or "Company"
                 role = params.get("role") or "Role"
-                text = params.get("text") or ""
+                text = params.get("text") or params.get("job_text") or ""
                 facts = (data_dir / "career-context.md").read_text(encoding="utf-8") if (data_dir / "career-context.md").exists() else ""
                 prof = profile_store.load_profile(data_dir)
                 missing_fields = [k for k in ("name", "email", "location") if not prof.get(k)]
@@ -554,7 +750,7 @@ class TaskManager:
                         job={"company": company, "role": role, "location": params.get("location") or "", "text": text},
                     )
                     cmet = ctx["metrics"]
-                    cres = cli_agent_runner.run_agent_prompt(prov["provider"], ctx["system"] + "\n\n" + ctx["user"], mode="text_only", cancel_event=cancel_ev)
+                    cres = cli_agent_runner.run_agent_prompt(prov["provider"], ctx["system"] + "\n\n" + ctx["user"], mode="text_only", cancel_event=cancel_ev, model=pmodel)
                     if not cres["ok"]:
                         if cres["error_code"] == "cancelled":
                             self._update(tid, status="cancelled", completed_at=datetime.now().strftime("%Y-%m-%d %H:%M:%S"), error=cres["error"])
@@ -568,7 +764,16 @@ class TaskManager:
                             return
                         raise RuntimeError(cres["error"] or "CLI agent execution failed.")
                     draft_txt = cres["output"]
-                    u = {"duration_ms": cres.get("duration_ms", 0), "usage_source": "unavailable"}
+                    providers.record_execution_outcome(pid, True)
+                    cu = cres.get("usage") or {}
+                    u = {
+                        "duration_ms": cres.get("duration_ms", 0),
+                        "input_tokens": cu.get("input_tokens"),
+                        "output_tokens": cu.get("output_tokens"),
+                        "cached_tokens": cu.get("cached_tokens"),
+                        "reported_cost_usd": cu.get("reported_cost_usd"),
+                        "usage_source": cu.get("usage_source", cres.get("usage_source", "unavailable")),
+                    }
                 elif prov:
                     cs = cache_store.CacheStore(data_dir)
                     sig = cache_store.profile_signature(data_dir)
@@ -596,6 +801,7 @@ class TaskManager:
                         draft_txt, u = llm.ask_with_usage(ctx["user"], system=ctx["system"], cfg=cfg, max_tokens=700, provider_obj=prov)
                         if not draft_txt or not str(draft_txt).strip():
                             raise RuntimeError("Empty draft returned by provider.")
+                        providers.record_execution_outcome(pid, True)
                 else:
                     draft_txt = "# Application draft: %s — %s\n\nName: %s\nEmail: %s\nLocation: %s\nHeadline: %s\n\n(No AI provider configured; edit this draft manually from career-context.md.)\n" % (
                         company, role, prof.get("name") or "[missing]", prof.get("email") or "[missing]", prof.get("location") or "[missing]", prof.get("headline") or ""
@@ -637,7 +843,21 @@ class TaskManager:
                     if fact_ok
                     else "Fact-check failed; blocked from approval"
                 )
-                self._update(tid, status=task_status, completed_at=datetime.now().strftime("%Y-%m-%d %H:%M:%S"), result=res, approval=approval_meta, summary=summary_txt)
+                self._update(
+                    tid,
+                    status=task_status,
+                    completed_at=datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                    result=res,
+                    approval=approval_meta,
+                    summary=summary_txt,
+                    usage={
+                        "duration_ms": u.get("duration_ms") or int((time.monotonic() - t0) * 1000),
+                        "input_tokens": u.get("input_tokens"),
+                        "output_tokens": u.get("output_tokens"),
+                        "cached_tokens": u.get("cached_tokens"),
+                        "usage_source": u.get("usage_source", "unavailable"),
+                    },
+                )
                 usage.record_execution(data_dir, {
                     "task_id": tid,
                     "task": "Prepare application%s: %s (%s)" % (" (cached)" if cache_hit else "", role, company),
@@ -666,6 +886,8 @@ class TaskManager:
             raise ValueError("Unknown workflow: " + workflow)
         except Exception as e:
             dur = int((time.monotonic() - t0) * 1000)
+            if pid:
+                providers.record_execution_outcome(pid, False, str(e))
             usage.record_execution(data_dir, {
                 "task_id": tid,
                 "task": workflow,

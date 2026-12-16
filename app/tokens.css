@@ -1,157 +1,350 @@
-/* Hireframe Design System Tokens (Blueprint Desk + Hireframe 2.0 Integration Layer)
-   Commissioned Claude Design tokens can override these custom properties cleanly. */
+/* Hireframe Design System — Foundational Tokens
+   Light Mode: white-dominant surfaces with warm neutral structure, blue primary interaction,
+   honest semantic states, and independent agent identity tokens.
+   Dark Mode: deep cool-charcoal surfaces with accessible blue/green/red semantics. */
+
+@font-face {
+  font-family: "Instrument Sans";
+  src: url("fonts/InstrumentSans-Variable.woff2") format("woff2");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("fonts/JetBrainsMono-Variable.woff2") format("woff2");
+  font-weight: 400 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Pixelify Sans";
+  src: url("fonts/PixelifySans-Variable.woff2") format("woff2");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
 
 :root {
-  /* Surfaces */
-  --surface: #E1EBF0;
-  --surface-raised: #ffffff;
-  --surface-sunken: #D2E1E8;
+  /* 1. Neutrals & Surfaces (Light) */
+  --bg: #FFFFFF;
+  --surface: var(--bg);
+  --surface-raised: #FFFFFF;
+  --surface-soft: #FAF8F4;
+  --surface-sunken: #F3F0E9;
+  --track: var(--surface-sunken);
 
   /* Ink */
-  --ink: #17313E;
-  --ink-muted: #4A6574;
-  --ink-faint: #476675;
+  --ink: #1C1B19;
+  --ink-2: #4A4740;
+  --ink-3: #6B675E;
+  --ink-muted: var(--ink-2);
+  --ink-faint: var(--ink-3);
 
-  /* Lines */
-  --line: #C8D9E1;
-  --line-strong: #5F8191;
+  /* Lines & Borders */
+  --line: #E9E5DB;
+  --line-strong: #D4CFC2;
+  --edge: #8F8B80;
 
-  /* Action & Semantic Accents */
-  --accent: #2E5C72;
-  --accent-soft: #CBE0E8;
-  --on-accent: #ffffff;
-  --closed: #3F5967;
-  --closed-soft: #E9F0F3;
-  --calm: #1D5F6B;
-  --calm-soft: #D3E8EC;
-  --aqua: #477A91;
+  /* 2. Semantic Interaction & Status Colors (Light) */
+  --blue: #2457D6;
+  --blue-hover: #1D47B8;
+  --blue-pressed: #173A99;
+  --blue-soft: #EAF0FE;
+  --blue-ink: #1B3FA0;
+  --on-blue: #FFFFFF;
 
-  /* Status Semantics (text always accompanies color) */
-  --caution: #8a4b00;
-  --caution-soft: #fff1dc;
-  --err: #8A3F33;
-  --err-soft: #F3E0DB;
-  --gold: #8A5D0A;
-  --gold-fill: #C8962E;
-  --gold-soft: #FBF4E4;
-  --gold-line: #DFC27D;
+  --green: #1F8A4C;
+  --green-soft: #E3F4E9;
+  --green-ink: #166A38;
 
-  --st-idle: var(--ink-muted);
+  --red: #C4342B;
+  --red-hover: #A92B23;
+  --red-pressed: #8E221B;
+  --red-soft: #FDEBE8;
+  --red-ink: #9E241C;
+  --on-red: #FFFFFF;
+
+  /* Semantic Aliases (consumed by existing components) */
+  --accent: var(--blue);
+  --accent-hover: var(--blue-hover);
+  --accent-pressed: var(--blue-pressed);
+  --accent-graphic: var(--blue);
+  --accent-soft: var(--blue-soft);
+  --on-accent: var(--on-blue);
+
+  --calm: var(--green);
+  --calm-soft: var(--green-soft);
+  --calm-ink: var(--green-ink);
+
+  --err: var(--red);
+  --err-soft: var(--red-soft);
+  --err-ink: var(--red-ink);
+
+  /* Legacy/Compatibility Aliases (mapped cleanly — no amber/orange) */
+  --caution: var(--red-ink);
+  --caution-soft: var(--red-soft);
+  --gold: var(--blue-ink);
+  --gold-fill: var(--blue);
+  --gold-soft: var(--blue-soft);
+  --gold-line: var(--line-strong);
+  --slate: var(--ink-2);
+  --slate-soft: var(--surface-sunken);
+  --bar-secondary: var(--ink-3);
+  --closed: var(--ink-3);
+  --closed-soft: var(--surface-sunken);
+  --aqua: var(--blue);
+
+  /* Workflow Status Tokens (never amber for waiting/review/ordinary states) */
+  --st-idle: var(--ink-2);
   --st-idle-bg: var(--surface-sunken);
-  --st-working: var(--accent);
-  --st-working-bg: var(--accent-soft);
-  --st-waiting: var(--caution);
-  --st-waiting-bg: var(--caution-soft);
-  --st-review: var(--gold);
-  --st-review-bg: var(--gold-soft);
-  --st-done: var(--calm);
-  --st-done-bg: var(--calm-soft);
-  --st-err: var(--err);
-  --st-err-bg: var(--err-soft);
+  --st-working: var(--ink);
+  --st-working-bg: var(--surface-sunken);
+  --st-paused: var(--ink-2);
+  --st-paused-bg: var(--surface-sunken);
+  --st-waiting: var(--blue-ink);
+  --st-waiting-bg: var(--blue-soft);
+  --st-review: var(--blue-ink);
+  --st-review-bg: var(--blue-soft);
+  --st-done: var(--green-ink);
+  --st-done-bg: var(--green-soft);
+  --st-err: var(--red-ink);
+  --st-err-bg: var(--red-soft);
 
-  /* Isometric Pixel Office Palette */
-  --px-wall: #C9DBE3;
-  --px-floor: #A9C3CF;
-  --px-desk: #7F9AA8;
-  --px-dark: #17313E;
+  /* 3. Agent Identity Colors (independent of status & data visualization) */
+  --agent-scout: #0F766E;
+  --agent-scout-soft: #E6F4F2;
+  --agent-scout-ink: #0B5650;
 
-  /* Elevation */
-  --shadow: 0 0 0 1px var(--line);
-  --shadow-hard: 3px 3px 0 var(--ink);
-  --shadow-pop: 3px 3px 0 var(--ink);
-  --focus: var(--ink);
+  --agent-milo: #BE185D;
+  --agent-milo-soft: #FCEBF2;
+  --agent-milo-ink: #8E1245;
+
+  --agent-iris: #6D28D9;
+  --agent-iris-soft: #F1EBFE;
+  --agent-iris-ink: #511DA6;
+
+  --agent-echo: #335C81;
+  --agent-echo-soft: #EAF0F6;
+  --agent-echo-ink: #24435E;
+
+  --agent-piper: #A0522D;
+  --agent-piper-soft: #F7EDE7;
+  --agent-piper-ink: #783B1F;
+
+  /* Isometric Pixel Office Neutral Surface Palette */
+  --px-wall: #EDEAE2;
+  --px-floor: #E2DDD2;
+  --px-desk: #C6BFAE;
+  --px-dark: #1C1B19;
+
+  /* Wordmark Tokens */
+  --wm-gold: var(--blue);
+  --wm-ai: var(--blue);
+  --wm-disc: var(--ink-2);
+
+  /* 4. Elevation & Borders */
+  --shadow: 0 1px 2px rgba(28, 27, 25, 0.04);
+  --shadow-sm: 0 1px 3px rgba(28, 27, 25, 0.06);
+  --shadow-pop: 0 8px 24px rgba(28, 27, 25, 0.10), 0 1px 3px rgba(28, 27, 25, 0.06);
+  --shadow-dialog: 0 20px 48px rgba(28, 27, 25, 0.16), 0 2px 6px rgba(28, 27, 25, 0.06);
+  --shadow-hard: var(--shadow-pop);
+  --focus: var(--blue);
+  --focus-ring: 0 0 0 3px var(--blue-soft);
 
   /* Shape */
-  --r-sm: 4px;
-  --r-md: 6px;
-  --r-lg: 8px;
-  --r-pill: 3px;
+  --r-sm: 6px;
+  --r-md: 8px;
+  --r-lg: 12px;
+  --r-pill: 999px;
 
-  /* Typography */
-  --display: "Avenir Next", "Century Gothic", Futura, "Trebuchet MS", system-ui, sans-serif;
-  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  /* 5. Typography
+     Approved: Instrument Sans (primary UI), JetBrains Mono (technical), Pixelify Sans (pixel-art moments).
+     Local .woff2 assets are not yet bundled; system fallbacks remain active until bundled. */
+  --font-sans: "Instrument Sans", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --font-pixel: "Pixelify Sans", var(--font-mono);
+
+  --display: var(--font-sans);
+  --sans: var(--font-sans);
+  --mono: var(--font-mono);
+
+  --w-regular: 400;
+  --w-medium: 500;
+  --w-semibold: 600;
+
   --t-xs: 12px;
   --t-sm: 13px;
   --t-base: 15px;
   --t-md: 18px;
-  --t-lg: 28px;
+  --t-lg: 24px;
+  --t-xl: 30px;
+  --t-2xl: 38px;
 
-  /* Spacing (4 px grid) */
+  --lh-tight: 1.15;
+  --lh-snug: 1.3;
+  --lh-base: 1.55;
+
+  /* 6. Spacing & Density (4 px base unit: 4 / 8 / 12 / 16 / 24 / 32 / 48 / 72) */
   --space-unit: 4px;
   --s-1: 4px;
   --s-2: 8px;
   --s-3: 12px;
   --s-4: 16px;
-  --s-5: 20px;
-  --s-6: 24px;
-  --s-7: 32px;
-  --s-8: 48px;
-  --s-9: 64px;
-  --gutter: clamp(16px, 3vw, 40px);
+  --s-5: 24px;
+  --s-6: 32px;
+  --s-7: 48px;
+  --s-8: 72px;
+
+  --gutter: clamp(16px, 3vw, 48px);
   --grid-gap: var(--s-5);
   --stack-gap: var(--s-5);
+  --card-pad: var(--s-5);
+  --row-pad-y: var(--s-3);
+  --ctrl-h: 40px;
+  --ctrl-h-sm: 32px;
+  --target: var(--ctrl-h);
 
-  /* Motion & Interaction */
+  /* 7. Motion */
   --dur-1: 120ms;
-  --dur-2: 250ms;
-  --ease: ease;
-  --target: 40px;
+  --dur-2: 200ms;
+  --dur-3: 320ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
 
   color-scheme: light;
 }
 
+:root[data-density="compact"] {
+  --grid-gap: var(--s-4);
+  --stack-gap: var(--s-4);
+  --card-pad: var(--s-4);
+  --row-pad-y: var(--s-2);
+  --ctrl-h: 36px;
+  --ctrl-h-sm: 28px;
+}
+
 :root[data-theme="dark"] {
-  --surface: #0F2029;
-  --surface-raised: #16303C;
-  --surface-sunken: #0B171E;
+  /* Neutrals & Surfaces (Dark) */
+  --bg: #101217;
+  --surface: var(--bg);
+  --surface-raised: #1A1E28;
+  --surface-soft: #151821;
+  --surface-sunken: #0B0D11;
+  --track: var(--surface-sunken);
 
-  --ink: #E1EBF0;
-  --ink-muted: #A9BEC8;
-  --ink-faint: #93AAB6;
+  --ink: #EEF0F4;
+  --ink-2: #BCC1CD;
+  --ink-3: #99A0B0;
+  --ink-muted: var(--ink-2);
+  --ink-faint: var(--ink-3);
 
-  --line: #244757;
-  --line-strong: #5F8697;
+  --line: #272C39;
+  --line-strong: #394052;
+  --edge: #6B7388;
 
-  --accent: #D6AA58;
-  --accent-soft: #20404E;
-  --on-accent: #0F2029;
-  --closed: #B3C7D1;
-  --closed-soft: #12262F;
-  --calm: #A9CDD4;
-  --calm-soft: #14323A;
-  --aqua: #A9CDD4;
+  /* Semantic Interaction & Status Colors (Dark) */
+  --blue: #7EA3FF;
+  --blue-hover: #96B5FF;
+  --blue-pressed: #678DF5;
+  --blue-soft: #18254A;
+  --blue-ink: #B7CAFF;
+  --on-blue: #0D1426;
 
-  --caution: #ffc875;
-  --caution-soft: #3a2a10;
-  --err: #E0A396;
-  --err-soft: #2B1A17;
-  --gold: #E2BA6B;
-  --gold-fill: #D6AA58;
-  --gold-soft: #2A2416;
-  --gold-line: #6B5528;
+  --green: #52C985;
+  --green-soft: #12301F;
+  --green-ink: #9BE3B8;
 
-  --st-idle: var(--ink-muted);
+  --red: #FF7B70;
+  --red-hover: #FF948B;
+  --red-pressed: #E8655A;
+  --red-soft: #3A1A18;
+  --red-ink: #FFB0A8;
+  --on-red: #240B0A;
+
+  --accent: var(--blue);
+  --accent-hover: var(--blue-hover);
+  --accent-pressed: var(--blue-pressed);
+  --accent-graphic: var(--blue);
+  --accent-soft: var(--blue-soft);
+  --on-accent: var(--on-blue);
+
+  --calm: var(--green);
+  --calm-soft: var(--green-soft);
+  --calm-ink: var(--green-ink);
+
+  --err: var(--red);
+  --err-soft: var(--red-soft);
+  --err-ink: var(--red-ink);
+
+  --caution: var(--red-ink);
+  --caution-soft: var(--red-soft);
+  --gold: var(--blue-ink);
+  --gold-fill: var(--blue);
+  --gold-soft: var(--blue-soft);
+  --gold-line: var(--line-strong);
+  --slate: var(--ink-2);
+  --slate-soft: var(--surface-sunken);
+  --bar-secondary: var(--ink-3);
+  --closed: var(--ink-3);
+  --closed-soft: var(--surface-sunken);
+  --aqua: var(--blue);
+
+  --st-idle: var(--ink-2);
   --st-idle-bg: var(--surface-sunken);
-  --st-working: var(--accent);
-  --st-working-bg: var(--accent-soft);
-  --st-waiting: var(--caution);
-  --st-waiting-bg: var(--caution-soft);
-  --st-review: var(--gold);
-  --st-review-bg: var(--gold-soft);
-  --st-done: var(--calm);
-  --st-done-bg: var(--calm-soft);
-  --st-err: var(--err);
-  --st-err-bg: var(--err-soft);
+  --st-working: var(--ink);
+  --st-working-bg: var(--surface-sunken);
+  --st-paused: var(--ink-2);
+  --st-paused-bg: var(--surface-sunken);
+  --st-waiting: var(--blue-ink);
+  --st-waiting-bg: var(--blue-soft);
+  --st-review: var(--blue-ink);
+  --st-review-bg: var(--blue-soft);
+  --st-done: var(--green-ink);
+  --st-done-bg: var(--green-soft);
+  --st-err: var(--red-ink);
+  --st-err-bg: var(--red-soft);
 
-  --px-wall: #1B3A48;
-  --px-floor: #12303C;
-  --px-desk: #3B6272;
-  --px-dark: #06101A;
+  /* Agent Identity Colors (Dark) */
+  --agent-scout: #5EEAD4;
+  --agent-scout-soft: #122B2A;
+  --agent-scout-ink: #99F6E4;
 
-  --shadow: 0 0 0 1px var(--line);
-  --shadow-hard: 3px 3px 0 #000;
-  --shadow-pop: 3px 3px 0 #000;
+  --agent-milo: #F472B6;
+  --agent-milo-soft: #311728;
+  --agent-milo-ink: #FBCFE8;
+
+  --agent-iris: #A78BFA;
+  --agent-iris-soft: #221B3D;
+  --agent-iris-ink: #DDD6FE;
+
+  --agent-echo: #93C5FD;
+  --agent-echo-soft: #17253B;
+  --agent-echo-ink: #BFDBFE;
+
+  --agent-piper: #FDBA74;
+  --agent-piper-soft: #332014;
+  --agent-piper-ink: #FED7AA;
+
+  /* Isometric Pixel Office Neutral Surface Palette (Dark) */
+  --px-wall: #1D2230;
+  --px-floor: #151923;
+  --px-desk: #2D3446;
+  --px-dark: #07090D;
+
+  --wm-gold: var(--blue);
+  --wm-ai: var(--blue);
+  --wm-disc: var(--ink-2);
+
+  /* Elevation (Dark) */
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.35);
+  --shadow-pop: 0 10px 28px rgba(0, 0, 0, 0.45), 0 0 0 1px var(--line-strong);
+  --shadow-dialog: 0 24px 56px rgba(0, 0, 0, 0.60), 0 0 0 1px var(--line-strong);
+  --shadow-hard: var(--shadow-pop);
+  --focus: var(--blue);
+  --focus-ring: 0 0 0 3px var(--blue-soft);
 
   color-scheme: dark;
 }
@@ -160,5 +353,6 @@
   :root {
     --dur-1: 0ms;
     --dur-2: 0ms;
+    --dur-3: 0ms;
   }
 }

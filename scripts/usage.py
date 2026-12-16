@@ -31,6 +31,11 @@ REFERENCE_RATES = {
     "gemini-2.5-flash": (0.15, 0.60),
     "gemini-2.5-pro": (1.25, 10.00),
     "gemini-2.0-flash": (0.10, 0.40),
+    "mistral-large": (2.00, 6.00),
+    "mistral-medium": (0.40, 2.00),
+    "mistral-small": (0.10, 0.30),
+    "codestral": (0.30, 0.90),
+    "devstral": (0.40, 2.00),
 }
 
 
@@ -52,7 +57,9 @@ def _write_atomic(path, text):
         raise
 
 
-def estimate_cost(integration_type, model, input_tokens, output_tokens):
+def estimate_cost(integration_type, model, input_tokens, output_tokens, reported_cost_usd=None):
+    if isinstance(reported_cost_usd, (int, float)):
+        return round(float(reported_cost_usd), 6), "measured"
     if integration_type == "local":
         return None, "local_hardware"
     if input_tokens is None and output_tokens is None:
@@ -79,7 +86,7 @@ def record_execution(data_dir, rec):
     model = rec.get("model") or ""
     in_tok = rec.get("input_tokens")
     out_tok = rec.get("output_tokens")
-    est_cost, basis = estimate_cost(itype, model, in_tok, out_tok)
+    est_cost, basis = estimate_cost(itype, model, in_tok, out_tok, reported_cost_usd=rec.get("reported_cost_usd"))
     row = {
         "id": rec.get("id") or ("exec-" + datetime.now().strftime("%Y%m%d%H%M%S%f")[:18]),
         "task_id": rec.get("task_id") or "",

@@ -141,10 +141,15 @@ class RecipeSystemTests(unittest.TestCase):
         self.assertEqual(pipe["metrics"]["applied"], 2)
         self.assertEqual(pipe["metrics"]["interviews"], 1)
 
-    def test_provider_honesty_and_antigravity_fail_closed(self):
+    def test_provider_honesty_and_unverified_cli_fail_closed(self):
         key, contract = cli_agent_runner.get_agent_contract("antigravity")
         self.assertEqual(key, "antigravity")
-        self.assertFalse(contract["supported"])
+        self.assertTrue(contract["supported"])
+        self.assertTrue(contract["restrictions_enforceable"])
+
+        vkey, vcontract = cli_agent_runner.get_agent_contract("mistral_vibe")
+        self.assertEqual(vkey, "mistral_vibe")
+        self.assertFalse(vcontract["supported"])
 
         pub_local = providers._public_provider({"id": "ol", "type": "local", "provider": "ollama", "url": "http://127.0.0.1:11434/v1", "enabled": True, "last_tested": "", "last_status": ""}, privacy="local-only")
         self.assertTrue(pub_local["status_honest"]["installed"])
