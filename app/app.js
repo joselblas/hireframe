@@ -179,13 +179,15 @@
     "soon.prepare.b": [["A story bank: situation, action, result, and the claim each one proves.", "Practice questions for the stage you are about to face.", "A short debrief after each interview, saved to the tracker."], ["Un banco de historias: situación, acción, resultado y qué afirmación prueba cada una.", "Preguntas de práctica para la fase que vas a afrontar.", "Un breve repaso tras cada entrevista, guardado en el seguimiento."]]
   };
   var NAV = [
-    ["grp.workspace", [["dashboard", "live"], ["workspace", "live"], ["opportunities", "live"], ["craft", "live"], ["prepare", "live"], ["activity", "live"], ["steady", "live"]]]
+    ["", [["dashboard", "live"], ["workspace", "live"]]],
+    ["grp.work", [["opportunities", "live"], ["craft", "live"], ["prepare", "live"]]],
+    ["grp.ops", [["activity", "live"], ["steady", "live"]]]
   ];
   var PHASE = { scout: "5", craft: "3", apply: "4", prepare: "3" };
 
 
   var I2 = {
-    "grp.workspace": ["Workspace", "Espacio"], "grp.ops": ["Operations", "Operaciones"],
+    "grp.workspace": ["Workspace", "Espacio"], "grp.work": ["Work", "Trabajo"], "grp.ops": ["Operations", "Operaciones"],
     "nav.dashboard": ["Dashboard", "Panel"], "title.dashboard": ["Search overview & actions.", "Resumen y próximas acciones."],
     "nav.workspace": ["Workspace", "Espacio"],
     "nav.board": ["Board", "Tablero"], "title.board": ["Pipeline board.", "Tablero del embudo."],
@@ -570,24 +572,37 @@
   function fmt(v) { var s = v < 10 ? (Math.round(v * 10) / 10).toString() : String(Math.round(v)); return state.lang === "es" ? s.replace(".", ",") : s; }
 
   /* ---------- Chrome ---------- */
+  function navIcon(id) {
+    var paths = {
+      dashboard: '<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
+      workspace: '<path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+      opportunities: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+      craft: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/>',
+      prepare: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+      activity: '<path d="M3 12h4l3-7 4 14 3-7h4"/>',
+      steady: '<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',
+      settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/>'
+    };
+    return '<svg class="nav-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (paths[id] || paths.dashboard) + '</svg>';
+  }
   function renderNav() {
     var h = "";
     NAV.forEach(function (g) {
-      h += '<p class="label nav-group">' + esc(tl(g[0])) + "</p>";
+      if (g[0]) h += '<p class="label nav-group">' + esc(tl(g[0])) + "</p>";
       g[1].forEach(function (it) {
         var id = it[0];
         var isWs = id === "workspace";
         var href = isWs ? ("#" + (state.wsView === "tracker" ? "tracker" : state.wsView === "board" ? "board" : "office")) : ("#" + id);
         var active = isWs ? (state.view === "office" || state.view === "tracker" || state.view === "board") : (state.view === id || (id === "dashboard" && state.view === "overview") || (id === "opportunities" && state.view === "today"));
         var pend = id === "activity" ? ((state.tasksAttention || 0) + state.props.filter(function (p) { return p.status === "pending"; }).length) : id === "prepare" ? followList().length : 0;
-        var tag = pend ? '<span class="tag accent">' + pend + "</span>" : "";
-        h += '<a href="' + href + '"' + (active ? ' aria-current="page"' : "") + ">" + esc(tl("nav." + id)) + tag + "</a>";
+        var tag = pend ? '<span class="nav-badge">' + pend + "</span>" : "";
+        h += '<a href="' + href + '"' + (active ? ' aria-current="page"' : "") + '><span class="nav-link-main">' + navIcon(id) + '<span>' + esc(tl("nav." + id)) + '</span></span>' + tag + "</a>";
       });
     });
     $("#nav").innerHTML = h;
     var su = $("#sideUtil");
     if (su) {
-      su.innerHTML = '<a href="#settings"' + (state.view === "settings" ? ' aria-current="page"' : "") + '>' + esc(tl("nav.settings")) + '</a>';
+      su.innerHTML = '<a href="#settings"' + (state.view === "settings" ? ' aria-current="page"' : "") + '><span class="nav-link-main">' + navIcon("settings") + '<span>' + esc(tl("nav.settings")) + '</span></span></a>';
     }
     $("#themeSeg").innerHTML = ["light", "dark"].map(function (m) { return '<button type="button" data-theme-set="' + m + '" aria-pressed="' + (state.theme === m) + '">' + (m === "light" ? (state.lang === "es" ? "Claro" : "Light") : (state.lang === "es" ? "Oscuro" : "Dark")) + "</button>"; }).join("");
     $("#langSeg").innerHTML = ["en", "es"].map(function (m) { return '<button type="button" data-lang-set="' + m + '" aria-pressed="' + (state.lang === m) + '">' + m.toUpperCase() + "</button>"; }).join("");
