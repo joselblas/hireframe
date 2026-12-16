@@ -16,7 +16,7 @@ Status at v0.6.3 (December 2026). Three separate lists: what is known not to wor
 - **Interview prep view** (`#prepare`) is marked Soon. The skill and playbook work through an agent.
 - **Locks on Windows:** `fcntl.flock` is not available on Windows. Atomic replacement still runs, without cross-process locking.
 - **Accessibility:** the axe-core audit was last recorded for v0.5. It has not been re-run on the Office and the v0.6 navigation. Screen readers have not been tested.
-- **Screenshots** in `docs/screenshots/` are from v0.5 (rounded style, old navigation, no Office).
+- **Screenshots** in `docs/screenshots/`: `overview-light.png`, `overview-dark.png`, `today-light.png`, and `tracker.png` are updated for v0.7.2 (synthetic data); other secondary screenshots remain from earlier releases.
 - **Metrics:** the efficiency benchmark (`scripts/benchmark_efficiency.py`) uses offline fixtures. It is not a measured saving on real use, and no token or cost savings are claimed.
 
 ## Planned (not implemented)

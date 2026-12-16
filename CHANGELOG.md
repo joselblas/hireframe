@@ -2,6 +2,15 @@
 
 All notable changes to hireframe. Dates are when the release commit was made. A version is only "published" once its GitHub Release exists with desktop builds; until then it is tagged in Git only.
 
+## 0.7.2 - Cumulative Historical Milestones & Funnel Continuity (2026-12-16)
+
+- **Cumulative Historical Milestones.** Added six additive, backwards-compatible columns to `tracker.csv` (`reached_response`, `date_responded`, `reached_interview`, `date_interview`, `reached_offer`, `date_offer`). Milestone flags use `1` or empty, and `date_*` columns store optional ISO dates (`YYYY-MM-DD`; empty means unknown, never fabricated). Reaching a response, interview, or offer now latches additively so later rejections, withdrawals, closures, or `no-response` updates never erase historical funnel milestones.
+- **Current State vs Historical Funnel.** Separated operational current state (`status`, `outcome`, `date_outcome` for Tracker, Board, Follow-ups, and active Opportunities CTAs) from cumulative historical milestones used by Dashboard KPIs, Pipeline health, Odds, Sources, Swarm, Weekly activity, and backend/CLI funnel analytics. Multiple interview rounds on a single row count as one unique application in the funnel.
+- **Inbound Opportunities vs Applications Sent.** Distinguished inbound recruiter/company opportunities (no submitted application) from submitted applications (`date_applied` or active application status). Inbound opportunities count in Responses, Interviews, and Offers without inflating Applications sent.
+- **Manual Milestone Editing & Full Parity.** Added a **Historical milestones** fieldset to the Edit dialog (`#editForm`) and `--reached-*` / `--date-*` flags to `tracker update` (`scripts/tracker_cli.py`), and aligned `app/eligibility.js`, `app/app.js`, `scripts/hfcore.py`, `scripts/recipes.py`, and `scripts/funnel.py` so frontend, backend, and CLI funnel metrics agree.
+- **Backwards Compatibility & Regression Tests.** Legacy `tracker.csv` files without the six milestone columns continue to load and save cleanly. Added frontend continuity tests (15–17) and `tests/test_funnel_history.py` (4 tests).
+- **Known Limitations.** Windows 10/11 runtime has not been manually verified.
+
 ## 0.7.1 - Product Continuity & Regression Fixes (2026-12-15)
 
 - **Canonical Application-State & State-Aware CTAs.** Added `app/eligibility.js` (`isAppliedRecord`, `primaryActionForOpportunity`) and aligned `normalise()` (`app/app.js`) and `_run_pipeline_analytics()` (`scripts/recipes.py`) so records with populated `date_applied` or later statuses (`applied`, `screen`, `interview`, `in conversation*`, `offer`) are recognized as applied while preserving terminal outcomes (`rejected`, `withdrawn`, `no-response`). Already-applied opportunities in **Opportunities** no longer show `Prepare application` and instead offer `Prepare follow-up`, `Prepare interview`, or `View in Tracker`.

@@ -31,7 +31,14 @@ TRACKER_HEAD = [
     "date_found", "company", "role", "source", "score", "gate_result", "status",
     "date_applied", "date_outcome", "outcome", "notes", "domain", "skill", "level",
     "evidence", "terms", "cv_version", "portfolio_lead", "url", "dream", "dream_why",
+    "reached_response", "date_responded", "reached_interview", "date_interview",
+    "reached_offer", "date_offer",
 ]
+MILESTONE_COLS = (
+    "reached_response", "date_responded",
+    "reached_interview", "date_interview",
+    "reached_offer", "date_offer",
+)
 DREAMS_HEAD = ["company", "careers_url", "news_url", "why", "added"]
 ACTIVITY_HEAD = ["time", "actor", "action", "detail", "file"]
 
@@ -299,6 +306,91 @@ def parse_date(s):
         return datetime.strptime(str(s)[:10], "%Y-%m-%d").date()
     except ValueError:
         return None
+
+
+def is_milestone_flag(v):
+    return str(v or "").strip().lower() in ("1", "true", "yes")
+
+
+def is_iso_date(v):
+    return bool(re.match(r"^\d{4}-\d{2}-\d{2}$", str(v or "").strip()))
+
+
+def is_applied_record(row):
+    if not row:
+        return False
+    if str(row.get("date_applied") or "").strip():
+        return True
+    st = str(row.get("status") or "").strip().lower()
+    return st in ("applied", "screen", "interview", "offer") or st.startswith("in conversation")
+
+
+def reached_offer(row):
+    if not row:
+        return False
+    if is_milestone_flag(row.get("reached_offer")) or is_iso_date(row.get("date_offer")):
+        return True
+    st = str(row.get("status") or "").strip().lower()
+    out = str(row.get("outcome") or "").strip().lower()
+    return out == "offer" or st == "offer"
+
+
+def reached_interview(row):
+    if not row:
+        return False
+    if reached_offer(row):
+        return True
+    if is_milestone_flag(row.get("reached_interview")) or is_iso_date(row.get("date_interview")):
+        return True
+    st = str(row.get("status") or "").strip().lower()
+    out = str(row.get("outcome") or "").strip().lower()
+    return out == "interview" or st in ("interview", "screen") or st.startswith("in conversation")
+
+
+def reached_response(row):
+    if not row:
+        return False
+    if reached_interview(row):
+        return True
+    if is_milestone_flag(row.get("reached_response")) or is_iso_date(row.get("date_responded")):
+        return True
+    out = str(row.get("outcome") or "").strip().lower()
+    return bool(out and out != "no-response")
+
+
+def is_inbound_opportunity(row):
+    if not row:
+        return False
+    return (not is_applied_record(row)) and (reached_response(row) or reached_interview(row) or reached_offer(row))
+
+
+def latch_milestones(row, event_date=None):
+    """Additively latch cumulative milestones on a tracker row without overwriting existing ones."""
+    if not isinstance(row, dict):
+        return row
+    ev = str(event_date or "").strip()
+    dt = ev if is_iso_date(ev) else (str(row.get("date_outcome") or "").strip() if is_iso_date(row.get("date_outcome")) else "")
+    st = str(row.get("status") or "").strip().lower()
+    out = str(row.get("outcome") or "").strip().lower()
+
+    if out == "offer" or st == "offer":
+        row["reached_offer"] = "1"
+        if not str(row.get("date_offer") or "").strip() and dt:
+            row["date_offer"] = dt
+        row["reached_interview"] = "1"
+        row["reached_response"] = "1"
+    elif out == "interview" or st in ("interview", "screen") or st.startswith("in conversation"):
+        row["reached_interview"] = "1"
+        if not str(row.get("date_interview") or "").strip() and dt:
+            row["date_interview"] = dt
+        row["reached_response"] = "1"
+        if not str(row.get("date_responded") or "").strip() and dt:
+            row["date_responded"] = dt
+    elif out and out != "no-response":
+        row["reached_response"] = "1"
+        if not str(row.get("date_responded") or "").strip() and dt:
+            row["date_responded"] = dt
+    return row
 
 
 # ---------- a small YAML reader ----------

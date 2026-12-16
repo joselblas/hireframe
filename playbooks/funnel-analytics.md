@@ -17,9 +17,12 @@ The script prints a markdown report. Read it, then write a short interpretation 
 
 ## What it reports
 
-- Counts by stage: found, gated out, scored, applied, responded, interview, offer.
+- Counts by stage using cumulative historical milestones: found, gated out, applied (sent), inbound opportunities (when present), responded, interview or offer, and offer.
+- **Current state vs historical milestones:** Operational views use current `status`/`outcome`/`date_outcome`. Funnel analytics use cumulative milestones (`reached_response`, `date_responded`, `reached_interview`, `date_interview`, `reached_offer`, `date_offer`; `1` or empty, optional `YYYY-MM-DD` dates where empty means unknown). Once an application reaches a response, interview, or offer, subsequent `rejected`, `withdrawn`, `closed`, or `no-response` updates do not erase that milestone.
+- **Inbound vs sent:** Inbound recruiter/company opportunities without a submitted application count in responses/interviews/offers without inflating Applications sent.
+- **Compatibility:** Older `tracker.csv` files without milestone columns remain supported.
 - Gate failures by reason (geo, language, onsite, closed). This tells you where the source of listings is weak.
-- Response rate and median days to outcome, by source.
+- Response rate and median days to outcome (using `date_responded` when available, else `date_outcome`), by source.
 - Outcomes by fit score band, to test whether the score predicts anything.
 - Applications with no outcome after 14 and 30 days (candidates for a follow-up).
 

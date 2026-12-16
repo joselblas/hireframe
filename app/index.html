@@ -68,6 +68,17 @@
       <label style="display:flex;align-items:center;gap:8px"><input name="dream" type="checkbox" value="1" style="width:auto"><span>Dream role</span></label>
       <label class="wide">Why it matters (your words)<textarea name="dream_why" rows="2"></textarea></label>
     </div>
+    <fieldset>
+      <legend id="msLegend">Historical milestones</legend>
+      <div class="grid">
+        <label style="display:flex;align-items:center;gap:8px"><input name="reached_response" type="checkbox" value="1" style="width:auto"><span>Reached response</span></label>
+        <label>Response date<input name="date_responded" type="date"></label>
+        <label style="display:flex;align-items:center;gap:8px"><input name="reached_interview" type="checkbox" value="1" style="width:auto"><span>Reached interview</span></label>
+        <label>Interview date<input name="date_interview" type="date"></label>
+        <label style="display:flex;align-items:center;gap:8px"><input name="reached_offer" type="checkbox" value="1" style="width:auto"><span>Reached offer</span></label>
+        <label>Offer date<input name="date_offer" type="date"></label>
+      </div>
+    </fieldset>
     <div class="row-actions">
       <button class="btn ghost" value="cancel" formnovalidate id="editCancel"></button>
       <button class="btn" value="save" id="editSave"></button>

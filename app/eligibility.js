@@ -215,10 +215,86 @@
     };
   }
 
+  var MILESTONE_COLS = [
+    "reached_response", "date_responded",
+    "reached_interview", "date_interview",
+    "reached_offer", "date_offer"
+  ];
+
+  function isMilestoneFlag(v) {
+    return /^(1|true|yes)$/i.test(String(v || "").trim());
+  }
+
+  function isIsoDate(v) {
+    return /^\d{4}-\d{2}-\d{2}$/.test(String(v || "").trim());
+  }
+
+  function reachedOffer(r) {
+    if (!r) return false;
+    if (isMilestoneFlag(rawField(r, "reached_offer")) || isIsoDate(rawField(r, "date_offer"))) return true;
+    var st = rawField(r, "status").trim().toLowerCase();
+    var out = (rawField(r, "outcome") || String(r.outcome || "")).trim().toLowerCase();
+    return out === "offer" || st === "offer";
+  }
+
+  function reachedInterview(r) {
+    if (!r) return false;
+    if (reachedOffer(r)) return true;
+    if (isMilestoneFlag(rawField(r, "reached_interview")) || isIsoDate(rawField(r, "date_interview"))) return true;
+    var st = rawField(r, "status").trim().toLowerCase();
+    var out = (rawField(r, "outcome") || String(r.outcome || "")).trim().toLowerCase();
+    return out === "interview" || st === "interview" || st === "screen" || st.indexOf("in conversation") === 0;
+  }
+
+  function reachedResponse(r) {
+    if (!r) return false;
+    if (reachedInterview(r)) return true;
+    if (isMilestoneFlag(rawField(r, "reached_response")) || isIsoDate(rawField(r, "date_responded"))) return true;
+    var out = (rawField(r, "outcome") || String(r.outcome || "")).trim().toLowerCase();
+    return Boolean(out && out !== "no-response");
+  }
+
+  function isInboundOpportunity(r) {
+    if (!r) return false;
+    return !isAppliedRecord(r) && (reachedResponse(r) || reachedInterview(r) || reachedOffer(r));
+  }
+
+  function latchMilestones(raw, eventDate) {
+    if (!raw || typeof raw !== "object") return raw;
+    var dt = isIsoDate(eventDate) ? String(eventDate).trim()
+      : (isIsoDate(raw.date_outcome) ? String(raw.date_outcome).trim() : "");
+    var st = String(raw.status || "").trim().toLowerCase();
+    var out = String(raw.outcome || "").trim().toLowerCase();
+
+    if (out === "offer" || st === "offer") {
+      raw.reached_offer = "1";
+      if (!String(raw.date_offer || "").trim() && dt) raw.date_offer = dt;
+      raw.reached_interview = "1";
+      raw.reached_response = "1";
+    } else if (out === "interview" || st === "interview" || st === "screen" || st.indexOf("in conversation") === 0) {
+      raw.reached_interview = "1";
+      if (!String(raw.date_interview || "").trim() && dt) raw.date_interview = dt;
+      raw.reached_response = "1";
+      if (!String(raw.date_responded || "").trim() && dt) raw.date_responded = dt;
+    } else if (out && out !== "no-response") {
+      raw.reached_response = "1";
+      if (!String(raw.date_responded || "").trim() && dt) raw.date_responded = dt;
+    }
+    return raw;
+  }
+
   return {
+    MILESTONE_COLS: MILESTONE_COLS,
     companyMatches: companyMatches,
     isLegacyDreamWatchRow: isLegacyDreamWatchRow,
+    isMilestoneFlag: isMilestoneFlag,
+    isIsoDate: isIsoDate,
     isAppliedRecord: isAppliedRecord,
+    reachedOffer: reachedOffer,
+    reachedInterview: reachedInterview,
+    reachedResponse: reachedResponse,
+    isInboundOpportunity: isInboundOpportunity,
+    latchMilestones: latchMilestones,
     isClosedOrIneligible: isClosedOrIneligible,
     isNeverApply: isNeverApply,
     isEligibleForDreamFilter: isEligibleForDreamFilter,
