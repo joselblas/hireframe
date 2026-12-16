@@ -34,11 +34,17 @@ The install takes about two minutes and asks a few questions with sensible defau
 
 ### Desktop app
 
-Prefer an app? Download it from the [latest release](https://github.com/joselblas/hireframe/releases/latest): `.dmg` for macOS (Apple silicon), `.msi` or `-setup.exe` for Windows. It runs the same dashboard and local server, with a native menu. It needs Python 3.8 or later on your computer.
+Prefer an app? Download **v0.9.0** from the [latest release](https://github.com/joselblas/hireframe/releases/latest):
 
-- **Updates:** the app checks when it starts, and you can choose **Check for Updates…** in the menu. It always asks before installing anything. Updates are signature-checked.
+- **macOS (Apple silicon):** `Hireframe_0.9.0_aarch64.dmg` (plus `Hireframe_aarch64.app.tar.gz` updater archive).
+- **Windows (x64):** `Hireframe_0.9.0_x64-setup.exe` or `Hireframe_0.9.0_x64_en-US.msi`.
+- **Linux (x86_64):** `Hireframe_0.9.0_amd64.AppImage`, `Hireframe_0.9.0_amd64.deb`, or `Hireframe-0.9.0-1.x86_64.rpm`.
+
+The desktop app runs the same local dashboard and Python server (`127.0.0.1`), and needs Python 3.8 or later on your computer (the `.deb`/`.rpm` packages declare `python3`).
+
+- **Updates:** the app checks on startup, and you can choose **Check for Updates…** in the menu or **Settings → General**. It always asks before installing anything. Updates are signature-checked via `latest.json`.
 - **macOS:** the app is not notarized by Apple yet, so macOS may warn you the first time you open it.
-- **Windows:** builds are published, but the app has not been tested by hand on Windows 10 or 11 yet. Treat it as beta.
+- **Windows & Linux:** CI installers are built and published via GitHub Actions, but native Windows 10/11 and Linux desktop runtimes have not been manually verified on hardware yet. Treat them as beta.
 
 ## What happens
 
@@ -64,9 +70,20 @@ Prefer an app? Download it from the [latest release](https://github.com/joselbla
 | OpenAI, Anthropic or Google Gemini API | Your own API key (stored in OS Keychain / `0600` file) | To that provider, under your account |
 | Nothing yet | hireframe lite with a rough keyword score, or Claude on the web with the skill zips | Nowhere, or Claude under your account |
 
-Inside the app, single tasks can also go to a CLI agent. Claude Code is the first one supported there, in a text-only mode with every tool off. Others are refused until they can be run the same safe way. Settings shows separately whether an agent was detected, configured, tested, and whether its sign-in is verified. Details: [docs/models.md](docs/models.md#cli-agents-inside-the-app-v06).
+Inside the app, single tasks can also route to supported CLI agents (`Claude Code`, `Codex CLI`, `Antigravity CLI`) in restricted, approval-gated modes; unsupported agents or cloud-backed CLIs under `PRIVACY=local-only` fail closed without silent paid fallback. Settings shows separately whether each provider or agent is `Installed`, `Authenticated`, `Available`, `Tested`, and `Working` via a unified status contract. Details: [docs/models.md](docs/models.md#cli-agents-inside-the-app-v06).
 
 Set `PRIVACY=local-only` (the default when you have no cloud agent) and the code refuses to send your files to any model that is not on your computer. Details and model suggestions: [docs/models.md](docs/models.md).
+
+## Web Intelligence (WI1) & Data Architecture
+
+Scout combines deterministic feed discovery with an additive provenance layer (`scripts/web_intel.py`) while keeping `tracker.csv` as the single canonical source of truth:
+
+- **Supported public connectors:** Greenhouse, Lever, Ashby, Remotive, Remote OK, RSS/Atom, `schema.org/JobPosting` JSON-LD (`jsonld`), Workable (`workable`), SmartRecruiters (`smartrecruiters`), and Recruitee (`recruitee`). Manual/authenticated boards (`enabled=manual` in `sources.csv`) are explicitly reported as `skipped_manual` rather than scraping behind logins or bypassing CAPTCHAs.
+- **Source-level reporting & run history:** Every run records per-source status (`ok`, `failed`, `skipped_manual`), fetched, duplicate, gated, and new counts, durations, and error details in `$DATA_DIR/intel/runs.jsonl` and `today.json` (`GET /api/intel/summary`), surfaced in the **Opportunities** `Scout Run Summary` banner and on **Scout** in the Recruitment Office.
+- **URL normalization, reconciliation & change detection:** URLs are normalized via `cache_store.normalize_url()`. Matching normalized URLs or `(company, role)` pairs are deduplicated; similar roles at the same company across different URLs are flagged conservatively with `possible_duplicate_of` rather than silently merged. Additive intelligence records in `$DATA_DIR/intel/records.json` preserve `first_discovered_at`, bounded posting snapshots, and SHA-256 hashes to flag posting text changes.
+- **Source facts vs AI assessments:** Verifiable posting facts, evidence quotes, and deterministic gate outcomes are stored separately from AI fit assessments (`rough_score` vs model scoring). Under Usage Level 1, `PRIVACY=local-only`, or exceeded usage budgets, discovery scoring falls back deterministically to `rough_score`.
+- **Dream Jobs isolation:** Saving a company in `dreams.csv` never automatically subscribes it to Scout feeds; only rows with explicit `watch_feed=1` are polled.
+- **Canonical tracker & concurrency safety:** `tracker.csv` remains the single canonical opportunity tracker. All writes to `tracker.csv` and `intel/` sidecars use cross-platform file locking (`fcntl.flock` on POSIX, `msvcrt.locking` on Windows, per-path `threading.RLock` in-process) and atomic temporary-file replacement.
 
 ## Commands
 
@@ -109,11 +126,11 @@ hireframe works like a small recruitment agency at your side. You are the Direct
 
 | Agent | Does |
 |---|---|
-| **Scout** | Finds and filters opportunities, checks requirements, judges fit |
+| **Scout** | Opportunity discovery, gate checks, fit evaluation, and source health |
 | **Milo** | CV, portfolio, case studies and hooks: everything that prepares an application |
-| **Iris** | Reads mail and proposes updates, with evidence |
-| **Echo** | Perspective and questions. Never metrics |
-| **Piper** | Funnel, odds, follow-ups, interviews and reviews. Data, not comfort |
+| **Iris** | Workspace organisation, mail triage, and proposed tracker updates with evidence |
+| **Echo** | Reflection, perspective, alternatives, and interview preparation |
+| **Piper** | Pipeline metrics, funnel health, follow-ups, and weekly reviews |
 
 What you see in the office comes from real tasks only. Nobody pretends to work, and nothing is shown as done before it is. Sensitive steps wait for your approval. More in [docs/recruitment-office.md](docs/recruitment-office.md).
 
@@ -125,11 +142,12 @@ Light by default with a dark option, English and Spanish, built for keyboard and
 |---|---|---|
 | ![Dashboard Light](docs/screenshots/overview-light.png) | ![Dashboard Dark](docs/screenshots/overview-dark.png) | ![Tracker](docs/screenshots/tracker.png) |
 
-The menu has three groups.
+The sidebar is organized into three areas plus bottom utility controls:
 
-- **Daily.** **Today**: a point of view for your week, then up to five jobs with score, gates, match and gap, and three actions on each: Prepare CV draft, Log applied, Skip. **Workspace**: the Office and the Tracker, two views of the same data that you switch without losing anything. **Activity**: what was done, by whom, and what waits for your approval. **Proposed updates** and **Follow-ups**.
-- **Tools.** **Dashboard** (cumulative historical funnel distinguishing sent applications from inbound opportunities, odds of an interview with an honest range, weekly activity, response patterns, sources), **Log an update**, **CV and portfolio**, **Proof**, **Weekly review**, **Steady**, and **Interviews & Follow-ups**.
-- **App.** **Settings**: General, Profile, AI Providers, Browser & Agents, Automation (4 levels, with approval rules that never unlock), Usage & Efficiency, Privacy & Security, and a first-run checklist. **About**.
+- **Primary.** **Dashboard**: cumulative historical funnel (distinguishing sent applications from inbound opportunities), KPI cards, weekly activity, bottleneck analysis, and contextual Philosophy presence. **Workspace**: unified **Office | Tracker | Board** view switcher sharing the same `tracker.csv` records, status filters, and search.
+- **Work.** **Opportunities**: **Active opportunities** (with **Scout Run Summary**, `New today` vs `Earlier` indicators, `Source facts & hard gates` vs `Fit assessment`, and state-aware actions) and the deduplicated **Dreams** tab. **CV and portfolio**: CV/case-study preparation and Proof vault. **Interviews & Follow-ups**: interview prep, story bank, and due follow-up reminders.
+- **Operations.** **Activity & Proposals**: **Tasks & Log** (live/background tasks with approval checkpoints and audit log) and **Proposed Updates** (`Accept`, `Edit`, `Skip`). **Steady**: reflection and pacing guidance.
+- **Utility.** **Settings** (anchored at the bottom: General with `Your folder` and updater, Profile, AI Providers, Browser & Agents, Automation Levels 1–4, Usage & Efficiency, Privacy & Security), **Light / Dark** theme toggle, and **EN / ES** language switch. **About** is linked from Settings → General.
 
 ## Under the hood
 
@@ -140,10 +158,10 @@ Everything is context, written as text. Claude or any agent works from plain fil
 | Agent rules for any tool | `AGENTS.md` |
 | Playbooks: onboarding, daily, scout, gates, craft, CV, apply, inbox, outreach, reminders, perspective | `playbooks/` |
 | Claude skills (same playbooks, condensed) | `skills/`, zipped to `dist/skills/` by the installer |
-| Scripts, Python standard library only | `scripts/`: `hireframe.py`, `scout_feeds.py`, `llm.py`, `providers.py`, `secrets_store.py`, `profile_store.py`, `automation.py`, `context_engine.py`, `cache_store.py`, `router.py`, `usage.py`, `cv_factcheck.py`, `liveness.py`, `email_sweep.py`, `funnel.py`, `perspective.py`, `recipes.py`, `serve.py`, `task_store.py`, `cli_agent_runner.py`, `tracker_cli.py`, `workspace_state.py`, `hfcore.py`, `career_parser.py`, `privacy_check.py` |
-| Dashboard, no framework | `app/` (`app.js`, `eligibility.js`, `recipes.js`, `office.js`, `agents.js`, `onboarding.js`, `settings.js`, `philosophy.js`, `philosophy-voices.json`, `perspective-lines.json`) |
-| Desktop wrapper (macOS & Windows beta) | `desktop/` (Tauri v2) |
-| Tests | `node tests/test_frontend_continuity.js` (17), `python3 -m unittest discover -s tests -v` (143), and `cargo test` in `desktop/src-tauri` (6) |
+| Scripts, Python standard library only | `scripts/`: `hireframe.py`, `scout_feeds.py`, `web_intel.py`, `llm.py`, `providers.py`, `secrets_store.py`, `profile_store.py`, `automation.py`, `context_engine.py`, `cache_store.py`, `router.py`, `usage.py`, `cv_factcheck.py`, `liveness.py`, `email_sweep.py`, `funnel.py`, `perspective.py`, `recipes.py`, `serve.py`, `task_store.py`, `cli_agent_runner.py`, `tracker_cli.py`, `workspace_state.py`, `hfcore.py`, `career_parser.py`, `privacy_check.py` |
+| Dashboard, no framework | `app/` (`tokens.css`, `style.css`, `app.js`, `eligibility.js`, `recipes.js`, `office.js`, `agents.js`, `onboarding.js`, `settings.js`, `philosophy.js`, `philosophy-voices.json`, `perspective-lines.json`, `fonts/`) |
+| Desktop wrapper (macOS, Windows & Linux) | `desktop/` (Tauri v2) |
+| Tests | `node tests/test_frontend_continuity.js` (18), `python3 -m unittest discover -s tests -v` (162), and `cargo test` in `desktop/src-tauri` (6) |
 | Docs for developers | [architecture](docs/architecture.md), [release process](docs/release-process.md), [roadmap and limitations](docs/roadmap-and-limitations.md) |
 
 ## Principles
@@ -156,14 +174,14 @@ Everything is context, written as text. Claude or any agent works from plain fil
 
 ## Limits
 
-- Feeds cover Greenhouse, Lever, Ashby, Remotive, Remote OK and RSS. Other boards, including LinkedIn, Indeed and national job boards, need an agent with a browser (`enabled=manual` in `sources.csv`). They run in your own logged-in browser: the agent asks you to log in when needed and never types a password for you. Every daily summary also asks you for more sources.
+- Feeds cover Greenhouse, Lever, Ashby, Remotive, Remote OK, RSS/Atom, `schema.org/JobPosting` JSON-LD, Workable, SmartRecruiters, and Recruitee. Other boards, including LinkedIn, Indeed and national job boards, require manual/logged-in browsing (`enabled=manual` in `sources.csv`, reported as `skipped_manual` during automated runs).
 - Rule gates catch the common cases. Unclear ones are marked `unclear`, not passed. Read them.
 - Small local models (under about 14B parameters) score unevenly. The dashboard says which scorer was used.
 - Form filling needs an agent with a browser. Without one, `hireframe apply` opens each posting, and **Copy for chat** on each job gets a CV summary and answers from any chat, fact checked.
 - LinkedIn, Indeed, InfoJobs and Tecnoempleo also come in for free through their job alert emails ([docs/job-alerts.md](docs/job-alerts.md)). LinkedIn alerts are tested; the others are best effort.
 - `cv_factcheck.py` catches unsupported numbers, dates and names, not rewording that changes meaning. Read every CV.
-- The Windows installer and the Windows desktop app have not been tested by hand on Windows yet.
-- Inside the app, only Claude Code can run as a CLI agent so far (text only). The full list of known limits is in [docs/roadmap-and-limitations.md](docs/roadmap-and-limitations.md).
+- **Platform & responsive limitations:** Windows and Linux installers are built by GitHub Actions, but native Windows 10/11 and Linux desktop runtimes have not been manually verified on physical hardware (Windows file locking and atomic-write retries are verified via mocked unit tests on macOS). Responsive refinements for 4-card KPI wrapping around `960px` viewport widths and narrower Tracker table ergonomics remain deferred to a follow-up pass.
+- Inside the app, supported CLI agents (`Claude Code`, `Codex CLI`, `Antigravity CLI`) run in restricted text-only/approval-gated modes; full details are in [docs/roadmap-and-limitations.md](docs/roadmap-and-limitations.md).
 - No tool fixes a weak portfolio or a poor fit. This one stops you wasting effort on the wrong listings.
 
 ## Why this exists
