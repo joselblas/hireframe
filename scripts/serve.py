@@ -772,6 +772,12 @@ def free_port(start):
     return None
 
 
+class _HireframeHTTPServer(ThreadingHTTPServer):
+    request_queue_size = 128
+    daemon_threads = True
+    allow_reuse_address = True
+
+
 def main():
     ap = argparse.ArgumentParser(description="Serve the hireframe dashboard with your folder connected.")
     ap.add_argument("--data", help="your private folder (default from config, then ~/Documents/hireframe-private)")
@@ -810,8 +816,7 @@ def main():
     Handler.data_dir = data
     Handler.token = secrets.token_urlsafe(24)
     Handler.port = port
-    httpd = ThreadingHTTPServer(("127.0.0.1", port), Handler)
-    httpd.daemon_threads = True
+    httpd = _HireframeHTTPServer(("127.0.0.1", port), Handler)
 
     url = "http://127.0.0.1:%d/app/?token=%s" % (port, Handler.token)
     if args.ready_json:

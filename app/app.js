@@ -695,6 +695,12 @@
   }
   function setBadge(n) { return n; }
 
+  function settingsViewHtml() {
+    if (window.HireframeSettings) return window.HireframeSettings.view();
+    var es = state.lang === "es";
+    return '<section class="card c12"><h2>' + esc(es ? "No se pudo cargar Ajustes" : "Settings failed to load") + '</h2><p class="muted" style="margin:8px 0 16px">' + esc(es ? "El módulo de ajustes no respondió al cargar la página." : "The settings module was unavailable when the page loaded.") + '</p><button type="button" class="btn accent" onclick="location.reload()">' + esc(es ? "Recargar página" : "Reload page") + '</button></section>';
+  }
+
   function render() {
     if (window.HireframeRecipes) window.HireframeRecipes.ensureLoaded(recipeCtx());
     if (!state.intel && state.dir && state.dir.server) loadIntel();
@@ -704,7 +710,7 @@
       if (v === "dashboard" || v === "overview") box.innerHTML = viewDashboard();
       else if (v === "opportunities" || v === "today") box.innerHTML = viewOpportunities();
       else if (v === "onboarding") box.innerHTML = window.HireframeOnboarding ? window.HireframeOnboarding.view() : "";
-      else if (v === "settings") { loadTasks(); box.innerHTML = window.HireframeSettings ? window.HireframeSettings.view() : ""; }
+      else if (v === "settings") { loadTasks(); box.innerHTML = settingsViewHtml(); }
       else if (v === "activity") { loadTasks(); box.innerHTML = viewActivity(); }
       else if (v === "office") { loadTasks(); loadLines(); box.innerHTML = viewOffice(); }
       else if (v === "tracker") { box.innerHTML = viewTracker(); renderTableBody(); }
@@ -2164,7 +2170,7 @@
       state.tasksError = d.error || "";
       renderNav();
       if (state.view === "activity" || state.view === "office" || state.view === "settings") {
-        $("#view").innerHTML = state.view === "office" ? viewOffice() : (state.view === "settings" ? (window.HireframeSettings ? window.HireframeSettings.view() : "") : viewActivity());
+        $("#view").innerHTML = state.view === "office" ? viewOffice() : (state.view === "settings" ? settingsViewHtml() : viewActivity());
         if (d.running_count > 0 && !_tasksPoll) {
           _tasksPoll = setTimeout(function () { _tasksPoll = null; if (state.view === "activity" || state.view === "office" || state.view === "settings") loadTasks(); }, 3000);
         }

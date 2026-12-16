@@ -467,6 +467,38 @@ class WebIntelTests(unittest.TestCase):
         uncertain = [r for r in recs.values() if r["source_facts"]["normalized_url"] == "https://v080.example/jobs/99"][0]
         self.assertIn("V080 Corp", uncertain["deterministic"]["possible_duplicate_of"])
 
+    def test_12_serve_high_concurrency_no_connection_reset(self):
+        import concurrent.futures
+        import subprocess
+        import urllib.request
+        import serve as hf_serve
+
+        self.assertGreaterEqual(hf_serve._HireframeHTTPServer.request_queue_size, 64)
+        proc = subprocess.Popen(
+            [sys.executable, str(REPO / "scripts" / "serve.py"), "--no-open", "--ready-json", "--data", str(self.data_dir), "--port", "18945"],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            env=dict(os.environ, HIREFRAME_CONFIG_DIR=str(self.cfg_dir)),
+        )
+        try:
+            line = proc.stdout.readline().strip()
+            self.assertTrue(line.startswith("HIREFRAME_READY "), line)
+            ready = json.loads(line[len("HIREFRAME_READY "):])
+            base_url = ready["url"].split("/app/")[0]
+            token = ready["url"].split("token=")[-1]
+            paths = ["/app/settings.js", "/api/usage", "/api/system/status", "/api/intel/summary"] * 5
+
+            def hit(p):
+                req = urllib.request.Request(f"{base_url}{p}", headers={"X-Hireframe-Token": token})
+                with urllib.request.urlopen(req, timeout=10) as r:
+                    return r.status
+
+            with concurrent.futures.ThreadPoolExecutor(max_workers=20) as pool:
+                statuses = list(pool.map(hit, paths))
+            self.assertEqual(statuses, [200] * 20)
+        finally:
+            proc.terminate()
+            proc.wait(timeout=5)
+
 
 if __name__ == "__main__":
     unittest.main()
