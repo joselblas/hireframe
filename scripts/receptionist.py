@@ -202,6 +202,7 @@ def get_live_capabilities(data_dir):
         "paused": bool(auto.get("paused", False)),
         "permissions": auto.get("permissions") or {},
         "locked_actions": list(automation.LOCKED_APPROVAL_ACTIONS),
+        "routing_summary": router.recommend_configuration(data_dir),
     }
 
 
@@ -312,39 +313,47 @@ def _classify_clause(clause, target, caps):
     return (None, None)
 
 
-def _route_info(task_name, privacy, auto_level, provider_id=None):
+def _route_info(task_name, privacy, auto_level, provider_id=None, data_dir=None):
     if task_name in ("deterministic_query", "browser_inspect", "receptionist_routing"):
         return {
             "execution_mode": "deterministic",
             "provider_name": "none",
             "model": "",
+            "access_kind": "deterministic",
             "routing_reason": "Deterministic local execution",
+            "fallback_reason": "",
         }
     if provider_id and provider_id != "auto":
         return {
             "execution_mode": "user_selected",
             "provider_name": str(provider_id),
             "model": "",
+            "access_kind": "user_selected",
             "routing_reason": "Explicitly selected by user",
+            "fallback_reason": "",
         }
     if int(auto_level or 2) <= 1:
         return {
             "execution_mode": "deterministic",
             "provider_name": "none",
             "model": "",
+            "access_kind": "deterministic",
             "routing_reason": "Level 1 (Manual): deterministic rules only",
+            "fallback_reason": "",
         }
-    r = router.route_task(task_name, privacy=privacy, escalate=False)
+    r = router.route_task(task_name, privacy=privacy, escalate=(int(auto_level or 2) >= 4), data_dir=data_dir)
     prov = r.get("provider") or {}
     return {
         "execution_mode": r.get("mode") or "deterministic",
         "provider_name": prov.get("name") or "none",
         "model": prov.get("model") or "",
+        "access_kind": r.get("access_kind") or "deterministic",
         "routing_reason": r.get("reason") or "",
+        "fallback_reason": r.get("fallback_reason") or "",
     }
 
 
-def _build_steps(intents, target, message, caps, privacy, provider_id=None):
+def _build_steps(intents, target, message, caps, privacy, provider_id=None, data_dir=None):
     rt = caps["browser_runtime"]
     perms = caps["permissions"]
     lvl = caps["automation_level"]
@@ -365,7 +374,7 @@ def _build_steps(intents, target, message, caps, privacy, provider_id=None):
             return None
         seen.add(dedup_key)
         sid = "step-%d" % (len(steps) + 1)
-        rinfo = _route_info(route_task_name, privacy, lvl, provider_id=provider_id)
+        rinfo = _route_info(route_task_name, privacy, lvl, provider_id=provider_id, data_dir=data_dir)
         steps.append({
             "id": sid,
             "agent_id": agent_id,
@@ -379,7 +388,9 @@ def _build_steps(intents, target, message, caps, privacy, provider_id=None):
             "execution_mode": rinfo["execution_mode"],
             "provider_name": rinfo["provider_name"],
             "model": rinfo["model"],
+            "access_kind": rinfo["access_kind"],
             "routing_reason": rinfo["routing_reason"],
+            "fallback_reason": rinfo["fallback_reason"],
             "status": status,
             "reason": reason,
             "enabled": status != "unavailable",
@@ -551,7 +562,7 @@ def plan_request(data_dir, message, context=None, lang=None, provider_id=None):
         }
         return _save_plan(data_dir, plan)
 
-    steps, warnings = _build_steps(intents, target, msg, caps, privacy, provider_id=provider_id)
+    steps, warnings = _build_steps(intents, target, msg, caps, privacy, provider_id=provider_id, data_dir=data_dir)
     has_fill = any(s["kind"] == "browser" and s["workflow_or_recipe"] == "fill" for s in steps)
     requires_confirm = (len(steps) > 1) or has_fill or bool(warnings)
     plan = {

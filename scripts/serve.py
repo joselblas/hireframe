@@ -38,6 +38,7 @@ import socket
 import sys
 import tempfile
 import threading
+import time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -57,6 +58,7 @@ import providers  # noqa: E402
 import receptionist  # noqa: E402
 import recipes  # noqa: E402
 import router  # noqa: E402
+import scheduler  # noqa: E402
 import secrets_store  # noqa: E402
 import task_store  # noqa: E402
 import usage
@@ -460,7 +462,7 @@ class Handler(BaseHTTPRequestHandler):
                 "cli_agents": agents_out,
                 "cli_agent_execution_enabled": bool(auto.get("cli_agent_execution_enabled", False)),
                 "scheduled_cli_agent_execution_enabled": bool(auto.get("scheduled_cli_agent_execution_enabled", False)),
-                "scheduled_cli_agent_execution_active": False,
+                "scheduled_cli_agent_execution_active": bool(auto.get("cli_agent_execution_enabled") and auto.get("scheduled_cli_agent_execution_enabled")),
                 "paused": auto["paused"],
                 "active_tasks": [t for t in automation.TASKS.list_tasks() if t["status"] == "running"],
                 "supported_workflows": [
@@ -813,6 +815,99 @@ class Handler(BaseHTTPRequestHandler):
                 code = 403 if e.error_code in ("explicit_approval_required", "sensitive_field_blocked", "permission_disabled", "blocked_url") else 400
                 return self.send_json(code, {"ok": False, "error": str(e), "error_code": e.error_code, "action_blocked": e.action_blocked})
 
+        if rest == "control-centre" and method == "GET":
+            return self.send_json(200, router.get_control_centre_state(data))
+
+        if rest == "routing/recommend" and method == "GET":
+            qs = parse_qs(urlsplit(self.path).query)
+            lvl_raw = (qs.get("level") or [None])[0]
+            lvl = int(lvl_raw) if lvl_raw and lvl_raw.isdigit() else None
+            return self.send_json(200, router.recommend_configuration(data, level=lvl))
+
+        if rest == "routing/simulate" and method == "POST":
+            body = self.read_json() or {}
+            lvl = body.get("level")
+            return self.send_json(200, router.recommend_configuration(
+                data,
+                level=int(lvl) if lvl is not None else None,
+                privacy=body.get("privacy"),
+                policy_override=body.get("policy_override"),
+                workflow_routing_override=body.get("workflow_routing_override"),
+                allow_cli_override=body.get("allow_cli_override"),
+                allow_sched_cli_override=body.get("allow_sched_cli_override"),
+            ))
+
+        if rest == "routing/apply-recommended" and method == "POST":
+            body = self.read_json() or {}
+            lvl = body.get("level")
+            return self.send_json(200, router.apply_recommended_configuration(data, level=int(lvl) if lvl is not None else None))
+
+        if rest == "browser/test" and method == "POST":
+            rt = browser_runtime.detect_runtime(force=True)
+            t0 = time.monotonic()
+            if not rt.get("available") and not os.environ.get("HIREFRAME_BROWSER_WORKER"):
+                return self.send_json(200, {
+                    "ok": False,
+                    "runtime": rt,
+                    "duration_ms": int((time.monotonic() - t0) * 1000),
+                    "error": rt.get("reason") or "Playwright runtime unavailable.",
+                })
+            tmp_dir = tempfile.TemporaryDirectory()
+            try:
+                browser_runtime.BROWSER.start(Path(tmp_dir.name), headless=True, url="about:blank", agent_id="user")
+                insp = browser_runtime.BROWSER.inspect(Path(tmp_dir.name), actor="user")
+                browser_runtime.BROWSER.stop(Path(tmp_dir.name))
+                return self.send_json(200, {
+                    "ok": True,
+                    "runtime": rt,
+                    "duration_ms": int((time.monotonic() - t0) * 1000),
+                    "title": (insp.get("inspection") or {}).get("title") or "about:blank",
+                    "error": "",
+                })
+            except Exception as e:
+                try:
+                    browser_runtime.BROWSER.stop(Path(tmp_dir.name))
+                except Exception:
+                    pass
+                return self.send_json(200, {
+                    "ok": False,
+                    "runtime": rt,
+                    "duration_ms": int((time.monotonic() - t0) * 1000),
+                    "error": str(e)[:240],
+                })
+            finally:
+                tmp_dir.cleanup()
+
+        if rest == "scheduler" and method == "GET":
+            return self.send_json(200, scheduler.get_status(data))
+
+        if rest == "scheduler/routine" and method == "PUT":
+            body = self.read_json()
+            if not isinstance(body, dict):
+                return self.send(400, "Bad body")
+            try:
+                return self.send_json(200, {"ok": True, "routine": scheduler.save_routine(data, body)})
+            except ValueError as e:
+                return self.send(400, str(e))
+            except LookupError as e:
+                return self.send(404, str(e))
+
+        if rest == "scheduler/run" and method == "POST":
+            body = self.read_json() or {}
+            try:
+                entry = scheduler.run_routine(data, str(body.get("routine_id") or ""), trigger="user")
+                return self.send_json(200, {"ok": True, "run": entry, "scheduler": scheduler.get_status(data)})
+            except LookupError as e:
+                return self.send(404, str(e))
+
+        if rest == "scheduler/retry" and method == "POST":
+            body = self.read_json() or {}
+            try:
+                entry = scheduler.retry_run(data, str(body.get("run_id") or ""))
+                return self.send_json(200, {"ok": True, "run": entry, "scheduler": scheduler.get_status(data)})
+            except LookupError as e:
+                return self.send(404, str(e))
+
         if rest == "reception/state" and method == "GET":
             return self.send_json(200, {
                 "capabilities": receptionist.get_live_capabilities(data),
@@ -993,11 +1088,13 @@ def main():
     print("Close this window or press Ctrl+C to stop.", flush=True)
     if not args.no_open:
         threading.Timer(0.4, lambda: webbrowser.open(url)).start()
+    scheduler.DAEMON.start(data)
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
         print("\nStopped.")
     finally:
+        scheduler.DAEMON.stop()
         browser_runtime.BROWSER.stop_all()
         httpd.server_close()
     return 0
