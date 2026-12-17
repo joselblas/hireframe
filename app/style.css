@@ -864,3 +864,16 @@ body.no-agents .office-inspector { grid-column: 1 / -1; }
 .ws-form-row input { flex: 1; min-width: 0; padding: 4px 8px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface); color: var(--ink); font: inherit; font-size: var(--t-xs); }
 .ws-links-list { display: flex; flex-direction: column; gap: 2px; }
 .ws-ctx-grid { display: grid; gap: var(--s-3); }
+
+/* Smart Routing Control Centre & Scheduler */
+.st-health-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-3); margin-top: var(--s-4); }
+@media (max-width: 860px) { .st-health-grid { grid-template-columns: 1fr; } }
+.st-health-grid .card { display: grid; gap: var(--s-2); padding: var(--s-3); background: var(--surface-soft); }
+.st-level-guide { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-3); margin-top: var(--s-2); padding: var(--s-3); background: var(--surface-soft); border: 1px solid var(--line); border-radius: var(--r-md); }
+@media (max-width: 860px) { .st-level-guide { grid-template-columns: 1fr; } }
+.st-sim-box { margin-top: var(--s-3); padding: var(--s-3); border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--surface-soft); display: grid; gap: var(--s-2); }
+.st-advanced { margin-top: var(--s-3); }
+.st-advanced > summary { list-style: none; cursor: pointer; display: inline-flex; }
+.st-routine-card { border: 1px solid var(--line); border-radius: var(--r-md); padding: var(--s-3); background: var(--surface-soft); display: grid; gap: var(--s-2); }
+.st-rt-meta { display: flex; gap: var(--s-2); flex-wrap: wrap; align-items: center; }
+.st-rt-meta select, .st-rt-meta input[type="time"] { min-height: var(--ctrl-h-sm); padding: 4px 8px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface); color: var(--ink); font: inherit; font-size: var(--t-xs); }

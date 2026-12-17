@@ -3,7 +3,7 @@
   "use strict";
 
   var st = {
-    tab: "general", // general | profile | providers | browser | automation | usage | privacy
+    tab: "routing", // routing | general | profile | providers | browser | automation | usage | privacy
     loaded: false,
     loading: false,
     status: null,
@@ -14,6 +14,12 @@
     usage: null,
     efficiency: null,
     privacy: null,
+    controlCentre: null,
+    scheduler: null,
+    simResult: null,
+    simOpen: false,
+    browserTestResult: null,
+    browserTesting: false,
     addFormOpen: false,
     addTpl: "ollama",
     addDraft: { name: "My Ollama", model: "", url: "http://127.0.0.1:11434/v1", key: "" },
@@ -74,6 +80,8 @@
       fetchSection("usage", "usage"),
       fetchSection("efficiency", "efficiency"),
       fetchSection("privacy", "privacy"),
+      fetchSection("controlCentre", "control-centre"),
+      fetchSection("scheduler", "scheduler"),
     ]).then(function (res) {
       if (res[0] !== null) st.status = res[0];
       if (res[1] !== null) st.profile = res[1];
@@ -83,6 +91,8 @@
       if (res[5] !== null) st.usage = res[5];
       if (res[6] !== null) st.efficiency = res[6];
       if (res[7] !== null) st.privacy = res[7];
+      if (res[8] !== null) st.controlCentre = res[8];
+      if (res[9] !== null) st.scheduler = res[9];
       st.loaded = true;
       st.loading = false;
       var invR = tauriInvoke();
@@ -97,6 +107,7 @@
 
   function renderTabs() {
     var tabs = [
+      ["routing", txt("Smart Routing", "Enrutado inteligente")],
       ["general", txt("General", "General")],
       ["profile", txt("Profile", "Perfil")],
       ["providers", txt("AI Providers", "Proveedores IA")],
@@ -245,6 +256,101 @@
       '</div>';
   }
 
+  function accessKindLabel(kind) {
+    if (kind === "local") return txt("Local", "Local");
+    if (kind === "api_key") return txt("API Key", "Clave API");
+    if (kind === "subscription_cli") return txt("Subscription / CLI", "Suscripción / CLI");
+    return txt("Deterministic", "Determinista");
+  }
+
+  function renderSmartRouting() {
+    var cc = st.controlCentre || {};
+    var auto = st.automation || cc.automation || { level: 2, paused: false };
+    var rec = st.simResult || cc.recommendation || { level: auto.level || 2, routes: [], warnings: [], level_guide: [] };
+    var provs = (st.providers && st.providers.providers) || (cc.providers && cc.providers.providers) || [];
+    var verifiedProvs = provs.filter(function (p) { return p.enabled !== false && p.last_status === "ok"; }).length;
+    var brRt = (cc.browser && cc.browser.runtime) || (st.browserAgents && st.browserAgents.agent_browser_runtime) || {};
+    var sched = st.scheduler || cc.scheduler || { routines: [], in_app_scheduler: "stopped" };
+    var enabledRoutines = (sched.routines || []).filter(function (r) { return r.enabled; }).length;
+    var guide = (rec.level_guide || []).find(function (g) { return g.level === rec.level; }) || {};
+
+    var lvlPills = [1, 2, 3, 4].map(function (n) {
+      return '<button type="button" class="chip" data-act="st-auto-lvl" data-v="' + n + '" aria-pressed="' + (auto.level === n) + '">' + esc(txt("Level ", "Nivel ") + n) + '</button>';
+    }).join("");
+
+    var healthGrid = '<div class="st-health-grid">' +
+      '<div class="card"><strong>' + esc(txt("AI Providers", "Proveedores IA")) + '</strong>' +
+        '<p class="muted small">' + esc(provs.length + " " + txt("configured", "configurados") + " · " + verifiedProvs + " " + txt("verified", "verificados")) + '</p>' +
+        '<button type="button" class="btn sm ghost" data-act="st-tab" data-tab="providers">' + esc(txt("Manage", "Gestionar")) + '</button></div>' +
+      '<div class="card"><strong>' + esc(txt("Agent Browser", "Navegador de agente")) + '</strong>' +
+        '<p class="muted small">' + esc(brRt.available ? (brRt.engine || "Playwright ready") : (brRt.reason || txt("Unavailable", "No disponible"))) + '</p>' +
+        '<div class="fu-actions"><button type="button" class="btn sm ghost" data-act="st-browser-test"' + (st.browserTesting ? " disabled" : "") + '>' + esc(st.browserTesting ? txt("Testing...", "Probando...") : txt("Test browser", "Probar navegador")) + '</button>' +
+        '<button type="button" class="btn sm quiet" data-act="st-tab" data-tab="browser">' + esc(txt("Details", "Detalles")) + '</button></div></div>' +
+      '<div class="card"><strong>' + esc(txt("Scheduler", "Programador")) + '</strong>' +
+        '<p class="muted small">' + esc(enabledRoutines + " " + txt("active routine(s)", "rutina(s) activa(s)") + " · " + (sched.in_app_scheduler || "stopped")) + '</p>' +
+        '<button type="button" class="btn sm ghost" data-act="st-tab" data-tab="automation">' + esc(txt("Configure", "Configurar")) + '</button></div>' +
+    '</div>';
+
+    var brTestHtml = st.browserTestResult
+      ? '<div class="callout ' + (st.browserTestResult.ok ? "" : "caution") + '" style="margin-top:12px"><div><p>' +
+        esc(st.browserTestResult.ok
+          ? txt("Browser test passed (" + st.browserTestResult.duration_ms + " ms).", "Prueba de navegador correcta (" + st.browserTestResult.duration_ms + " ms).")
+          : (st.browserTestResult.error || txt("Browser test failed.", "Prueba de navegador fallida."))) +
+        '</p></div></div>'
+      : '';
+
+    var warnHtml = (rec.warnings || []).length
+      ? '<div class="callout caution" style="margin-top:12px"><div>' + rec.warnings.map(function (w) { return '<p>' + esc(w) + '</p>'; }).join("") + '</div></div>'
+      : '';
+
+    var guideHtml = '<div class="st-level-guide">' +
+      '<div><span class="label">' + esc(txt("Works at Level " + rec.level, "Funciona en Nivel " + rec.level)) + '</span><ul class="ob-points">' +
+        (guide.works || []).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join("") + '</ul></div>' +
+      '<div><span class="label">' + esc(txt("Unavailable / missing", "No disponible / falta")) + '</span><ul class="ob-points">' +
+        ((guide.unavailable || []).length ? guide.unavailable.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join("") : '<li>' + esc(txt("Nothing blocked for this level.", "Nada bloqueado en este nivel.")) + '</li>') + '</ul></div>' +
+      '<div><span class="label">' + esc(txt("Always requires you", "Siempre requiere tu acción")) + '</span><ul class="ob-points">' +
+        (guide.requires_human || []).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join("") + '</ul></div>' +
+    '</div>';
+
+    var routeRows = (rec.routes || []).map(function (r) {
+      var targetTxt = r.mode === "deterministic"
+        ? txt("Deterministic rules", "Reglas deterministas")
+        : (r.provider_name + (r.model ? " (" + r.model + ")" : ""));
+      var stTag = r.verified_ok
+        ? '<span class="tag calm">' + esc(txt("Ready", "Listo")) + '</span>'
+        : '<span class="tag attn-soft">' + esc(txt("Unverified / fallback", "Sin verificar")) + '</span>';
+      return '<tr><td><strong>' + esc(r.task.replace(/_/g, " ")) + '</strong></td>' +
+        '<td>' + esc(targetTxt) + (r.is_override ? ' <span class="tag">' + esc(txt("Override", "Manual")) + '</span>' : '') + '</td>' +
+        '<td><span class="tag">' + esc(accessKindLabel(r.access_kind)) + '</span></td>' +
+        '<td>' + stTag + '</td>' +
+        '<td class="muted small">' + esc(r.fallback_reason || r.reason || "") + '</td></tr>';
+    }).join("");
+
+    var simHtml = st.simOpen ? (
+      '<div class="st-sim-box"><div class="st-prov-head"><strong>' + esc(txt("Simulate alternative setup (does not change active settings)", "Simular configuración alternativa (no cambia ajustes activos)")) + '</strong>' +
+      (st.simResult ? '<button type="button" class="btn sm quiet" data-act="st-sim-reset">' + esc(txt("Reset simulation", "Restablecer")) + '</button>' : '') + '</div>' +
+      '<div class="st-form"><div class="grid">' +
+        '<label><span>' + esc(txt("Level", "Nivel")) + '</span><select id="stSimLevel">' + [1, 2, 3, 4].map(function (n) { return '<option value="' + n + '"' + (rec.level === n ? " selected" : "") + '>' + esc(txt("Level ", "Nivel ") + n) + '</option>'; }).join("") + '</select></label>' +
+        '<label><span>' + esc(txt("Policy", "Política")) + '</span><select id="stSimPolicy">' + ["local_first", "lowest_cost", "lowest_latency", "quality_first", "user_selected"].map(function (p) { return '<option value="' + p + '"' + (rec.active_policy === p ? " selected" : "") + '>' + esc(p.replace(/_/g, " ")) + '</option>'; }).join("") + '</select></label>' +
+        '<label><span>' + esc(txt("Privacy", "Privacidad")) + '</span><select id="stSimPrivacy"><option value="local-only"' + (rec.privacy === "local-only" ? " selected" : "") + '>local-only</option><option value="cloud-ok"' + (rec.privacy === "cloud-ok" ? " selected" : "") + '>cloud-ok</option></select></label>' +
+      '</div><div class="fu-actions"><button type="button" class="btn sm accent" data-act="st-sim-run">' + esc(txt("Run simulation", "Simular")) + '</button></div></div></div>'
+    ) : '';
+
+    return '<section class="card"><div class="row-head"><div><h2>' + esc(txt("Control Centre & Smart Routing", "Centro de control y enrutado inteligente")) + '</h2>' +
+      '<p class="muted">' + esc(txt("Hireframe picks the cheapest capable option for each task and reserves stronger models for complex work.", "Hireframe elige la opción capaz más económica para cada tarea y reserva modelos más potentes para trabajo complejo.")) + '</p></div>' +
+      '<div class="fu-actions"><button type="button" class="btn sm ghost" data-act="st-sim-toggle">' + esc(st.simOpen ? txt("Hide simulator", "Ocultar simulador") : txt("Simulate alternative", "Simular alternativa")) + '</button>' +
+      '<button type="button" class="btn sm accent" data-act="st-restore-rec">' + esc(txt("Restore recommended", "Restaurar recomendado")) + '</button></div></div>' +
+      '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px"><span class="label">' + esc(txt("Automation level", "Nivel")) + '</span>' + lvlPills +
+      '<span class="tag">' + esc(txt("Privacy: ", "Privacidad: ") + (rec.privacy || "local-only")) + '</span>' +
+      '<span class="tag">' + esc(txt("Policy: ", "Política: ") + (rec.active_policy || "local_first").replace(/_/g, " ")) + '</span>' +
+      (rec.is_simulation ? '<span class="tag attn-decision">' + esc(txt("Simulation preview", "Vista simulada")) + '</span>' : '') + '</div>' +
+      healthGrid + brTestHtml + warnHtml + simHtml +
+      '<h3 class="sub-h" style="margin-top:20px">' + esc(txt("What works at this level", "Qué funciona en este nivel")) + '</h3>' + guideHtml +
+      '<h3 class="sub-h" style="margin-top:20px">' + esc(txt("Active routing by task", "Enrutado activo por tarea")) + '</h3>' +
+      '<div class="table-wrap"><table class="craft-table"><thead><tr><th>' + esc(txt("Task", "Tarea")) + '</th><th>' + esc(txt("Route", "Ruta")) + '</th><th>' + esc(txt("Access", "Acceso")) + '</th><th>' + esc(txt("Status", "Estado")) + '</th><th>' + esc(txt("Explanation", "Motivo")) + '</th></tr></thead><tbody>' + routeRows + '</tbody></table></div>' +
+      '</section>';
+  }
+
   function renderProviderGroup(title, sub, list, defId) {
     var rows = !list.length ? '<p class="muted">' + esc(txt("None configured yet.", "Ninguno configurado aún.")) + '</p>' :
       '<div class="st-prov-list">' + list.map(function (p) {
@@ -253,8 +359,10 @@
         var statusLbl = p.last_status === "ok" ? txt("Connected", "Conectado") : p.last_status === "error" ? txt("Error", "Error") : txt("Not tested", "Sin probar");
         var caps = (p.capabilities || []).map(function (c) { return '<span class="tag">' + esc(c.replace(/_/g, " ")) + '</span>'; }).join(" ");
         var keyInfo = p.secret_name ? (' · ' + (p.secret_status && p.secret_status.configured ? esc(txt("Key: ", "Clave: ") + p.secret_status.hint + " (" + p.secret_status.source + ")") : esc(txt("Key missing", "Falta clave")))) : "";
+        var ak = p.type === "cli_agent" ? "subscription_cli" : p.type === "api" ? "api_key" : "local";
         return '<div class="st-prov-item">' +
           '<div class="st-prov-head"><div><strong>' + esc(p.name) + '</strong> ' +
+            '<span class="tag">' + esc(accessKindLabel(ak)) + '</span> ' +
             (isDef ? '<span class="tag accent">' + esc(txt("Default", "Predeterminado")) + '</span> ' : '') +
             '<span class="tag ' + stCls + '">' + esc(statusLbl) + '</span>' +
             (p.enabled === false ? ' <span class="tag">' + esc(txt("Disabled", "Desactivado")) + '</span>' : '') +
@@ -441,6 +549,7 @@
       renderProviderGroup(txt("Local inference providers", "Proveedores locales"), txt("Run on your own hardware. Nothing leaves your computer.", "Funcionan en tu equipo. Nada sale de tu ordenador."), locals, reg.default_provider_id) +
       renderProviderGroup(txt("External API providers", "Proveedores API externos"), txt("You supply your own API key and pay the provider directly. Never used silently as fallback.", "Usas tu propia clave API y pagas al proveedor. Nunca se usan en silencio como respaldo."), apis, reg.default_provider_id) +
       renderProviderGroup(txt("Installed CLI agents", "Agentes CLI instalados"), txt("Terminal agents with their own authentication and file/tool capabilities.", "Agentes de terminal con su propia autenticación y herramientas."), clis, reg.default_agent_id) +
+      '<details class="st-advanced"><summary class="btn sm ghost">' + esc(txt("Advanced manual routing & policy overrides", "Opciones avanzadas de enrutado manual")) + '</summary>' +
       '<section class="card"><div class="card-head"><h2>' + esc(txt("Workflow routing", "Asignación por flujo")) + '</h2><p>' + esc(txt("Assign specific providers to workflows. Hireframe never falls back to a paid provider silently.", "Asigna proveedores específicos a cada flujo. Hireframe nunca recurre en silencio a un proveedor de pago.")) + '</p></div>' +
       '<div class="table-wrap"><table class="craft-table"><tbody>' + routingRows + '</tbody></table></div>' +
       '<div class="fu-actions" style="margin-top:12px"><button type="button" class="btn" data-act="st-save-routing">' + esc(txt("Save routing", "Guardar asignación")) + '</button></div></section>' +
@@ -450,7 +559,7 @@
           var curPol = (st.efficiency && st.efficiency.routing_policy) || "local_first";
           return '<option value="' + esc(pol) + '"' + (curPol === pol ? " selected" : "") + '>' + esc(pol.replace(/_/g, " ")) + '</option>';
         }).join("") +
-      '</select></label><div class="fu-actions"><button type="button" class="btn accent" data-act="st-save-policy">' + esc(txt("Save policy", "Guardar política")) + '</button></div></div></section>';
+      '</select></label><div class="fu-actions"><button type="button" class="btn accent" data-act="st-save-policy">' + esc(txt("Save policy", "Guardar política")) + '</button></div></div></section></details>';
   }
 
   function renderBrowserAgents() {
@@ -473,13 +582,15 @@
     var cliExecBtn = '<button type="button" class="btn sm ghost" data-act="st-tab" data-tab="automation">' + esc(txt("Configure in Automation", "Configurar en Automatización")) + '</button>';
     var abr = ba.agent_browser_runtime || {};
     var abrHtml = abr.available
-      ? '<span class="tag calm">' + esc(abr.engine || "playwright-chromium") + '</span> <span class="muted small">' + esc(abr.python || "") + '</span> <button type="button" class="btn sm ghost" data-act="ws-surf-open" data-mode="browser">' + esc(txt("Open Agent Browser", "Abrir navegador de agente")) + '</button>'
+      ? '<span class="tag calm">' + esc(abr.engine || "playwright-chromium") + '</span> <span class="muted small">' + esc(abr.python || "") + '</span> <button type="button" class="btn sm ghost" data-act="st-browser-test"' + (st.browserTesting ? " disabled" : "") + '>' + esc(st.browserTesting ? txt("Testing...", "Probando...") : txt("Test browser", "Probar navegador")) + '</button> <button type="button" class="btn sm ghost" data-act="ws-surf-open" data-mode="browser">' + esc(txt("Open Agent Browser", "Abrir navegador de agente")) + '</button>'
       : '<span class="tag">' + esc(txt("Unavailable", "No disponible")) + '</span> <span class="muted small">' + esc(abr.reason || abr.install_hint || "") + '</span>';
+    var fillPerm = (st.automation && st.automation.permissions && st.automation.permissions.fill_application_forms) || "disabled";
     return '<section class="card"><div class="card-head"><h2>' + esc(txt("Browser & Agents", "Navegador y Agentes")) + '</h2><p>' + esc(txt("Detected browsers, installed CLI agents, and safety boundaries.", "Navegadores detectados, agentes CLI instalados y límites de seguridad.")) + '</p></div>' +
       '<div class="st-kv"><span>' + esc(txt("Detected browsers", "Navegadores detectados")) + '</span><span>' + esc(browsers.length ? browsers.join(", ") : txt("None detected", "Ninguno detectado")) + '</span></div>' +
       '<div class="st-kv"><span>' + esc(txt("Agent Browser runtime", "Runtime de navegador de agente")) + '</span><span style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">' + abrHtml + '</span></div>' +
+      '<div class="st-kv"><span>' + esc(txt("Agents using browser", "Agentes con navegador")) + '</span><span>Scout (inspect &amp; extract) · Milo (form prep, permission: ' + esc(fillPerm) + ')</span></div>' +
       '<div class="st-kv"><span>' + esc(txt("CLI execution (user-triggered)", "Ejecución CLI (iniciada por usuario)")) + '</span><span style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">' + esc(ba.cli_agent_execution_enabled ? txt("Enabled", "Activada") : txt("Disabled (default)", "Desactivada (por defecto)")) + ' ' + cliExecBtn + '</span></div>' +
-      '<div class="st-kv"><span>' + esc(txt("Scheduled CLI execution (unattended)", "Ejecución CLI programada (sin supervisión)")) + '</span><span>' + esc(txt("Disabled for safety (requires explicit user trigger)", "Desactivada por seguridad (requiere inicio explícito del usuario)")) + '</span></div>' +
+      '<div class="st-kv"><span>' + esc(txt("Scheduled CLI execution (unattended)", "Ejecución CLI programada (sin supervisión)")) + '</span><span>' + esc(ba.scheduled_cli_agent_execution_active ? txt("Enabled for opted-in routines", "Activada para rutinas autorizadas") : txt("Disabled (enable in Automation if desired)", "Desactivada (actívala en Automatización si quieres)")) + '</span></div>' +
       '<h3 class="sub-h">' + esc(txt("CLI agents", "Agentes CLI")) + '</h3>' +
       '<div class="table-wrap"><table class="craft-table"><tbody>' + cliRows + '</tbody></table></div>' +
       '<h3 class="sub-h">' + esc(txt("Safety & authentication rules", "Reglas de seguridad y autenticación")) + '</h3>' +
@@ -536,13 +647,49 @@
         '<label><span>' + esc(txt("OS Scheduler", "Programador del sistema")) + '</span><span>' + esc(a.scheduler_status || "off") + '</span></label>' +
       '</div>' +
       '<div class="st-form" style="margin-top:16px">' +
-        '<label style="display:flex;align-items:center;gap:10px"><input id="stCliExec" type="checkbox" style="width:auto"' + (a.cli_agent_execution_enabled ? " checked" : "") + '><span>' + esc(txt("Enable explicit user-triggered CLI agent execution (does not authorize unattended scheduled runs)", "Activar ejecución CLI iniciada por el usuario (no autoriza ejecuciones programadas sin supervisión)")) + '</span></label>' +
-        '<div class="st-kv" style="margin-top:8px"><span>' + esc(txt("Scheduled CLI agent execution (unattended)", "Ejecución CLI programada sin supervisión")) + '</span><span class="tag">' + esc(txt("Not available yet", "No disponible todavía")) + '</span></div>' +
+        '<label style="display:flex;align-items:center;gap:10px"><input id="stCliExec" type="checkbox" style="width:auto"' + (a.cli_agent_execution_enabled ? " checked" : "") + '><span>' + esc(txt("Enable user-triggered CLI agent execution", "Activar ejecución CLI iniciada por el usuario")) + '</span></label>' +
+        '<label style="display:flex;align-items:center;gap:10px"><input id="stSchedCliExec" type="checkbox" style="width:auto"' + (a.scheduled_cli_agent_execution_enabled ? " checked" : "") + '><span>' + esc(txt("Allow scheduled CLI execution for explicitly enabled routines", "Permitir ejecución CLI programada en rutinas habilitadas")) + '</span></label>' +
       '</div><div class="fu-actions">' +
         '<button type="button" class="btn accent" data-act="st-save-auto">' + esc(txt("Save automation settings", "Guardar automatización")) + '</button>' +
-        '<button type="button" class="btn ghost" data-act="st-sched-install">' + esc(txt("Enable daily schedule", "Activar programación diaria")) + '</button>' +
-        '<button type="button" class="btn ghost" data-act="st-sched-remove">' + esc(txt("Disable schedule", "Desactivar programación")) + '</button>' +
-      '</div></div></section>';
+        '<button type="button" class="btn ghost" data-act="st-sched-install">' + esc(txt("Enable OS daily schedule", "Activar programación diaria del SO")) + '</button>' +
+        '<button type="button" class="btn ghost" data-act="st-sched-remove">' + esc(txt("Disable OS schedule", "Desactivar programación del SO")) + '</button>' +
+      '</div></div></section>' + renderSchedulerCard();
+  }
+
+  function renderSchedulerCard() {
+    var sc = st.scheduler || { routines: [], history: [], in_app_scheduler: "stopped", os_scheduler: "off", in_app_note: "" };
+    var routinesHtml = (sc.routines || []).map(function (r) {
+      var name = (r.name && (r.name[window.HireframeCtx && window.HireframeCtx.lang === "es" ? "es" : "en"] || r.name.en)) || r.id;
+      var desc = (r.description && (r.description[window.HireframeCtx && window.HireframeCtx.lang === "es" ? "es" : "en"] || r.description.en)) || "";
+      return '<div class="st-routine-card" data-routine="' + esc(r.id) + '">' +
+        '<div class="st-prov-head"><div><label style="display:flex;align-items:center;gap:8px;font-weight:600"><input type="checkbox" class="st-rt-en" style="width:auto"' + (r.enabled ? " checked" : "") + '><span>' + esc(name) + '</span></label>' +
+        '<p class="muted small">' + esc(desc) + '</p></div>' +
+        '<div class="fu-actions"><button type="button" class="btn sm ghost" data-act="st-rt-save" data-id="' + esc(r.id) + '">' + esc(txt("Save", "Guardar")) + '</button>' +
+        '<button type="button" class="btn sm accent" data-act="st-rt-run" data-id="' + esc(r.id) + '">' + esc(txt("Run now", "Ejecutar ahora")) + '</button></div></div>' +
+        '<div class="st-rt-meta">' +
+          '<select class="st-rt-sched"><option value="daily"' + (r.schedule === "daily" ? " selected" : "") + '>daily</option><option value="weekdays"' + (r.schedule === "weekdays" ? " selected" : "") + '>weekdays</option><option value="weekly"' + (r.schedule === "weekly" ? " selected" : "") + '>weekly</option><option value="manual"' + (r.schedule === "manual" ? " selected" : "") + '>manual</option></select>' +
+          '<input type="time" class="st-rt-time" value="' + esc(r.time || "08:30") + '">' +
+          '<label style="display:flex;align-items:center;gap:5px"><input type="checkbox" class="st-rt-cli" style="width:auto"' + (r.allow_cli_agents ? " checked" : "") + '><span class="small">' + esc(txt("Allow CLI", "Permitir CLI")) + '</span></label>' +
+          '<label style="display:flex;align-items:center;gap:5px"><input type="checkbox" class="st-rt-br" style="width:auto"' + (r.allow_browser ? " checked" : "") + '><span class="small">' + esc(txt("Allow browser", "Permitir navegador")) + '</span></label>' +
+          '<span class="tag">' + esc(txt("Next: ", "Próxima: ") + (r.next_run_at || txt("manual/off", "manual/off"))) + '</span>' +
+          '<span class="tag">' + esc(txt("Last: ", "Última: ") + (r.last_status || "never")) + '</span>' +
+        '</div></div>';
+    }).join("");
+
+    var histRows = (sc.history || []).slice(0, 15).map(function (h) {
+      var retryBtn = (h.status === "error" || h.status === "partial")
+        ? '<button type="button" class="btn sm ghost" data-act="st-rt-retry" data-id="' + esc(h.id) + '">' + esc(txt("Retry", "Reintentar")) + '</button>'
+        : '';
+      return '<tr><td>' + esc(h.started_at || "") + '</td><td>' + esc(h.routine_id || "") + '</td><td>' + esc(h.trigger || "") + '</td><td><span class="tag">' + esc(h.status || "") + '</span></td><td class="muted small">' + esc(h.error || "-") + '</td><td>' + retryBtn + '</td></tr>';
+    }).join("");
+
+    return '<section class="card"><div class="card-head"><h2>' + esc(txt("Scheduled Routines", "Rutinas programadas")) + '</h2>' +
+      '<p>' + esc(sc.in_app_note || "") + '</p></div>' +
+      '<div class="st-kv"><span>' + esc(txt("In-app scheduler", "Programador en la app")) + '</span><span class="tag ' + (sc.in_app_scheduler === "running" ? "calm" : "") + '">' + esc(sc.in_app_scheduler || "stopped") + '</span></div>' +
+      '<div class="st-kv"><span>' + esc(txt("OS background scheduler", "Programador del SO")) + '</span><span>' + esc(sc.os_scheduler || "off") + '</span></div>' +
+      '<div class="st-prov-list" style="margin-top:12px">' + routinesHtml + '</div>' +
+      (histRows ? '<h3 class="sub-h" style="margin-top:20px">' + esc(txt("Routine execution history", "Historial de rutinas")) + '</h3><div class="table-wrap"><table class="craft-table"><thead><tr><th>' + esc(txt("Time", "Hora")) + '</th><th>' + esc(txt("Routine", "Rutina")) + '</th><th>' + esc(txt("Trigger", "Origen")) + '</th><th>' + esc(txt("Status", "Estado")) + '</th><th>' + esc(txt("Detail", "Detalle")) + '</th><th></th></tr></thead><tbody>' + histRows + '</tbody></table></div>' : '') +
+      '</section>';
   }
 
   function renderUsage() {
@@ -557,17 +704,22 @@
     var tokProv = extTok > 0 ? '<span class="tag calm">' + esc(txt("Measured", "Medido")) + '</span>' : '<span class="tag">' + esc(txt("Not reported", "No reportado")) + '</span>';
 
     var provRows = !(u.by_provider || []).length ? '<p class="muted">' + esc(txt("No executions recorded yet.", "Aún no hay ejecuciones registradas.")) + '</p>' :
-      '<div class="table-wrap"><table class="craft-table"><thead><tr><th>' + esc(txt("Provider", "Proveedor")) + '</th><th>' + esc(txt("Model", "Modelo")) + '</th><th class="num">' + esc(txt("Runs", "Ejecuciones")) + '</th><th class="num">' + esc(txt("Tokens (in/out)", "Tokens (ent/sal)")) + '</th><th>' + esc(txt("Cost & Provenance", "Coste y procedencia")) + '</th></tr></thead><tbody>' +
+      '<div class="table-wrap"><table class="craft-table"><thead><tr><th>' + esc(txt("Provider", "Proveedor")) + '</th><th>' + esc(txt("Access", "Acceso")) + '</th><th>' + esc(txt("Model", "Modelo")) + '</th><th class="num">' + esc(txt("Runs", "Ejecuciones")) + '</th><th class="num">' + esc(txt("Tokens (in/out)", "Tokens (ent/sal)")) + '</th><th>' + esc(txt("Errors / 429", "Errores / 429")) + '</th><th>' + esc(txt("Cost & Provenance", "Coste y procedencia")) + '</th><th>' + esc(txt("Last activity", "Última")) + '</th></tr></thead><tbody>' +
       u.by_provider.map(function (r) {
-        var hasTok = (r.input_tokens || 0) + (r.output_tokens || 0) > 0;
+        var hasTok = r.tokens_measured || ((r.input_tokens || 0) + (r.output_tokens || 0) > 0);
         var tokStr = hasTok ? ((r.input_tokens || 0) + " / " + (r.output_tokens || 0) + " (" + txt("Measured", "Medido") + ")") : txt("Not reported", "No reportado");
         var c = r.integration_type === "local"
           ? txt("Local hardware (Not reported)", "Hardware local (No reportado)")
           : r.has_cost
-            ? ("$" + r.estimated_cost_usd.toFixed(4) + " (" + txt("Estimated", "Estimado") + ")")
+            ? ("$" + r.estimated_cost_usd.toFixed(4) + " (" + esc(r.cost_basis || txt("Estimated", "Estimado")) + ")")
             : txt("Not reported", "No reportado");
-        return '<tr><td>' + esc(r.provider_name) + '</td><td class="muted">' + esc(r.model) + '</td><td class="num">' + r.requests + '</td><td class="num">' + esc(tokStr) + '</td><td>' + esc(c) + '</td></tr>';
+        var errStr = (r.errors || 0) + (r.rate_limits ? " (" + r.rate_limits + " 429)" : "");
+        return '<tr><td>' + esc(r.provider_name) + '</td><td><span class="tag">' + esc(accessKindLabel(r.access_kind)) + '</span></td><td class="muted">' + esc(r.model) + '</td><td class="num">' + r.requests + '</td><td class="num">' + esc(tokStr) + '</td><td>' + esc(errStr) + '</td><td>' + esc(c) + '</td><td class="muted small">' + esc(r.last_activity || "-") + '</td></tr>';
       }).join("") + '</tbody></table></div>';
+
+    var recentRows = (u.recent_executions || []).slice(0, 15).map(function (x) {
+      return '<tr><td class="muted small">' + esc(x.started_at) + '</td><td>' + esc(x.task || x.workflow) + '</td><td>' + esc(x.provider_name) + '</td><td><span class="tag">' + esc(x.status) + '</span></td><td class="num">' + esc(x.duration_ms + "ms") + '</td></tr>';
+    }).join("");
 
     var eff = (st.efficiency && st.efficiency.efficiency) || {};
     var cstats = (st.efficiency && st.efficiency.cache) || {};
@@ -593,6 +745,7 @@
       '</div>' +
       '<p class="muted small" style="margin-bottom:16px">' + esc(loc.note || "") + '</p>' +
       provRows +
+      (recentRows ? '<h3 class="sub-h" style="margin-top:20px">' + esc(txt("Recent executions", "Ejecuciones recientes")) + '</h3><div class="table-wrap"><table class="craft-table"><tbody>' + recentRows + '</tbody></table></div>' : '') +
       '<h3 class="sub-h" style="margin-top:24px">' + esc(txt("Optional spending limits (external APIs)", "Límites de gasto opcionales (APIs externas)")) + '</h3>' +
       '<div class="st-form"><div class="grid">' +
         '<label><span>' + esc(txt("Monthly limit (USD, blank = none)", "Límite mensual (USD)")) + '</span><input id="stLimUsd" type="number" step="0.5" min="0" value="' + esc(lim.monthly_limit_usd != null ? lim.monthly_limit_usd : "") + '"></label>' +
@@ -629,7 +782,8 @@
     var errBanner = errKeys.length
       ? '<section class="card" style="margin-bottom:16px;border-color:var(--red)"><div class="st-prov-head"><div><strong>' + esc(txt("Some settings sections failed to load", "Algunas secciones de ajustes no se pudieron cargar")) + '</strong><p class="muted small">' + esc(errKeys.map(function (k) { return k + ": " + st.errors[k]; }).join(" · ")) + '</p></div><button type="button" class="btn sm ghost" data-act="st-retry-load">' + esc(txt("Retry", "Reintentar")) + '</button></div></section>'
       : '';
-    var body = st.tab === "general" ? renderGeneral() :
+    var body = st.tab === "routing" ? renderSmartRouting() :
+               st.tab === "general" ? renderGeneral() :
                st.tab === "profile" ? renderProfile() :
                st.tab === "providers" ? renderProviders() :
                st.tab === "browser" ? renderBrowserAgents() :
@@ -641,6 +795,61 @@
   function handleAction(act, el) {
     if (act === "st-retry-load") { refreshAll(); return true; }
     if (act === "st-tab") { st.tab = el.dataset.tab; window.HireframeCtx.render(); return true; }
+    if (act === "st-sim-toggle") { st.simOpen = !st.simOpen; window.HireframeCtx.render(); return true; }
+    if (act === "st-sim-reset") { st.simResult = null; window.HireframeCtx.render(); return true; }
+    if (act === "st-sim-run") {
+      var simBody = {
+        level: +(document.getElementById("stSimLevel") && document.getElementById("stSimLevel").value || 2),
+        policy_override: document.getElementById("stSimPolicy") && document.getElementById("stSimPolicy").value,
+        privacy: document.getElementById("stSimPrivacy") && document.getElementById("stSimPrivacy").value
+      };
+      api("routing/simulate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(simBody) })
+        .then(function (r) { return r.json(); })
+        .then(function (d) { st.simResult = d; window.HireframeCtx.render(); });
+      return true;
+    }
+    if (act === "st-restore-rec") {
+      api("routing/apply-recommended", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({}) })
+        .then(function (r) { return r.json(); })
+        .then(function () { st.simResult = null; window.HireframeCtx.toast(txt("Recommended routing restored.", "Enrutado recomendado restaurado.")); refreshAll(); });
+      return true;
+    }
+    if (act === "st-browser-test") {
+      st.browserTesting = true;
+      window.HireframeCtx.render();
+      api("browser/test", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({}) })
+        .then(function (r) { return r.json(); })
+        .then(function (d) { st.browserTesting = false; st.browserTestResult = d; window.HireframeCtx.render(); })
+        .catch(function () { st.browserTesting = false; window.HireframeCtx.render(); });
+      return true;
+    }
+    if (act === "st-rt-save") {
+      var rid = el.dataset.id;
+      var card = document.querySelector('.st-routine-card[data-routine="' + rid + '"]');
+      if (!card) return true;
+      var rPay = {
+        id: rid,
+        enabled: !!(card.querySelector(".st-rt-en") && card.querySelector(".st-rt-en").checked),
+        schedule: card.querySelector(".st-rt-sched") ? card.querySelector(".st-rt-sched").value : "daily",
+        time: card.querySelector(".st-rt-time") ? card.querySelector(".st-rt-time").value : "08:30",
+        allow_cli_agents: !!(card.querySelector(".st-rt-cli") && card.querySelector(".st-rt-cli").checked),
+        allow_browser: !!(card.querySelector(".st-rt-br") && card.querySelector(".st-rt-br").checked)
+      };
+      jsonPut("scheduler/routine", rPay).then(function () { window.HireframeCtx.toast(txt("Routine saved.", "Rutina guardada.")); refreshAll(); });
+      return true;
+    }
+    if (act === "st-rt-run") {
+      api("scheduler/run", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ routine_id: el.dataset.id }) })
+        .then(function (r) { return r.json(); })
+        .then(function (d) { window.HireframeCtx.toast(txt("Routine status: ", "Estado: ") + ((d.run && d.run.status) || "ok")); refreshAll(); });
+      return true;
+    }
+    if (act === "st-rt-retry") {
+      api("scheduler/retry", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ run_id: el.dataset.id }) })
+        .then(function (r) { return r.json(); })
+        .then(function () { window.HireframeCtx.toast(txt("Retry started.", "Reintento iniciado.")); refreshAll(); });
+      return true;
+    }
     if (act === "st-rerun-ob") {
       if (window.HireframeOnboarding) window.HireframeOnboarding.reset();
       location.hash = "#onboarding";
@@ -849,6 +1058,7 @@
         permissions: perms,
         constraints: constraints,
         cli_agent_execution_enabled: !!(document.getElementById("stCliExec") && document.getElementById("stCliExec").checked),
+        scheduled_cli_agent_execution_enabled: !!(document.getElementById("stSchedCliExec") && document.getElementById("stSchedCliExec").checked),
       }).then(function () {
         window.HireframeCtx.toast(txt("Automation settings saved.", "Ajustes de automatización guardados."));
         refreshAll();
