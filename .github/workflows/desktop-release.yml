@@ -60,8 +60,8 @@ jobs:
           tagName: v__VERSION__
           releaseName: "Hireframe v__VERSION__"
           releaseBody: "Desktop builds for macOS, Windows, and Linux."
-          # Keep incomplete matrix output private until manifest validation passes.
-          releaseDraft: true
+          # v0.10.0 already exists as a published release; Tauri requires this to match.
+          releaseDraft: false
           prerelease: false
           args: ${{ matrix.args }}
 
@@ -73,7 +73,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Download this release draft's updater manifest
+      - name: Download this release's updater manifest
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
