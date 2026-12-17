@@ -15,23 +15,23 @@
 <link rel="stylesheet" href="../design/fx/fx.css">
 <style>
 :root {
-  --surface: #E1EBF0; --raised: #ffffff; --sunken: #D2E1E8;
-  --ink: #17313E; --muted: #4A6574; --faint: #476675;
-  --line: #C8D9E1; --accent: #2E5C72; --accent-soft: #CBE0E8; --on-accent: #ffffff;
-  --closed: #3F5967; --closed-soft: #E9F0F3; --aqua: #477A91;
-  --rust: #a0264f; --rust-soft: #ffe4ec; --calm: #1D5F6B; --calm-soft: #D3E8EC;
-  --shadow: 0 30px 80px -30px rgba(23,49,62,.32), 0 8px 24px -12px rgba(23,49,62,.16);
-  --serif: "Avenir Next", "Century Gothic", Futura, "Trebuchet MS", system-ui, sans-serif;
-  --sans: ui-sans-serif, -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
-  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --surface: #FFFFFF; --raised: #FFFFFF; --sunken: #F7F6F3;
+  --ink: #1C1B19; --muted: #4A4740; --faint: #6B675E;
+  --line: #EAE7E0; --accent: #2457D6; --accent-soft: #EAF0FE; --on-accent: #FFFFFF;
+  --closed: #4A4740; --closed-soft: #F0EEE9; --aqua: #2457D6;
+  --rust: #C4342B; --rust-soft: #FDEBE8; --calm: #1F8A4C; --calm-soft: #E3F4E9;
+  --shadow: 0 30px 80px -30px rgba(28,27,25,.18), 0 8px 24px -12px rgba(28,27,25,.10);
+  --serif: "Instrument Sans", ui-sans-serif, -apple-system, "Segoe UI", system-ui, sans-serif;
+  --sans: "Instrument Sans", ui-sans-serif, -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
 :root[data-theme="dark"] {
-  --surface: #0F2029; --raised: #16303C; --sunken: #0B171E;
-  --ink: #E1EBF0; --muted: #A9BEC8; --faint: #93AAB6;
-  --line: #244757; --accent: #D6AA58; --accent-soft: #20404E; --on-accent: #0F2029;
-  --closed: #B3C7D1; --closed-soft: #12262F; --aqua: #A9CDD4;
-  --rust: #ff9db8; --rust-soft: #3a1b2a; --calm: #A9CDD4; --calm-soft: #14323A;
-  --shadow: 0 30px 90px -30px rgba(0,0,0,.9), 0 0 0 1px rgba(255,255,255,.05);
+  --surface: #101217; --raised: #1A1E28; --sunken: #151821;
+  --ink: #EEF0F4; --muted: #BCC1CD; --faint: #99A0B0;
+  --line: #272C39; --accent: #7EA3FF; --accent-soft: #18254A; --on-accent: #0D1426;
+  --closed: #BCC1CD; --closed-soft: #151821; --aqua: #7EA3FF;
+  --rust: #FF7B70; --rust-soft: #3A1A18; --calm: #52C985; --calm-soft: #12301F;
+  --shadow: 0 30px 90px -30px rgba(0,0,0,.85), 0 0 0 1px rgba(255,255,255,.06);
 }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
@@ -228,16 +228,16 @@ main:focus { outline: none; }
 <header class="hero">
   <div class="wrap center hero-stage">
     <div class="glow" aria-hidden="true"></div>
-    <p class="eyebrow rv">The AI job search kit for designers</p>
+    <p class="eyebrow rv">Hireframe v0.9.0 · Desktop app for macOS, Windows &amp; Linux</p>
     <h1 class="display h1 rv">Job hunting.<br>With a <span class="fx-mark fx-full">clear head.</span></h1>
-    <p class="lede rv">Install on your computer in one command. Get up to five matching jobs each morning with tailored CVs, see your real odds, and use any AI, including a local model. You press Submit.</p>
+    <p class="lede rv">A local-first recruitment office, structured tracker, and transparent Web Intelligence in one desktop app. Discover opportunities, tailor fact-checked CVs, and use any AI — including local models. You always press Submit.</p>
     <div class="cta rv">
-      <a class="btn" href="../app/">Try the demo</a>
-      <a class="btn ghost" href="https://github.com/joselblas/hireframe/releases/latest">Download Desktop App</a>
+      <a class="btn" href="https://github.com/joselblas/hireframe/releases/tag/v0.9.0">Download v0.9.0</a>
+      <a class="btn ghost" href="../app/">Try the demo</a>
       <a class="btn ghost" href="../setup/">Set up CLI</a>
       <a class="btn ghost" href="https://github.com/joselblas/hireframe">GitHub</a>
     </div>
-    <div class="shot rv"><img class="light-img" src="../docs/screenshots/today-light.png" alt="The hireframe Today page: up to five matching jobs, gates, score, tailored CVs, reminders, skills to check and a point of view, in light theme." width="1360" height="900"><img class="dark-img" src="../docs/screenshots/today-dark.png" alt="The hireframe Today page in dark theme." width="1360" height="900"></div>
+    <div class="shot rv"><img class="light-img" src="../docs/screenshots/v0.9.0/office-light.png" alt="Hireframe v0.9.0 Recruitment Office in light theme with five specialist workstations and real-time task state." width="1280" height="860"><img class="dark-img" src="../docs/screenshots/v0.9.0/office-dark.png" alt="Hireframe v0.9.0 Recruitment Office in dark theme." width="1280" height="860"></div>
   </div>
 </header>
 
@@ -261,21 +261,43 @@ main:focus { outline: none; }
 <section class="alt" style="padding-top: clamp(60px, 9vw, 120px)" data-thread="right">
   <div class="wrap feature">
     <div class="copy">
-      <p class="eyebrow rv">Overview</p>
+      <p class="eyebrow rv">Dashboard</p>
       <h3 class="display h2 rv">One honest picture.</h3>
-      <p class="lede rv">The funnel, your interview odds with a range, the waiting list, sources and fit. Small samples are labelled as small. <span class="fx-mark">There is no fake precision here.</span></p>
+      <p class="lede rv">Cumulative historical funnel, sent applications vs inbound opportunities, weekly activity, and primary bottleneck analysis. <span class="fx-mark">There is no fake precision here.</span></p>
     </div>
-    <div class="shot rv"><img class="light-img" src="../docs/screenshots/overview-light.png" alt="The hireframe overview: key numbers, funnel, odds of an interview and a fit radar, in light theme." loading="lazy" width="1440" height="900"><img class="dark-img" src="../docs/screenshots/overview-dark.png" alt="The hireframe overview in dark theme." loading="lazy" width="1440" height="900"></div>
+    <div class="shot rv"><img src="../docs/screenshots/v0.9.0/dashboard-light.png" alt="Hireframe v0.9.0 Dashboard showing KPI cards, pipeline health funnel, and weekly activity." loading="lazy" width="1280" height="860"></div>
   </div>
 </section>
 
 <section data-thread="left">
   <div class="wrap feature flip">
-    <div class="shot rv"><img class="light-img" src="../docs/screenshots/tracker.png" alt="The tracker: filter chips, search and a sortable table of listings." loading="lazy" width="1440" height="900"><img class="dark-img" src="../docs/screenshots/tracker-dark.png" alt="The tracker in dark theme." loading="lazy" width="1440" height="900"></div>
+    <div class="shot rv"><img src="../docs/screenshots/v0.9.0/opportunities-light.png" alt="Hireframe v0.9.0 Opportunities view showing Scout Run Summary, per-source connector status, and separated Source facts vs Fit assessment." loading="lazy" width="1280" height="860"></div>
     <div class="copy">
-      <p class="eyebrow rv">Track</p>
+      <p class="eyebrow rv">Web Intelligence <span class="tag calm">v0.9.0</span></p>
+      <h3 class="display h2 rv">Discovery with provenance.</h3>
+      <p class="lede rv">Public connectors for JSON-LD JobPosting, Workable, SmartRecruiters, Recruitee, ATS, and RSS feeds. Source-level reporting, URL normalization, conservative duplicate detection, and observed facts kept separate from AI fit scores.</p>
+    </div>
+  </div>
+</section>
+
+<section class="alt">
+  <div class="wrap feature">
+    <div class="copy">
+      <p class="eyebrow rv">Tracker</p>
       <h3 class="display h2 rv">Every listing kept.</h3>
-      <p class="lede rv">Filter, search and edit every row in place. Changes save straight back to <code>tracker.csv</code> in your private folder, with a daily backup first.</p>
+      <p class="lede rv">Filter, search, and edit every row in place. Changes save straight back to canonical <code>tracker.csv</code> in your private folder with cross-platform file locking and atomic writes.</p>
+    </div>
+    <div class="shot rv"><img src="../docs/screenshots/v0.9.0/tracker-light.png" alt="Hireframe v0.9.0 Tracker table with filter chips, search, and inline editing." loading="lazy" width="1280" height="860"></div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap feature flip">
+    <div class="shot rv"><img src="../docs/screenshots/v0.9.0/board-light.png" alt="Hireframe v0.9.0 Pipeline Board showing application stages across columns." loading="lazy" width="1280" height="860"></div>
+    <div class="copy">
+      <p class="eyebrow rv">Board</p>
+      <h3 class="display h2 rv">Office, Tracker, and Board.</h3>
+      <p class="lede rv">Three connected views over the exact same workspace data. Switch between stations, table rows, and pipeline stages without losing your filters or selection.</p>
     </div>
   </div>
 </section>
@@ -283,65 +305,21 @@ main:focus { outline: none; }
 <section class="alt">
   <div class="wrap feature">
     <div class="copy">
-      <p class="eyebrow rv">Log</p>
-      <h3 class="display h2 rv">One question at a time.</h3>
-      <p class="lede rv">A reply arrived. You applied. You had an interview. Pick, press Enter, done. Nobody wants a long form on the day of a rejection.</p>
+      <p class="eyebrow rv">Activity &amp; Proposals</p>
+      <h3 class="display h2 rv">See what ran. Approve every change.</h3>
+      <p class="lede rv">Live background tasks pause at approval checkpoints, proposed tracker updates quote their source evidence, and every action is logged to <code>activity.csv</code>.</p>
     </div>
-    <div class="shot rv"><img class="light-img" src="../docs/screenshots/log.png" alt="A one-question form: What was the reply? with six large choices and a progress bar." loading="lazy" width="1440" height="900"><img class="dark-img" src="../docs/screenshots/log-dark.png" alt="The one-question form in dark theme." loading="lazy" width="1440" height="900"></div>
+    <div class="shot rv"><img src="../docs/screenshots/v0.9.0/activity-light.png" alt="Hireframe v0.9.0 Activity and Proposals view showing active tasks and the audit log." loading="lazy" width="1280" height="860"></div>
   </div>
 </section>
 
 <section>
   <div class="wrap feature flip">
-    <div class="shot rv"><img class="light-img" src="../docs/screenshots/inbox.png" alt="Proposed updates: cards showing a change, the evidence quoted from the email, and Accept or Skip." loading="lazy" width="1440" height="900"><img class="dark-img" src="../docs/screenshots/inbox-dark.png" alt="Proposed updates in dark theme." loading="lazy" width="1440" height="900"></div>
+    <div class="shot rv"><img src="../docs/screenshots/v0.9.0/settings-light.png" alt="Hireframe v0.9.0 Settings hub showing General preferences, workspace folder, and update controls." loading="lazy" width="1280" height="860"></div>
     <div class="copy">
-      <p class="eyebrow rv">Proposed updates</p>
-      <h3 class="display h2 rv">Your inbox does the typing. You make the call.</h3>
-      <p class="lede rv">An email sweep or agent reads your mail and proposes tracker updates, each with the sentence that proves it. <span class="fx-mark">Nothing changes until you accept.</span></p>
-    </div>
-  </div>
-</section>
-
-<section class="alt">
-  <div class="wrap feature">
-    <div class="copy">
-      <p class="eyebrow rv">Activity</p>
-      <h3 class="display h2 rv">See what ran and when.</h3>
-      <p class="lede rv">Every action by hireframe, your agent and the dashboard is written to <code>activity.csv</code> in your folder, with who ran it and which file changed.</p>
-    </div>
-    <div class="shot rv"><img src="../docs/screenshots/activity-light.png" alt="The Activity page: chronological log of actions by hireframe, your agent and the dashboard." loading="lazy" width="1360" height="900"></div>
-  </div>
-</section>
-
-<section>
-  <div class="wrap feature flip">
-    <div class="shot rv"><img class="light-img" src="../docs/screenshots/steady.png" alt="Steady: a rejection card with your base rate, your odds of an interview, and a pacing guard." loading="lazy" width="1440" height="900"><img class="dark-img" src="../docs/screenshots/steady-dark.png" alt="Steady in dark theme." loading="lazy" width="1440" height="900"></div>
-    <div class="copy">
-      <p class="eyebrow rv">Steady <span class="tag calm">Preview</span></p>
-      <h3 class="display h2 rv">Know your odds. Keep your head.</h3>
-      <p class="lede rv">Your own base rate, in plain words. A pacing guard that says <span class="fx-ring">three</span> is a good day. One dry line to carry after a no.</p>
-    </div>
-  </div>
-</section>
-
-<section class="alt">
-  <div class="wrap feature">
-    <div class="copy">
-      <p class="eyebrow rv">Onboarding (v0.5)</p>
-      <h3 class="display h2 rv">Start without an API key.</h3>
-      <p class="lede rv">A five-step progressive setup collects your role preferences, lets you choose local models, external APIs (OpenAI, Anthropic, Gemini), CLI agents, or no AI at all, and sets your automation level.</p>
-    </div>
-    <div class="shot rv"><img src="../docs/screenshots/onboarding-light.png" alt="Hireframe 5-step progressive onboarding: Welcome screen explaining local-first privacy and zero mandatory paid APIs." loading="lazy" width="1360" height="900"></div>
-  </div>
-</section>
-
-<section>
-  <div class="wrap feature flip">
-    <div class="shot rv"><img src="../docs/screenshots/settings-automation.png" alt="Hireframe 7-section Settings hub: General, Profile, AI Providers, Browser & Agents, Automation, Usage & Efficiency, and Privacy & Security." loading="lazy" width="1360" height="900"></div>
-    <div class="copy">
-      <p class="eyebrow rv">Settings &amp; Efficiency</p>
+      <p class="eyebrow rv">Settings &amp; Privacy</p>
       <h3 class="display h2 rv">Full control, zero guesswork.</h3>
-      <p class="lede rv">Seven dedicated sections for Profile, AI Providers (with OS Keychain storage and workflow routing), 4 Automation Levels with locked approval rules, and Efficiency Engine telemetry.</p>
+      <p class="lede rv">Configure AI Providers (CLI agents, local models, or API keys), 4 Automation Levels with locked approval rules, Usage &amp; Efficiency, and <code>PRIVACY=local-only</code>.</p>
     </div>
   </div>
 </section>
@@ -482,11 +460,11 @@ main:focus { outline: none; }
         <li>Log, Proposed updates &amp; email sweep<small>email_sweep.py from a mailbox export or Gmail connector, with quoted evidence before accepting</small></li>
         <li>CV, portfolio, Proof &amp; fact-check<small>Vault atoms, hook ledger, cv_factcheck.py, and hireframe apply stopping before Submit</small></li>
         <li>Follow-ups, weekly review &amp; Steady<small>14 and 30 day reminders, EN and ES drafts, feedback requests, odds and pacing preview</small></li>
-        <li>Desktop app, Onboarding &amp; Settings (v0.5.0)<small>Tauri v2 app (macOS &amp; Windows beta), 5-step progressive onboarding, 7-section Settings hub, Google Gemini API &amp; OS Keychain</small></li>
-        <li>Efficiency Engine &amp; Contextual Philosophy<small>Context budgeting, SHA-256 caching, policy routing, 4 automation levels with locked approval rules, and editorial philosophical presence</small></li>
-        <li>Recruitment Office &amp; Blueprint Desk (v0.6)<small>Five pixel-art agents (Scout, Milo, Iris, Echo, Piper) with states from real tasks, persistent tasks and approval queue, Daily / Tools / App navigation, Office and Tracker in one Workspace, square-cornered Blueprint Desk style, desktop updater that asks before installing</small></li></ul></div>
+        <li>Desktop app &amp; Recruitment Office (v0.5–v0.8)<small>Tauri v2 installers for macOS, Windows &amp; Linux, 5-step onboarding, 7-section Settings hub, five pixel-art agents (Scout, Milo, Iris, Echo, Piper), cumulative historical milestones, and bundled local fonts</small></li>
+        <li>Web Intelligence WI1 &amp; Visual Design Alignment (v0.9.0)<small>JSON-LD, Workable, SmartRecruiters &amp; Recruitee connectors, source-level run reporting, URL normalization, conservative duplicate detection, cross-platform locking, server concurrency fixes, and aligned sidebar &amp; workspace UI</small></li></ul></div>
       <div class="card rv"><span class="d-tag">Next</span><ul>
-        <li>Windows verification<small>Testing install.ps1, Task Scheduler and the desktop app end to end on Windows</small></li>
+        <li>Windows &amp; Linux runtime verification<small>Manual end-to-end verification of the CI-built Windows and Linux desktop installers on physical hardware</small></li>
+        <li>Responsive refinements<small>4-card Dashboard KPI layout at ~960px widths and narrower Tracker table ergonomics</small></li>
         <li>More CLI agents<small>Each one only after it can run with every tool turned off, as Claude Code does today</small></li>
         <li>Interview prep page<small>Bringing the existing story-bank playbook into the dashboard</small></li>
         <li>Confidence bank<small>Proven strengths with evidence from your vault, inside Steady</small></li></ul></div>
