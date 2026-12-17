@@ -8,7 +8,7 @@
   var APP_META = { version: "0.9.0", date: "2026-12-17" };
   var DIM_KEY = { domain: "dim.domain", skill: "dim.skill", level: "dim.level", evidence: "dim.evidence", terms: "dim.terms" };
   var OUTCOMES = ["", "rejected", "rejected-auto", "interview", "offer", "withdrawn", "no-response"];
-  var STATUSES = ["found", "gated", "skipped", "tailored", "applied", "closed"];
+  var STATUSES = ["new", "found", "shortlisted", "tailored", "applied", "interview", "offer", "withdrawn", "gated", "skipped", "closed"];
   var SOURCES = ["linkedin", "job-board", "company-site", "indeed", "email", "recruiter", "referral", "other"];
 
   /* ---------- Language ---------- */
@@ -430,7 +430,7 @@
     rows: [], head: [], handle: null, dirty: false, editing: null, selected: null,
     filter: "all", q: "", sortKey: "date_found", sortDir: -1, ref: new Date(), label: "",
     view: "dashboard", lang: "en", theme: "light", limit: 3, wiz: null, props: [], rev: null, craft: { by: "cv_version", pick: -1 }, fu: { open: -1, lang: "", tone: "", text: "", edited: false }, fb: null, proof: { hooks: null, vault: null, hl: "", vl: "" },
-    oppFamily: "all", oppShowClosed: false, oppTab: "active", prepTab: "interviews", prepIdx: -1, actTab: "tasks",
+    oppFamily: "all", oppShowClosed: false, oppTab: "new", prepTab: "interviews", prepIdx: -1, actTab: "tasks",
     today: null, activity: [], settings: null, lines: null, actWho: "all", dreams: [], dreamForm: false, dreamsCleared: false,
     tasks: [], tasksAttention: 0, tasksCorrupted: false, tasksError: "", openDraft: null, taskNote: "", officeAgent: "scout", pendingDraftId: null,
     wsView: (function () { try { return localStorage.getItem("jo.wsView") || "office"; } catch (e) { return "office"; } })()
@@ -830,12 +830,13 @@
     // E. Actions Today (single primary action per item)
     var fuDue = followList();
     var pendingProps = state.props.filter(function (p) { return p.status === "pending"; });
-    var topOpps = state.rows.filter(function (r) {
-      var ok = window.HireframeEligibility
-        ? window.HireframeEligibility.isEligibleForOpportunities(r, { showClosed: false, neverApply: neverApplyList() })
-        : !isClosedRow(r);
-      return ok && !r.applied && r.score != null;
-    }).sort(function (a, b) { return b.score - a.score; }).slice(0, 3);
+    var dashParts = window.HireframeEligibility
+      ? window.HireframeEligibility.partitionOpportunities(state.rows, { neverApply: neverApplyList(), dreams: state.dreams })
+      : null;
+    var topOpps = (dashParts ? dashParts.opportunities : state.rows.filter(function (r) { return !isClosedRow(r) && !r.applied; }))
+      .filter(function (r) { return r.score != null; })
+      .sort(function (a, b) { return b.score - a.score; })
+      .slice(0, 3);
     var actItems = [];
     if (pendingProps.length) {
       actItems.push('<li style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)">' +
@@ -1637,44 +1638,105 @@
     if (!state.intel && state.dir && state.dir.server) loadIntel();
     var es = state.lang === "es";
     var na = neverApplyList();
-    var tab = state.oppTab || "active";
+    var tab = state.oppTab || "new";
+    if (tab === "active") tab = "new";
+    var parts = window.HireframeEligibility
+      ? window.HireframeEligibility.partitionOpportunities(state.rows, { neverApply: na, dreams: state.dreams })
+      : {
+          opportunities: state.rows.filter(function (r) { return (r.company || r.role) && !isClosedRow(r) && !r.applied && !r.dream; }),
+          pipeline: state.rows.filter(function (r) { return (r.company || r.role) && !isClosedRow(r) && r.applied; }),
+          closed: state.rows.filter(function (r) { return (r.company || r.role) && isClosedRow(r); }),
+          review: []
+        };
     var dreamCount = window.HireframeEligibility
       ? window.HireframeEligibility.resolveDreamItems(state.rows, state.dreams, na).uniqueCount
       : state.rows.filter(function (r) { return r.dream && !isLegacyDreamWatchRow(r); }).length;
     var tabBar = '<div style="margin-bottom:16px"><div class="view-tabs" role="tablist">' +
-      '<button type="button" role="tab" aria-selected="' + (tab === "active") + '" data-act="opp-tab" data-tab="active">' + esc(es ? "Oportunidades activas" : "Active opportunities") + '</button>' +
+      '<button type="button" role="tab" aria-selected="' + (tab === "new") + '" data-act="opp-tab" data-tab="new">' + esc(es ? "Nuevas / Por revisar" : "New / To review") + " (" + parts.opportunities.length + ")" + '</button>' +
       '<button type="button" role="tab" aria-selected="' + (tab === "dreams") + '" data-act="opp-tab" data-tab="dreams">' + esc(tl("dr.title")) + (dreamCount ? " (" + dreamCount + ")" : "") + '</button>' +
+      '<button type="button" role="tab" aria-selected="' + (tab === "pipeline") + '" data-act="opp-tab" data-tab="pipeline">' + esc(es ? "Candidaturas en curso" : "Application pipeline") + " (" + parts.pipeline.length + ")" + '</button>' +
+      '<button type="button" role="tab" aria-selected="' + (tab === "closed") + '" data-act="opp-tab" data-tab="closed">' + esc(es ? "Cerradas" : "Closed") + " (" + parts.closed.length + ")" + '</button>' +
+      ((parts.review.length > 0 || tab === "review") ? '<button type="button" role="tab" aria-selected="' + (tab === "review") + '" data-act="opp-tab" data-tab="review">' + esc(es ? "Estado por revisar" : "Needs review") + " (" + parts.review.length + ")" + '</button>' : '') +
       '</div></div>';
 
     if (tab === "dreams") {
       return tabBar + '<div class="grid12">' + dreamsStrip() + '</div>';
     }
 
-    var activeRows = state.rows.filter(function (r) {
-      return window.HireframeEligibility
-        ? window.HireframeEligibility.isEligibleForOpportunities(r, { showClosed: state.oppShowClosed, neverApply: na })
-        : ((r.company || r.role) && (state.oppShowClosed || !isClosedRow(r)));
-    });
-    var families = {};
-    activeRows.forEach(function (r) { families[roleFamilyOf(r.role)] = (families[roleFamilyOf(r.role)] || 0) + 1; });
-    var famList = Object.keys(families).sort(function (a, b) { return families[b] - families[a]; });
-    var filtered = state.oppFamily === "all" ? activeRows : activeRows.filter(function (r) { return roleFamilyOf(r.role) === state.oppFamily; });
-    filtered = filtered.slice().sort(function (a, b) { return (b.score || 0) - (a.score || 0); });
+    var tabRows = tab === "pipeline" ? parts.pipeline
+      : (tab === "closed" ? parts.closed
+        : (tab === "review" ? parts.review : parts.opportunities));
 
-    var h = tabBar + scoutRunBanner() + '<div class="controls" style="margin-bottom:16px">' +
+    var families = {};
+    tabRows.forEach(function (r) { families[roleFamilyOf(r.role)] = (families[roleFamilyOf(r.role)] || 0) + 1; });
+    var famList = Object.keys(families).sort(function (a, b) { return families[b] - families[a]; });
+    var activeFam = (state.oppFamily === "all" || families[state.oppFamily]) ? state.oppFamily : "all";
+    var filtered = activeFam === "all" ? tabRows : tabRows.filter(function (r) { return roleFamilyOf(r.role) === activeFam; });
+    var todayStr = todayISO();
+    filtered = filtered.slice().sort(function (a, b) {
+      if (tab === "pipeline") {
+        var ai = a.stateKey === "interview" ? 0 : 1;
+        var bi = b.stateKey === "interview" ? 0 : 1;
+        if (ai !== bi) return ai - bi;
+        var ad = a.dApplied ? days(a.dApplied, state.ref) : -1;
+        var bd = b.dApplied ? days(b.dApplied, state.ref) : -1;
+        var afu = (a.stateKey === "waiting" && ad >= 21) ? 0 : 1;
+        var bfu = (b.stateKey === "waiting" && bd >= 21) ? 0 : 1;
+        if (afu !== bfu) return afu - bfu;
+        if (afu === 0 && bd !== ad) return bd - ad;
+        var at = a.dApplied ? a.dApplied.getTime() : 0;
+        var bt = b.dApplied ? b.dApplied.getTime() : 0;
+        if (bt !== at) return bt - at;
+      } else if (tab === "closed") {
+        var ao = a.dOutcome ? a.dOutcome.getTime() : (a.dFound ? a.dFound.getTime() : 0);
+        var bo = b.dOutcome ? b.dOutcome.getTime() : (b.dFound ? b.dFound.getTime() : 0);
+        if (bo !== ao) return bo - ao;
+      } else if (tab === "new") {
+        var an = (a.raw && a.raw.date_found === todayStr) ? 0 : 1;
+        var bn = (b.raw && b.raw.date_found === todayStr) ? 0 : 1;
+        if (an !== bn) return an - bn;
+      }
+      return (b.score || 0) - (a.score || 0);
+    });
+
+    var h = tabBar + (tab === "new" ? scoutRunBanner() : "");
+    if (tab === "pipeline") {
+      var fuCount = followList().length;
+      h += '<section class="card" style="margin-bottom:16px"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">' +
+        '<div><strong>' + esc(es ? "Candidaturas ya enviadas y procesos en curso" : "Submitted applications & active processes") + '</strong>' +
+        '<p class="muted small" style="margin:4px 0 0">' + esc(es ? "Estas vacantes ya tienen candidatura o proceso abierto. Gestiona estados y seguimientos aquí o en Seguimiento y Tablero." : "These roles already have an application or active process. Manage statuses and follow-ups here or in Tracker and Board.") + '</p></div>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+          '<a class="btn sm ghost" href="#tracker">' + esc(tl("nav.tracker")) + '</a>' +
+          '<a class="btn sm ghost" href="#board">' + esc(tl("nav.board")) + '</a>' +
+          (fuCount ? '<a class="btn sm accent" href="#prepare">' + esc((es ? "Seguimientos pendientes" : "Follow-ups due") + " (" + fuCount + ")") + '</a>' : '') +
+        '</div></div></section>';
+    } else if (tab === "review") {
+      h += '<section class="card" style="margin-bottom:16px">' +
+        '<strong>' + esc(es ? "Registros con estado incompleto o no reconocido" : "Records with blank or unrecognized status") + '</strong>' +
+        '<p class="muted small" style="margin:4px 0 0">' + esc(es ? "No se muestran como nuevas oportunidades automáticamente. Revisa y confirma su estado antes de actuar." : "These are held out of New / To review so ambiguous records are not misclassified as unapplied. Review each status before acting.") + '</p>' +
+        '</section>';
+    }
+
+    h += '<div class="controls" style="margin-bottom:16px">' +
       '<div class="chips" role="group" aria-label="' + esc(es ? "Familia de rol" : "Role family") + '">' +
-      '<button class="chip" type="button" data-act="opp-family" data-f="all" aria-pressed="' + (state.oppFamily === "all") + '">' + esc((es ? "Todas" : "All") + " (" + activeRows.length + ")") + '</button>' +
+      '<button class="chip" type="button" data-act="opp-family" data-f="all" aria-pressed="' + (activeFam === "all") + '">' + esc((es ? "Todas" : "All") + " (" + tabRows.length + ")") + '</button>' +
       famList.map(function (fm) {
-        return '<button class="chip" type="button" data-act="opp-family" data-f="' + esc(fm) + '" aria-pressed="' + (state.oppFamily === fm) + '">' + esc(fm + " (" + families[fm] + ")") + '</button>';
+        return '<button class="chip" type="button" data-act="opp-family" data-f="' + esc(fm) + '" aria-pressed="' + (activeFam === fm) + '">' + esc(fm + " (" + families[fm] + ")") + '</button>';
       }).join("") +
       '</div>' +
       '<div style="display:flex;gap:8px;align-items:center">' +
-      '<button type="button" class="chip" data-act="opp-closed" aria-pressed="' + (!!state.oppShowClosed) + '">' + esc(es ? "Incluir cerradas" : "Show closed") + '</button>' +
-      (srv.token ? '<button type="button" class="btn sm accent" data-act="recipe-open" data-recipe="discover_opportunities">' + esc(es ? "Descubrir ofertas" : "Discover opportunities") + '</button>' : '') +
+      (tab === "new" && srv.token ? '<button type="button" class="btn sm accent" data-act="recipe-open" data-recipe="discover_opportunities">' + esc(es ? "Descubrir ofertas" : "Discover opportunities") + '</button>' : '') +
       '</div></div>';
 
     if (!filtered.length) {
-      h += '<section class="card"><p class="empty">' + esc(es ? "No hay oportunidades activas con este filtro." : "No active opportunities match this filter.") + '</p></section>';
+      var emptyMsg = tab === "pipeline"
+        ? (es ? "No hay candidaturas en curso con este filtro." : "No active applications in the pipeline match this filter.")
+        : (tab === "closed"
+          ? (es ? "No hay registros cerrados con este filtro." : "No closed records match this filter.")
+          : (tab === "review"
+            ? (es ? "No hay registros pendientes de revisar." : "No records need status review.")
+            : (es ? "No hay nuevas oportunidades sin candidatura con este filtro." : "No unapplied opportunities match this filter.")));
+      h += '<section class="card"><p class="empty">' + esc(emptyMsg) + '</p></section>';
       return h;
     }
 
@@ -1687,8 +1749,9 @@
       var det = (intel && intel.deterministic) || {};
       var gateText = r.gate || (r.gated ? "fail" : "pass");
       var gateCls = r.gated ? "is-err" : (String(gateText).indexOf("unclear") === 0 ? "is-waiting" : "is-done");
-      var isNewToday = !!(r.raw && r.raw.date_found && r.raw.date_found === todayISO());
+      var isNewToday = !!(r.raw && r.raw.date_found && r.raw.date_found === todayStr);
       var fresh = r.dFound ? (isNewToday ? (es ? "Nueva hoy" : "New today") : (es ? "Anterior · " : "Earlier · ") + days(r.dFound, state.ref) + "d") : "—";
+      var waitDays = (r.applied && r.dApplied && !r.outcome) ? days(r.dApplied, state.ref) : null;
       var url = (r.raw && r.raw.url) || "";
       var dimsLine = r.dims ? ("D:" + r.dims[0] + " S:" + r.dims[1] + " L:" + r.dims[2] + " E:" + r.dims[3] + " T:" + r.dims[4]) : (es ? "Sin desglose de dimensiones" : "No dimension breakdown");
       var factsParts = [];
@@ -1698,14 +1761,38 @@
       if (intel && intel.timestamps && intel.timestamps.first_discovered_at) factsParts.push((es ? "Detectada: " : "First seen: ") + intel.timestamps.first_discovered_at.slice(0, 10));
       var fitProv = ai.scorer ? (ai.scorer + (ai.provider_name && ai.provider_name !== "none" ? " · " + ai.provider_name : "")) : "";
       var cta = window.HireframeEligibility
-        ? window.HireframeEligibility.primaryActionForOpportunity(r, state.lang)
-        : { act: r.applied ? "opp-view-tracker" : "opp-prepare", label: r.applied ? (es ? "Ver en Seguimiento" : "View in Tracker") : (es ? "Preparar candidatura" : "Prepare application") };
+        ? window.HireframeEligibility.primaryActionForOpportunity(r, state.lang, { appliedIndex: parts.appliedIndex })
+        : { act: r.applied ? "board-followup" : "opp-prepare", label: r.applied ? (es ? "Preparar seguimiento" : "Prepare follow-up") : (es ? "Preparar candidatura" : "Prepare application") };
+      var statusBadge = "";
+      if (tab === "pipeline") {
+        var pipeCls = r.stateKey === "interview" ? "is-done" : ((waitDays != null && waitDays >= 21) ? "is-waiting" : "is-paused");
+        var pipeLabel = r.stateKey === "interview"
+          ? r.stateText
+          : ((waitDays != null && waitDays >= 21)
+            ? (es ? "Seguimiento · " : "Follow-up due · ") + waitDays + "d"
+            : (waitDays != null ? (r.stateText + " · " + waitDays + "d") : r.stateText));
+        statusBadge = '<span class="status-pill ' + pipeCls + '">' + esc(pipeLabel) + '</span>';
+      } else if (tab === "closed") {
+        statusBadge = '<span class="status-pill is-err">' + esc(r.stateText) + '</span>';
+      } else if (tab === "review") {
+        var rawSt = ((r.raw && r.raw.status) || "").trim();
+        statusBadge = '<span class="status-pill is-waiting">' + esc(rawSt ? ((es ? "Estado: " : "Status: ") + rawSt) : (es ? "Sin estado" : "Blank status")) + '</span>';
+      } else {
+        statusBadge = isNewToday ? '<span class="tag calm">' + esc(es ? "Nueva hoy" : "New today") + '</span>' : '<span class="tag">' + esc(es ? "Histórica" : "Earlier") + '</span>';
+      }
+      var subtitleParts = [(r.source || "unknown"), roleFamilyOf(r.role)];
+      if (tab === "pipeline" && r.raw && r.raw.date_applied) {
+        subtitleParts.push((es ? "Enviada " : "Applied ") + r.raw.date_applied);
+      } else {
+        subtitleParts.push(fresh);
+      }
+      if (tab !== "new" && r.stateText) subtitleParts.push(r.stateText);
       return '<article class="opp-card">' +
         '<div class="opp-card-head">' +
           '<div><h3>' + esc(r.company) + ' · ' + esc(r.role) + '</h3>' +
-          '<p class="muted small">' + esc((r.source || "unknown") + " · " + roleFamilyOf(r.role) + " · " + fresh + (r.applied ? " · " + r.stateText : "")) + '</p></div>' +
+          '<p class="muted small">' + esc(subtitleParts.join(" · ")) + '</p></div>' +
           '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">' +
-            (isNewToday ? '<span class="tag calm">' + esc(es ? "Nueva hoy" : "New today") + '</span>' : '<span class="tag">' + esc(es ? "Histórica" : "Earlier") + '</span>') +
+            statusBadge +
             (det.possible_duplicate_of ? '<span class="tag caution">' + esc(es ? "Posible duplicada" : "Possible duplicate") + '</span>' : '') +
             (intel && Array.isArray(intel.changes) && intel.changes.length ? '<span class="tag accent">' + esc(es ? "Cambio detectado" : "Snapshot changed") + '</span>' : '') +
             '<span class="status-pill ' + gateCls + '">' + esc(es ? "Filtro: " + gateText : "Gate: " + gateText) + '</span>' +
@@ -1720,7 +1807,8 @@
           '<button type="button" class="btn sm accent" data-act="' + esc(cta.act) + '" data-i="' + idx + '">' + esc(cta.label) + '</button>' +
           '<details class="more"><summary class="btn sm ghost">' + esc(tl("btn.more")) + '</summary><div class="more-menu">' +
             (/^https?:\/\//.test(url) ? '<a href="' + esc(url) + '" data-ext="1" target="_blank" rel="noopener noreferrer">' + esc(tl("td.open")) + '</a>' : '') +
-            (!r.applied ? '<button type="button" data-act="opp-eval" data-i="' + idx + '">' + esc(es ? "Evaluar encaje" : "Evaluate fit") + '</button>' : '') +
+            (tab === "new" ? '<button type="button" data-act="opp-eval" data-i="' + idx + '">' + esc(es ? "Evaluar encaje" : "Evaluate fit") + '</button>' : '') +
+            (tab !== "new" ? '<button type="button" data-act="opp-view-tracker" data-i="' + idx + '">' + esc(es ? "Ver en Seguimiento" : "View in Tracker") + '</button>' : '') +
             '<button type="button" data-act="edit" data-i="' + idx + '">' + esc(tl("btn.edit")) + '</button>' +
           '</div></details>' +
         '</div>' +
@@ -2510,7 +2598,7 @@
     $("#editTitle").textContent = isNew ? tl("edit.new") : f.company;
     $("#editSub").textContent = isNew ? tl("edit.newsub") : f.role;
     ["company", "role", "source", "date_found", "date_applied", "date_outcome", "gate_result", "score", "notes"].concat(DIMS, EXTRA).forEach(function (k) { if (form.elements[k]) { if (form.elements[k].type === "checkbox") form.elements[k].checked = /^(1|true|yes)$/i.test(String(f[k] || "")); else form.elements[k].value = f[k] || ""; } });
-    fillSelect(form.elements.status, STATUSES, f.status || "found");
+    fillSelect(form.elements.status, STATUSES, isNew ? "found" : (f.status || ""));
     fillSelect(form.elements.outcome, OUTCOMES, f.outcome || "");
     labelsLang(); $("#editor").showModal();
   }
@@ -2519,7 +2607,8 @@
     var prevSt = String(raw.status || "").trim().toLowerCase(), prevOut = String(raw.outcome || "").trim().toLowerCase();
     ["company", "role", "source", "date_found", "date_applied", "date_outcome", "gate_result", "score", "status", "outcome", "notes"].concat(DIMS, EXTRA).forEach(function (k) { if (form.elements[k]) { if (form.elements[k].type === "checkbox") raw[k] = form.elements[k].checked ? "1" : ""; else raw[k] = form.elements[k].value.trim(); } });
     if (raw.outcome && !raw.date_outcome && raw.outcome !== "no-response") raw.date_outcome = todayISO();
-    if (raw.status === "applied" && !raw.date_applied) raw.date_applied = todayISO();
+    var rawStLower = String(raw.status || "").trim().toLowerCase();
+    if ((rawStLower === "applied" || rawStLower === "submitted") && !raw.date_applied) raw.date_applied = todayISO();
     if (raw.date_responded) raw.reached_response = "1";
     if (raw.date_interview) { raw.reached_interview = "1"; raw.reached_response = "1"; }
     if (raw.date_offer) { raw.reached_offer = "1"; raw.reached_interview = "1"; raw.reached_response = "1"; }
@@ -3013,7 +3102,7 @@
     }
     else if (act === "opp-family") { state.oppFamily = el.dataset.f || "all"; render(); }
     else if (act === "opp-closed") { state.oppShowClosed = !state.oppShowClosed; render(); }
-    else if (act === "opp-tab") { state.oppTab = el.dataset.tab || "active"; render(); }
+    else if (act === "opp-tab") { state.oppTab = el.dataset.tab || "new"; state.oppFamily = "all"; render(); }
     else if (act === "act-tab") { state.actTab = el.dataset.tab || "tasks"; render(); }
     else if (act === "dash-proposals") { state.actTab = "proposals"; location.hash = "#activity"; }
     else if (act === "opp-view-tracker") {

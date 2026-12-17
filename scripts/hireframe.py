@@ -31,6 +31,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import cache_store  # noqa: E402
 import hfcore  # noqa: E402
 import llm  # noqa: E402
 import perspective  # noqa: E402
@@ -435,9 +436,29 @@ def build_shortlist(data, cfg, agent_ran=False):
     rows = hfcore.read_csv(tp)
     cands = {(hfcore.norm(c.get("company")), hfcore.norm(c.get("role"))): c for c in hfcore.read_csv(data / "candidates.csv")}
     since = date.today() - timedelta(days=10)
+    applied_urls = set()
+    applied_keys = set()
+    for r in rows:
+        if hfcore.is_applied_record(r) or hfcore.is_inbound_opportunity(r):
+            nu = cache_store.normalize_url(r.get("url") or "")
+            if nu:
+                applied_urls.add(nu)
+            co = hfcore.norm(r.get("company") or "")
+            ro = hfcore.norm(r.get("role") or "")
+            if co and ro:
+                applied_keys.add((co, ro))
     pool = []
     for r in rows:
         if r.get("status") not in ("new", "shortlisted") or (r.get("gate_result") or "").startswith("fail") or r.get("date_applied"):
+            continue
+        if hfcore.is_applied_record(r) or hfcore.is_inbound_opportunity(r):
+            continue
+        nu = cache_store.normalize_url(r.get("url") or "")
+        if nu and nu in applied_urls:
+            continue
+        co = hfcore.norm(r.get("company") or "")
+        ro = hfcore.norm(r.get("role") or "")
+        if co and ro and (co, ro) in applied_keys:
             continue
         if (hfcore.parse_date(r.get("date_found")) or date.min) < since:
             continue

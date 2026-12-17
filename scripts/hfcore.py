@@ -392,7 +392,13 @@ def is_applied_record(row):
     if str(row.get("date_applied") or "").strip():
         return True
     st = str(row.get("status") or "").strip().lower()
-    return st in ("applied", "screen", "interview", "offer") or st.startswith("in conversation")
+    return (
+        st in (
+            "applied", "submitted", "waiting", "follow-up", "follow up", "followup",
+            "screen", "screening", "interview", "interviewing", "offer",
+        )
+        or st.startswith("in conversation")
+    )
 
 
 def reached_offer(row):

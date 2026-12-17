@@ -26,7 +26,11 @@ def normalize_url(url):
     try:
         parts = urlsplit(raw)
         scheme = (parts.scheme or "https").lower()
+        if scheme == "http":
+            scheme = "https"
         netloc = (parts.netloc or "").lower()
+        if netloc.startswith("www."):
+            netloc = netloc[4:]
         path = parts.path.rstrip("/") or "/"
         q = [
             (k, v)
