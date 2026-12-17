@@ -8,10 +8,11 @@
     milo: { pal: { h: "#7A3B22", s: "#D9A27F", m: "#9A5A44", a: "#2E5C72", d: "#244757", k: "#0B171E", w: "#FFFFFF", p: "#D6AA58" }, ov: { 2: "hhssssssh.", 3: "hhsksskssh", 4: "hhssssssh.", 7: ".apppppaa.", 8: "saapaaaaas" } },
     iris: { pal: { h: "#D6AA58", s: "#EAC3A3", m: "#B8725A", a: "#A9CDD4", d: "#477A91", k: "#0B171E", w: "#FFFFFF", p: "#8A5D0A" }, ov: { 7: ".aaaaaapa.", 8: "saaaaapaas", 9: "wwaaaaaaas", 10: "wwaaaaaaa." } },
     echo: { pal: { h: "#CFD8DC", s: "#E8B995", m: "#B8725A", a: "#1D5F6B", d: "#17313E", k: "#0B171E", w: "#FFFFFF", p: "#D6AA58" }, ov: { 3: ".hwkwwkwsh" } },
-    piper: { pal: { h: "#2B2B3A", s: "#B9805C", m: "#8A4F3A", a: "#A8553F", d: "#244757", k: "#0B171E", w: "#FFFFFF", p: "#D6AA58" }, ov: { 1: "hhhhhhhhhh", 2: ".hhsssshh.", 7: ".aaapaapaa", 8: "saaappapas", 9: "saaaaaaaas" } }
+    piper: { pal: { h: "#2B2B3A", s: "#B9805C", m: "#8A4F3A", a: "#A8553F", d: "#244757", k: "#0B171E", w: "#FFFFFF", p: "#D6AA58" }, ov: { 1: "hhhhhhhhhh", 2: ".hhsssshh.", 7: ".aaapaapaa", 8: "saaappapas", 9: "saaaaaaaas" } },
+    nora: { pal: { h: "#3730A3", s: "#EAC3A3", m: "#B8725A", a: "#4F46E5", d: "#1E1B4B", k: "#0B171E", w: "#FFFFFF", p: "#818CF8" }, ov: { 2: "hhsssssshh", 3: "phsksskssh", 4: "phssssssh.", 7: ".aaappaaa.", 8: "saaappaaas" } }
   };
-  var NAMES = { scout: "Scout", milo: "Milo", iris: "Iris", echo: "Echo", piper: "Piper" };
-  var ALIAS = { scout: "scout", screen: "scout", milo: "milo", craft: "milo", cv: "milo", vault: "milo", hooks: "milo", tailor: "milo", iris: "iris", inbox: "iris", mail: "iris", email: "iris", courier: "iris", echo: "echo", perspective: "echo", steady: "echo", piper: "piper", review: "piper", followups: "piper" };
+  var NAMES = { scout: "Scout", milo: "Milo", iris: "Iris", echo: "Echo", piper: "Piper", nora: "Nora" };
+  var ALIAS = { scout: "scout", screen: "scout", milo: "milo", craft: "milo", cv: "milo", vault: "milo", hooks: "milo", tailor: "milo", iris: "iris", inbox: "iris", mail: "iris", email: "iris", courier: "iris", echo: "echo", perspective: "echo", steady: "echo", piper: "piper", review: "piper", followups: "piper", nora: "nora", reception: "nora", receptionist: "nora", coordinator: "nora" };
   function key(actor) { return ALIAS[String(actor || "").toLowerCase()] || null; }
   function grid(id, state) {
     var g = BASE.slice(), o = AG[id].ov;

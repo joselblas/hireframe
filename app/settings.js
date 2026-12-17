@@ -471,8 +471,13 @@
       return '<tr><td><strong>' + esc(a.name) + '</strong>' + renderHonestPills(a.status_honest) + '</td><td>' + detTag + '</td><td>' + cfgTag + '</td><td>' + tstTag + '</td><td>' + supTag + '</td></tr>';
     }).join("");
     var cliExecBtn = '<button type="button" class="btn sm ghost" data-act="st-tab" data-tab="automation">' + esc(txt("Configure in Automation", "Configurar en Automatización")) + '</button>';
+    var abr = ba.agent_browser_runtime || {};
+    var abrHtml = abr.available
+      ? '<span class="tag calm">' + esc(abr.engine || "playwright-chromium") + '</span> <span class="muted small">' + esc(abr.python || "") + '</span> <button type="button" class="btn sm ghost" data-act="ws-surf-open" data-mode="browser">' + esc(txt("Open Agent Browser", "Abrir navegador de agente")) + '</button>'
+      : '<span class="tag">' + esc(txt("Unavailable", "No disponible")) + '</span> <span class="muted small">' + esc(abr.reason || abr.install_hint || "") + '</span>';
     return '<section class="card"><div class="card-head"><h2>' + esc(txt("Browser & Agents", "Navegador y Agentes")) + '</h2><p>' + esc(txt("Detected browsers, installed CLI agents, and safety boundaries.", "Navegadores detectados, agentes CLI instalados y límites de seguridad.")) + '</p></div>' +
       '<div class="st-kv"><span>' + esc(txt("Detected browsers", "Navegadores detectados")) + '</span><span>' + esc(browsers.length ? browsers.join(", ") : txt("None detected", "Ninguno detectado")) + '</span></div>' +
+      '<div class="st-kv"><span>' + esc(txt("Agent Browser runtime", "Runtime de navegador de agente")) + '</span><span style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">' + abrHtml + '</span></div>' +
       '<div class="st-kv"><span>' + esc(txt("CLI execution (user-triggered)", "Ejecución CLI (iniciada por usuario)")) + '</span><span style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">' + esc(ba.cli_agent_execution_enabled ? txt("Enabled", "Activada") : txt("Disabled (default)", "Desactivada (por defecto)")) + ' ' + cliExecBtn + '</span></div>' +
       '<div class="st-kv"><span>' + esc(txt("Scheduled CLI execution (unattended)", "Ejecución CLI programada (sin supervisión)")) + '</span><span>' + esc(txt("Disabled for safety (requires explicit user trigger)", "Desactivada por seguridad (requiere inicio explícito del usuario)")) + '</span></div>' +
       '<h3 class="sub-h">' + esc(txt("CLI agents", "Agentes CLI")) + '</h3>' +
