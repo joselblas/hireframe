@@ -2,6 +2,12 @@
 
 All notable changes to hireframe. Dates are when the release commit was made. A version is only "published" once its GitHub Release exists with desktop builds; until then it is tagged in Git only.
 
+## 0.9.1 - Opportunities vs Application Pipeline (2026-12-17)
+
+- **Opportunities vs Application Pipeline.** Separated unapplied opportunities (`New / To review`) from submitted and active processes (`Application pipeline`, with direct links to Tracker, Board, and Follow-ups), `Dream jobs`, `Closed`, and conditional `Needs review` for blank or unrecognized statuses (`app/eligibility.js`, `app/app.js`).
+- **Cross-Source Duplicate & Shortlist Alignment.** Added canonical URL normalization (`normalizeUrl` in `app/eligibility.js` and `cache_store.normalize_url` in `scripts/cache_store.py`) and `(company, role)` matching so already-applied jobs do not reappear as new opportunities or in `build_shortlist` (`scripts/hireframe.py`, `scripts/hfcore.py`).
+- **Contextual Actions & Status Transitions.** Updated primary actions (`Prepare application`, `Prepare follow-up`, `Prepare interview`, `Review status`, `View in Tracker`) and editor status handling (`openEditor`, `saveEditor`) so status transitions move records across views immediately without losing application history.
+
 ## 0.9.0 - Web Intelligence WI1 & Visual Design Alignment (2026-12-17)
 
 - **Web Intelligence (WI1).** Added `scripts/web_intel.py` with public connectors for `schema.org/JobPosting` JSON-LD, Workable, SmartRecruiters, and Recruitee alongside existing feeds. Added per-source discovery reporting (`ok`, `failed`, `skipped_manual`), canonical URL normalization (`cache_store.normalize_url`), conservative duplicate flagging (`possible_duplicate_of` without silent merging), bounded posting snapshots with SHA-256 change detection in `$DATA_DIR/intel/records.json` and `$DATA_DIR/intel/runs.jsonl`, `GET /api/intel/summary`, explicit separation of verifiable source facts from AI fit assessments, and usage-level / `PRIVACY=local-only` / budget-aware discovery scoring in `scripts/scout_feeds.py`. `tracker.csv` remains the single canonical tracker, and saving a Dream in `dreams.csv` never automatically subscribes it (`watch_feed=1` must be explicit).
