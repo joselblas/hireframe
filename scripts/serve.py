@@ -46,6 +46,7 @@ from urllib.parse import parse_qs, unquote, urlsplit
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import automation  # noqa: E402
+import browser_runtime  # noqa: E402
 import cache_store  # noqa: E402
 import chatpack  # noqa: E402
 import cli_agent_runner  # noqa: E402
@@ -53,12 +54,14 @@ import hfcore  # noqa: E402
 import hireframe  # noqa: E402
 import profile_store  # noqa: E402
 import providers  # noqa: E402
+import receptionist  # noqa: E402
 import recipes  # noqa: E402
 import router  # noqa: E402
 import secrets_store  # noqa: E402
 import task_store  # noqa: E402
 import usage
 import web_intel  # noqa: E402
+import workspace_docs  # noqa: E402
 import workspace_state  # noqa: E402
 CONFIG = Path.home() / ".config" / "hireframe" / "config"
 DEFAULT_DATA = Path.home() / "Documents" / "hireframe-private"
@@ -453,6 +456,7 @@ class Handler(BaseHTTPRequestHandler):
                 agents_out.append(item)
             return self.send_json(200, {
                 "browsers": hireframe.browsers(),
+                "agent_browser_runtime": browser_runtime.detect_runtime(),
                 "cli_agents": agents_out,
                 "cli_agent_execution_enabled": bool(auto.get("cli_agent_execution_enabled", False)),
                 "scheduled_cli_agent_execution_enabled": bool(auto.get("scheduled_cli_agent_execution_enabled", False)),
@@ -711,6 +715,168 @@ class Handler(BaseHTTPRequestHandler):
             )
             return self.send_json(200 if res.get("ok") else 400, res)
 
+        if rest == "workspace/docs" and method == "GET":
+            return self.send_json(200, workspace_docs.list_documents(data))
+
+        if rest == "workspace/docs/read" and method == "GET":
+            q = parse_qs(urlsplit(self.path).query)
+            rel = (q.get("path") or [""])[0]
+            try:
+                return self.send_json(200, workspace_docs.read_document(data, rel))
+            except PermissionError as e:
+                return self.send(403, str(e))
+            except FileNotFoundError as e:
+                return self.send(404, str(e))
+
+        if rest == "workspace/docs/raw" and method == "GET":
+            q = parse_qs(urlsplit(self.path).query)
+            rel = (q.get("path") or [""])[0]
+            try:
+                raw_bytes, ctype, _fname = workspace_docs.read_document_bytes(data, rel)
+                return self.send(200, raw_bytes, ctype)
+            except PermissionError as e:
+                return self.send(403, str(e))
+            except FileNotFoundError as e:
+                return self.send(404, str(e))
+            except ValueError as e:
+                return self.send(413, str(e))
+
+        if rest == "browser/status" and method == "GET":
+            auto = automation.load_automation(data)
+            return self.send_json(200, {
+                "runtime": browser_runtime.detect_runtime(),
+                "session": browser_runtime.BROWSER.status(data),
+                "fill_permission": (auto.get("permissions") or {}).get("fill_application_forms", "disabled"),
+            })
+
+        if rest == "browser/snapshot" and method == "GET":
+            try:
+                png = browser_runtime.BROWSER.snapshot(data)
+                return self.send(200, png, "image/png")
+            except browser_runtime.BrowserRuntimeError as e:
+                return self.send_json(409, {"ok": False, "error": str(e), "error_code": e.error_code})
+
+        if rest.startswith("browser/") and method == "POST":
+            sub = rest[len("browser/"):]
+            body = self.read_json()
+            if body is None:
+                body = {}
+            try:
+                if sub == "start":
+                    st = browser_runtime.BROWSER.start(
+                        data,
+                        headless=bool(body.get("headless", False)),
+                        url=body.get("url") or None,
+                        task_id=str(body.get("task_id") or ""),
+                        agent_id=str(body.get("agent_id") or ""),
+                        blocked_port=self.port,
+                    )
+                    return self.send_json(200, {"ok": True, "session": st})
+                if sub == "navigate":
+                    st = browser_runtime.BROWSER.navigate(data, str(body.get("url") or ""), actor=str(body.get("actor") or "user"))
+                    return self.send_json(200, {"ok": True, "session": st})
+                if sub == "inspect":
+                    res = browser_runtime.BROWSER.inspect(data, actor=str(body.get("actor") or "user"))
+                    return self.send_json(200, {"ok": True, **res})
+                if sub == "fill":
+                    res = browser_runtime.BROWSER.fill(
+                        data,
+                        str(body.get("selector") or ""),
+                        str(body.get("value") or ""),
+                        actor=str(body.get("actor") or "agent"),
+                        field_meta=body.get("field_meta"),
+                    )
+                    return self.send_json(200, {"ok": True, **res})
+                if sub == "click":
+                    res = browser_runtime.BROWSER.click(
+                        data,
+                        str(body.get("selector") or ""),
+                        actor=str(body.get("actor") or "agent"),
+                        text=str(body.get("text") or ""),
+                        field_meta=body.get("field_meta"),
+                    )
+                    return self.send_json(200, {"ok": True, **res})
+                if sub == "nav-action":
+                    st = browser_runtime.BROWSER.nav_action(data, str(body.get("action") or ""))
+                    return self.send_json(200, {"ok": True, "session": st})
+                if sub == "pause":
+                    return self.send_json(200, {"ok": True, "session": browser_runtime.BROWSER.pause(data)})
+                if sub == "resume":
+                    return self.send_json(200, {"ok": True, "session": browser_runtime.BROWSER.resume(data)})
+                if sub == "take-control":
+                    return self.send_json(200, {"ok": True, "session": browser_runtime.BROWSER.take_control(data)})
+                if sub == "return-control":
+                    return self.send_json(200, {"ok": True, "session": browser_runtime.BROWSER.return_control(data)})
+                if sub == "stop":
+                    return self.send_json(200, {"ok": True, "session": browser_runtime.BROWSER.stop(data)})
+            except browser_runtime.BrowserRuntimeError as e:
+                code = 403 if e.error_code in ("explicit_approval_required", "sensitive_field_blocked", "permission_disabled", "blocked_url") else 400
+                return self.send_json(code, {"ok": False, "error": str(e), "error_code": e.error_code, "action_blocked": e.action_blocked})
+
+        if rest == "reception/state" and method == "GET":
+            return self.send_json(200, {
+                "capabilities": receptionist.get_live_capabilities(data),
+                "plans": receptionist.list_plans(data, limit=15),
+            })
+
+        if rest.startswith("reception/plan/") and method == "GET":
+            pid = rest[len("reception/plan/"):].strip("/")
+            pl = receptionist.get_plan(data, pid)
+            if not pl:
+                return self.send(404, "Plan not found")
+            return self.send_json(200, pl)
+
+        if rest == "reception/ask" and method == "POST":
+            body = self.read_json()
+            if body is None:
+                return self.send(400, "Bad body")
+            msg = str(body.get("message") or "").strip()
+            if not msg:
+                return self.send(400, "message required")
+            plan = receptionist.plan_request(
+                data,
+                msg,
+                context=body.get("context"),
+                lang=body.get("lang"),
+                provider_id=body.get("provider_id"),
+            )
+            auto_exec = body.get("auto_execute", True)
+            if auto_exec and not plan.get("requires_plan_confirmation") and not plan.get("clarification_needed"):
+                is_single_det = len(plan.get("steps") or []) == 1 and plan["steps"][0].get("kind") == "deterministic_query"
+                try:
+                    plan = receptionist.execute_plan(data, plan["id"], sync=is_single_det)
+                except RuntimeError as e:
+                    return self.send_json(409, {"ok": False, "error": str(e), "plan": plan})
+            return self.send_json(200, {"ok": True, "plan": plan})
+
+        if rest == "reception/execute" and method == "POST":
+            body = self.read_json()
+            if body is None:
+                return self.send(400, "Bad body")
+            pid = str(body.get("plan_id") or "").strip()
+            try:
+                plan = receptionist.execute_plan(
+                    data,
+                    pid,
+                    enabled_step_ids=body.get("enabled_step_ids"),
+                    sync=bool(body.get("sync", False)),
+                )
+                return self.send_json(200, {"ok": True, "plan": plan})
+            except LookupError as e:
+                return self.send(404, str(e))
+            except RuntimeError as e:
+                return self.send_json(409, {"ok": False, "error": str(e)})
+
+        if rest == "reception/cancel" and method == "POST":
+            body = self.read_json()
+            if body is None:
+                return self.send(400, "Bad body")
+            pid = str(body.get("plan_id") or "").strip()
+            plan = receptionist.cancel_plan(data, pid)
+            if not plan:
+                return self.send(404, "Plan not found")
+            return self.send_json(200, {"ok": True, "plan": plan})
+
         return None
 
     def api(self, method, rest):
@@ -832,6 +998,7 @@ def main():
     except KeyboardInterrupt:
         print("\nStopped.")
     finally:
+        browser_runtime.BROWSER.stop_all()
         httpd.server_close()
     return 0
 

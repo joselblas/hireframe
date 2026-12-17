@@ -20,6 +20,8 @@ TASK_TIERS = {
     "url_normalization": "deterministic",
     "deduplication": "deterministic",
     "gate_filtering": "deterministic",
+    "receptionist_routing": "deterministic",
+    "browser_inspect": "deterministic",
     "job_scoring": "light",
     "job_analysis": "light",
     "job_classification": "light",
