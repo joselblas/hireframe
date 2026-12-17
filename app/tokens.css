@@ -142,6 +142,10 @@
   --agent-piper-soft: #F7EDE7;
   --agent-piper-ink: #783B1F;
 
+  --agent-nora: #3730A3;
+  --agent-nora-soft: #EEF2FF;
+  --agent-nora-ink: #2B2580;
+
   /* Isometric Pixel Office Neutral Surface Palette */
   --px-wall: #EDEAE2;
   --px-floor: #E2DDD2;
@@ -346,6 +350,10 @@
   --agent-piper: #FDBA74;
   --agent-piper-soft: #332014;
   --agent-piper-ink: #FED7AA;
+
+  --agent-nora: #818CF8;
+  --agent-nora-soft: #1E1B4B;
+  --agent-nora-ink: #C7D2FE;
 
   /* Isometric Pixel Office Neutral Surface Palette (Dark) */
   --px-wall: #1D2230;

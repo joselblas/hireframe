@@ -106,9 +106,16 @@ class CliAgentRouterTests(unittest.TestCase):
         providers.upsert_provider({"id": "agent-claude", "template": "claude", "provider": "claude", "type": "cli_agent", "make_default": True, "enabled": True}, sync_config=False)
         res_user = router.route_task("job_analysis", privacy="cloud-ok", allow_cli_agents=True, trigger_source="user")
         self.assertEqual(res_user["mode"], "cli_agent")
+        res_sched_ok = router.route_task(
+            "job_analysis",
+            privacy="cloud-ok",
+            allow_cli_agents=True,
+            trigger_source="scheduled",
+            cli_scheduled_allowed=True,
+        )
+        self.assertEqual(res_sched_ok["mode"], "cli_agent")
         for bad_trigger, sched_flag in (
             ("scheduled", False),
-            ("scheduled", True),
             (None, False),
             (None, True),
             ("cron", True),

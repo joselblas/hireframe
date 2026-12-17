@@ -129,6 +129,11 @@ def make_target_label(workflow, params):
     if workflow == "daily_scout":
         return "Daily job discovery"
     p = params or {}
+    if workflow == "browser_inspect":
+        u = str(p.get("url") or "").strip()
+        return "Browse — " + (u or "page")
+    if workflow == "reception_plan":
+        return "Reception — " + (str(p.get("label") or "").strip() or "plan")
     company = str(p.get("company") or "").strip()
     role = str(p.get("role") or "").strip()
     if role and company:

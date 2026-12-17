@@ -648,6 +648,11 @@
     }
     var a = "";
     var ready = state.dirState === "ready";
+    var wsActive = window.HireframeWorkspaceSurface && (window.HireframeWorkspaceSurface.isOpen() || window.HireframeWorkspaceSurface.isMinimized());
+    a += '<button class="btn sm ' + (wsActive ? "accent" : "ghost") + '" type="button" data-act="ws-surf-open">' + esc(state.lang === "es" ? "Espacio" : "Workspace") + '</button>';
+    if (state.view !== "office") {
+      a += '<button class="btn sm ghost" type="button" data-act="rec-goto">' + esc(state.lang === "es" ? "Recepción" : "Reception") + '</button>';
+    }
     if (state.view === "office" || state.view === "tracker" || state.view === "board") {
       a += '<div class="seg ws-switch" role="group" aria-label="' + esc(tl("ws.switch")) + '">' +
         '<button type="button" data-act="ws-switch" data-ws="office" aria-pressed="' + (state.view === "office") + '">' + esc(tl("nav.office")) + '</button>' +
@@ -703,6 +708,39 @@
 
   function render() {
     if (window.HireframeRecipes) window.HireframeRecipes.ensureLoaded(recipeCtx());
+    if (window.HireframeWorkspaceSurface) {
+      window.HireframeWorkspaceSurface.setContext({
+        lang: state.lang,
+        hasServer: !!(srv.token),
+        srvApi: srvApi,
+        toast: toast,
+        esc: esc,
+        rows: state.rows,
+        tasks: state.tasks,
+        activity: state.activity,
+        onRefresh: function () { loadTasks(); if (srv.token) scanFolder(true); },
+        onEditRow: function (idx) { openEditor(idx); },
+        onAskReception: function (q) {
+          location.hash = "#office";
+          setTimeout(function () { if (window.HireframeReception) window.HireframeReception.ask(q); }, 80);
+        }
+      });
+    }
+    if (window.HireframeReception) {
+      window.HireframeReception.ensureLoaded({
+        lang: state.lang,
+        hasServer: !!(srv.token),
+        srvApi: srvApi,
+        toast: toast,
+        esc: esc,
+        onRefresh: function () { loadTasks(); if (srv.token) scanFolder(true); },
+        onViewUpdate: function () {
+          if (state.view === "office" && !(window.HireframeReception && window.HireframeReception.isInputFocused())) {
+            $("#view").innerHTML = viewOffice();
+          }
+        }
+      });
+    }
     if (!state.intel && state.dir && state.dir.server) loadIntel();
     renderNav(); renderTop();
     var v = state.view, box = $("#view");
@@ -1317,7 +1355,7 @@
           '<div class="board-card-top"><strong>' + esc(r.company) + '</strong>' + (r.score != null ? '<span class="tag accent">' + r.score.toFixed(1) + '</span>' : '') + '</div>' +
           '<p class="muted small">' + esc(r.role) + '</p>' +
           (waitDays != null ? '<p class="muted" style="font-size:12px">' + esc(waitDays + (es ? " días esperando" : "d waiting")) + '</p>' : '') +
-          '<div class="board-card-acts"><button type="button" class="edit" data-act="edit" data-i="' + idx + '">' + esc(tl("btn.edit")) + '</button>' + ctxAct + '</div>' +
+          '<div class="board-card-acts"><button type="button" class="edit" data-act="edit" data-i="' + idx + '">' + esc(tl("btn.edit")) + '</button><button type="button" class="btn sm quiet" data-act="ws-surf-opp" data-i="' + idx + '">' + esc(es ? "Abrir" : "Open") + '</button>' + ctxAct + '</div>' +
           '</article>';
       }).join("");
       var moreNote = c.items.length > 40 ? '<p class="muted small" style="padding:4px 0">+' + (c.items.length - 40) + (es ? " más en Seguimiento" : " more in Tracker") + '</p>' : "";
@@ -1333,7 +1371,7 @@
     $("#tbody").innerHTML = rows.map(function (r) {
       var idx = state.rows.indexOf(r);
       var hLbl = t(r.dream ? "dr.heart.on" : "dr.heart.off", { c: r.company });
-      return '<tr class="row"><td class="date">' + esc(r.date_found) + "</td><td>" + esc(r.company) + '</td><td class="muted">' + esc(r.role) + '</td><td class="muted">' + esc(r.source) + '</td><td class="num score num">' + (r.score != null ? r.score.toFixed(1) : "") + "</td><td>" + tagFor(r) + '</td><td><button type="button" class="heart-btn" data-act="dream-toggle" data-i="' + idx + '" aria-pressed="' + (!!r.dream) + '" aria-label="' + esc(hLbl) + '">' + heartSvg() + '</button></td><td><button type="button" class="edit" data-act="edit" data-i="' + idx + '" aria-label="' + esc(tl("btn.edit") + " " + r.company) + '">' + esc(tl("btn.edit")) + "</button></td></tr>";
+      return '<tr class="row"><td class="date">' + esc(r.date_found) + "</td><td>" + esc(r.company) + '</td><td class="muted">' + esc(r.role) + '</td><td class="muted">' + esc(r.source) + '</td><td class="num score num">' + (r.score != null ? r.score.toFixed(1) : "") + "</td><td>" + tagFor(r) + '</td><td><button type="button" class="heart-btn" data-act="dream-toggle" data-i="' + idx + '" aria-pressed="' + (!!r.dream) + '" aria-label="' + esc(hLbl) + '">' + heartSvg() + '</button></td><td><button type="button" class="edit" data-act="edit" data-i="' + idx + '" aria-label="' + esc(tl("btn.edit") + " " + r.company) + '">' + esc(tl("btn.edit")) + '</button> <button type="button" class="btn sm quiet" data-act="ws-surf-opp" data-i="' + idx + '">' + esc(state.lang === "es" ? "Abrir" : "Open") + "</button></td></tr>";
     }).join("") || '<tr><td colspan="8" class="empty">' + esc(tl("nomatch")) + "</td></tr>";
   }
 
@@ -1807,6 +1845,8 @@
           '<button type="button" class="btn sm accent" data-act="' + esc(cta.act) + '" data-i="' + idx + '">' + esc(cta.label) + '</button>' +
           '<details class="more"><summary class="btn sm ghost">' + esc(tl("btn.more")) + '</summary><div class="more-menu">' +
             (/^https?:\/\//.test(url) ? '<a href="' + esc(url) + '" data-ext="1" target="_blank" rel="noopener noreferrer">' + esc(tl("td.open")) + '</a>' : '') +
+            '<button type="button" data-act="ws-surf-opp" data-i="' + idx + '">' + esc(es ? "Abrir en Espacio" : "Open in Workspace") + '</button>' +
+            (/^https?:\/\//.test(url) ? '<button type="button" data-act="ws-surf-url" data-url="' + esc(url) + '">' + esc(es ? "Abrir en Navegador" : "Open in Browser") + '</button>' : '') +
             (tab === "new" ? '<button type="button" data-act="opp-eval" data-i="' + idx + '">' + esc(es ? "Evaluar encaje" : "Evaluate fit") + '</button>' : '') +
             (tab !== "new" ? '<button type="button" data-act="opp-view-tracker" data-i="' + idx + '">' + esc(es ? "Ver en Seguimiento" : "View in Tracker") + '</button>' : '') +
             '<button type="button" data-act="edit" data-i="' + idx + '">' + esc(tl("btn.edit")) + '</button>' +
@@ -2256,8 +2296,16 @@
       state.tasksAttention = Number(d.attention_count || 0);
       state.tasksCorrupted = !!d.corrupted;
       state.tasksError = d.error || "";
+      if (window.HireframeWorkspaceSurface) window.HireframeWorkspaceSurface.syncTasks(state.tasks);
       renderNav();
       if (state.view === "activity" || state.view === "office" || state.view === "settings") {
+        if (state.view === "office" && window.HireframeReception && window.HireframeReception.isInputFocused()) {
+          if (d.running_count > 0 && !_tasksPoll) {
+            _tasksPoll = setTimeout(function () { _tasksPoll = null; if (state.view === "activity" || state.view === "office" || state.view === "settings") loadTasks(); }, 3000);
+          }
+          return;
+        }
+        if (state.view === "office" && window.HireframeReception) window.HireframeReception.syncDraftFromDom();
         $("#view").innerHTML = state.view === "office" ? viewOffice() : (state.view === "settings" ? settingsViewHtml() : viewActivity());
         if (d.running_count > 0 && !_tasksPoll) {
           _tasksPoll = setTimeout(function () { _tasksPoll = null; if (state.view === "activity" || state.view === "office" || state.view === "settings") loadTasks(); }, 3000);
@@ -2331,6 +2379,7 @@
     if (draftRel) {
       var revCls = (isAttn && tk.status === "paused_for_approval" && (!tk.approval || tk.approval.state === "pending")) ? "btn accent small" : "btn ghost small";
       btns.push('<button type="button" class="' + revCls + '" data-act="task-review" data-id="' + esc(tk.id) + '">' + esc(tl("act.review")) + "</button>");
+      btns.push('<button type="button" class="btn ghost small" data-act="ws-surf-draft" data-id="' + esc(tk.id) + '">' + esc(state.lang === "es" ? "Espacio" : "Workspace") + "</button>");
     }
     if (tk.status === "interrupted" || tk.status === "error" || tk.status === "fact_check_failed" || tk.status === "cancelled") {
       if (!(tk.approval && tk.approval.state === "rejected")) {
@@ -2951,6 +3000,17 @@
     if (act.indexOf("ob-") === 0 && window.HireframeOnboarding && window.HireframeOnboarding.handleAction(act, el)) return;
     if (act.indexOf("st-") === 0 && window.HireframeSettings && window.HireframeSettings.handleAction(act, el)) return;
     if (act.indexOf("ph-") === 0 && window.HireframePhilosophy && window.HireframePhilosophy.handleAction(act, el)) return;
+    if ((act.indexOf("ws-surf-") === 0 || act.indexOf("ws-br-") === 0) && window.HireframeWorkspaceSurface && window.HireframeWorkspaceSurface.handleAction(act, el)) return;
+    if (act.indexOf("rec-") === 0) {
+      if (act === "rec-goto") {
+        state.wsView = "office";
+        store("jo.wsView", "office");
+        location.hash = "#office";
+        if (window.HireframeReception) window.HireframeReception.focusInput();
+        return;
+      }
+      if (window.HireframeReception && window.HireframeReception.handleAction(act, el)) return;
+    }
     if (act === "ws-switch") {
       var rawWs = el.getAttribute("data-ws");
       var nextWs = (rawWs === "tracker" || rawWs === "board") ? rawWs : "office";
@@ -2966,6 +3026,10 @@
     }
     if (act === "office-review-draft") {
       var tidOff = el.getAttribute("data-id") || "";
+      if (tidOff && window.HireframeWorkspaceSurface) {
+        window.HireframeWorkspaceSurface.openTaskDraft(tidOff);
+        return;
+      }
       if (state.view === "activity") {
         if (tidOff) openTaskDraft(tidOff);
       } else {
@@ -3282,6 +3346,21 @@
       state.dirState = "needs"; renderNav();
     });
   }).catch(function () { /* no stored folder */ });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Enter" && e.target && e.target.id === "recInput") {
+      e.preventDefault();
+      if (window.HireframeReception) {
+        window.HireframeReception.syncDraftFromDom();
+        window.HireframeReception.ask(e.target.value);
+      }
+    } else if (e.key === "Enter" && e.target && e.target.id === "wsBrUrl") {
+      e.preventDefault();
+      var goBtn = document.querySelector('[data-act="ws-br-go"]');
+      if (goBtn) goBtn.click();
+    } else if (e.key === "Escape" && window.HireframeWorkspaceSurface && window.HireframeWorkspaceSurface.isOpen() && !window.HireframeWorkspaceSurface.isMinimized()) {
+      window.HireframeWorkspaceSurface.minimize();
+    }
+  });
   window.HireframeCtx = {
     get lang() { return state.lang; },
     get theme() { return state.theme; },

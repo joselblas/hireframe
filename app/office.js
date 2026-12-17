@@ -58,6 +58,17 @@
       workflows: "review · followups · bottlenecks",
       pal: { h: "#2B2B3A", s: "#B9805C", m: "#8A4F3A", a: "#A8553F", d: "#244757", k: "#0B171E", w: "#FFFFFF", p: "#D6AA58" },
       ov: { 1: "hhhhhhhhhh", 2: ".hhsssshh.", 7: ".aaapaapaa", 8: "saaappapas", 9: "saaaaaaaas" }
+    },
+    {
+      id: "nora",
+      actor: "reception",
+      name: "Nora",
+      gx: 3.5,
+      gy: 3.2,
+      role: ["Reception & task coordinator", "Recepción y coordinación de tareas"],
+      workflows: "reception · routing · coordination",
+      pal: { h: "#3730A3", s: "#EAC3A3", m: "#B8725A", a: "#4F46E5", d: "#1E1B4B", k: "#0B171E", w: "#FFFFFF", p: "#818CF8" },
+      ov: { 2: "hhsssssshh", 3: "phsksskssh", 4: "phssssssh.", 7: ".aaappaaa.", 8: "saaappaaas" }
     }
   ];
 
@@ -357,6 +368,49 @@
       };
     }
 
+    if (id === "nora") {
+      var rec = window.HireframeReception ? window.HireframeReception.getActivePlan() : null;
+      if (rec && rec.status === "running") {
+        return {
+          status: "working",
+          tagCls: "live",
+          tagLabel: tl("off.st.working"),
+          summary: rec.request,
+          detail: es ? "Coordinando especialistas en segundo plano." : "Coordinating specialists in background.",
+          actions: [{ type: "act", act: "ws-surf-open", label: es ? "Ver contexto" : "Open Workspace", cls: "btn ghost sm" }]
+        };
+      }
+      if (rec && (rec.status === "proposed" || rec.status === "waiting_user")) {
+        return {
+          status: "waiting_approval",
+          tagCls: "attn-decision",
+          tagLabel: tl("off.st.waiting_approval"),
+          summary: rec.request,
+          detail: rec.consolidated_summary || (es ? "Plan listo para revisar o confirmar." : "Plan ready to confirm or review."),
+          attention: true,
+          actions: [{ type: "act", act: "ws-surf-open", label: es ? "Abrir espacio" : "Open Workspace", cls: "btn accent sm" }]
+        };
+      }
+      if (rec && rec.status === "completed") {
+        return {
+          status: "completed",
+          tagCls: "calm",
+          tagLabel: tl("off.st.completed"),
+          summary: rec.request,
+          detail: rec.consolidated_summary || "",
+          actions: [{ type: "act", act: "ws-surf-open", label: es ? "Abrir espacio" : "Open Workspace", cls: "btn ghost sm" }]
+        };
+      }
+      return {
+        status: "idle",
+        tagCls: "",
+        tagLabel: tl("off.st.idle"),
+        summary: es ? "Recepción lista para coordinar" : "Reception ready to coordinate",
+        detail: es ? "Pide cualquier tarea arriba para delegarla en el equipo." : "Ask for any job-search task above to coordinate the team.",
+        actions: [{ type: "act", act: "ws-surf-open", label: es ? "Abrir espacio" : "Open Workspace", cls: "btn ghost sm" }]
+      };
+    }
+
     // piper
     var fu = ctx.followups || [];
     var rems = (s.today && Array.isArray(s.today.reminders)) ? s.today.reminders : [];
@@ -572,6 +626,8 @@
               }
             } else if (ag.id === "piper") {
               prop = isoBox(ag.gx + 0.45, ag.gy - 0.2, 8, 0.3, 0.3, 3, "var(--calm)", "var(--accent)", "var(--px-dark)", ink);
+            } else if (ag.id === "nora") {
+              prop = isoBox(ag.gx + 0.45, ag.gy - 0.15, 8, 0.35, 0.35, 2, "var(--accent)", "var(--accent-soft)", "var(--px-dark)", ink);
             }
             furn = desk + crt + svgRect(scr[0], scr[1], 4, 2, scrCol) + prop;
           }
@@ -730,11 +786,15 @@
       ? '<div class="callout caution c12"><i>!</i><div><p>' + esc(tl("act.tasks.corrupt")) + "</p></div></div>"
       : "";
 
+    var receptionHtml = window.HireframeReception
+      ? window.HireframeReception.render()
+      : "";
+
     var catalogueHtml = window.HireframeRecipes
       ? '<section class="card c12"><div class="card-head"><h2>' + esc(es ? "Catálogo de actividades" : "Guided activities") + '</h2><p>' + esc(es ? "Elige una actividad para iniciarla con contexto real y revisar el resultado antes de guardar." : "Choose an activity to run with your real workspace context and review before saving.") + '</p></div>' + window.HireframeRecipes.renderCatalogue() + '</section>'
       : "";
 
-    return '<div class="grid12">' + corruptHtml + stageHtml + inspectorHtml + rosterHtml + catalogueHtml + "</div>";
+    return '<div class="grid12">' + corruptHtml + receptionHtml + stageHtml + inspectorHtml + rosterHtml + catalogueHtml + "</div>";
   }
 
   window.HireframeOffice = {

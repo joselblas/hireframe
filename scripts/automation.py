@@ -476,7 +476,10 @@ class TaskManager:
                     "escalated": False,
                 }
             elif req_prov.get("type") == "cli_agent":
-                if not (allow_cli and trigger_source == "user"):
+                cli_trig_ok = (trigger_source == "user") or (
+                    trigger_source == "scheduled" and bool(auto.get("scheduled_cli_agent_execution_enabled", False))
+                )
+                if not (allow_cli and cli_trig_ok):
                     routed = {
                         "mode": "error",
                         "provider": req_prov,
@@ -531,6 +534,7 @@ class TaskManager:
                 allow_cli_agents=allow_cli,
                 trigger_source=trigger_source,
                 cli_scheduled_allowed=bool(auto.get("scheduled_cli_agent_execution_enabled", False)),
+                data_dir=data_dir,
             )
         prov = routed.get("provider")
         pname = prov["name"] if prov else "none"
@@ -546,12 +550,16 @@ class TaskManager:
             model=pmodel,
             routing_policy=routed.get("policy", ""),
             routing_reason=routed.get("reason", ""),
+            fallback_reason=routed.get("fallback_reason", ""),
+            access_kind=routed.get("access_kind", "deterministic"),
             escalated=bool(routed.get("escalated")),
         )
 
         try:
             if wf_action and perm_val == "disabled":
                 raise RuntimeError("Action '%s' is disabled in Automation permissions." % wf_action.replace("_", " "))
+            if wf_action and trigger_source == "scheduled" and perm_val == "ask":
+                raise RuntimeError("Action '%s' requires confirmation ('ask'); set to 'automatic' for unattended scheduled runs." % wf_action.replace("_", " "))
             if routed.get("mode") == "error":
                 raise RuntimeError(routed.get("reason") or "CLI agent routing failed.")
             if cancel_ev.is_set():

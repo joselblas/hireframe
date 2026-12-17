@@ -193,6 +193,7 @@ def summarize_usage(data_dir):
     ext_out = 0
     ext_cached = 0
     ext_cost_month = 0.0
+    ext_measured_cost_month = 0.0
     ext_cost_today = 0.0
     ext_cost_all = 0.0
     has_estimated_cost = False
@@ -265,6 +266,8 @@ def summarize_usage(data_dir):
                 ext_cost_all += cost
                 if is_month:
                     ext_cost_month += cost
+                    if r.get("cost_basis") == "measured":
+                        ext_measured_cost_month += cost
                 if is_today:
                     ext_cost_today += cost
             else:
@@ -276,27 +279,64 @@ def summarize_usage(data_dir):
             cli_execs += 1
             cli_ms += dur
 
+        access_kind = (
+            "local" if itype in ("local", "local_llm")
+            else "subscription_cli" if itype == "cli_agent"
+            else "api_key" if itype == "api"
+            else "deterministic"
+        )
         pk = "%s|%s|%s" % (r.get("provider_name") or "none", itype, r.get("model") or "-")
         bp = by_provider.setdefault(pk, {
             "provider_name": r.get("provider_name") or "none",
             "integration_type": itype,
+            "access_kind": access_kind,
             "model": r.get("model") or "-",
             "requests": 0,
             "duration_ms": 0,
             "input_tokens": 0,
             "output_tokens": 0,
             "cached_tokens": 0,
+            "tokens_measured": False,
             "estimated_cost_usd": 0.0,
+            "cost_measured_usd": 0.0,
+            "cost_estimated_usd": 0.0,
             "has_cost": False,
+            "cost_basis": "local_hardware" if itype == "local" else "unavailable",
+            "errors": 0,
+            "rate_limits": 0,
+            "cache_hits": 0,
+            "last_activity": "",
         })
         bp["requests"] += 1
         bp["duration_ms"] += dur
         bp["input_tokens"] += in_t
         bp["output_tokens"] += out_t
         bp["cached_tokens"] += cac_t
+        if r.get("usage_source") == "provider" or (in_t > 0 or out_t > 0):
+            bp["tokens_measured"] = True
+        if is_hit:
+            bp["cache_hits"] += 1
+        err_str = str(r.get("error") or "")
+        if r.get("status") in ("error", "fact_check_failed") or err_str:
+            bp["errors"] += 1
+            if "429" in err_str or "rate limit" in err_str.lower():
+                bp["rate_limits"] += 1
+        if started and (not bp["last_activity"] or started > bp["last_activity"]):
+            bp["last_activity"] = started
         if cost is not None:
             bp["estimated_cost_usd"] += cost
             bp["has_cost"] = True
+            cb = r.get("cost_basis") or "estimated_from_tokens"
+            if cb == "measured":
+                bp["cost_measured_usd"] += cost
+            else:
+                bp["cost_estimated_usd"] += cost
+            if bp["cost_measured_usd"] > 0 and bp["cost_estimated_usd"] > 0:
+                bp["cost_basis"] = "mixed"
+            elif bp["cost_measured_usd"] > 0:
+                bp["cost_basis"] = "measured"
+            elif itype != "local":
+                bp["cost_basis"] = "estimated_from_tokens"
 
         wf = r.get("workflow") or r.get("task") or "other"
         bw = by_workflow.setdefault(wf, {"workflow": wf, "requests": 0, "duration_ms": 0, "estimated_cost_usd": 0.0, "has_cost": False})
@@ -326,6 +366,7 @@ def summarize_usage(data_dir):
             "cached_tokens": ext_cached,
             "estimated_cost_today_usd": round(ext_cost_today, 4),
             "estimated_cost_month_usd": round(ext_cost_month, 4),
+            "measured_cost_month_usd": round(ext_measured_cost_month, 4),
             "estimated_cost_total_usd": round(ext_cost_all, 4),
             "has_estimated_cost": has_estimated_cost,
             "has_unavailable_cost": has_unavailable_cost,
@@ -342,6 +383,27 @@ def summarize_usage(data_dir):
         },
         "by_provider": sorted(by_provider.values(), key=lambda x: -x["requests"]),
         "by_workflow": sorted(by_workflow.values(), key=lambda x: -x["requests"]),
+        "recent_executions": [
+            {
+                "id": r.get("id") or "",
+                "started_at": r.get("started_at") or "",
+                "task": r.get("task") or "",
+                "workflow": r.get("workflow") or "",
+                "provider_name": r.get("provider_name") or "none",
+                "model": r.get("model") or "",
+                "integration_type": r.get("integration_type") or "none",
+                "status": r.get("status") or "ok",
+                "duration_ms": int(r.get("duration_ms") or 0),
+                "input_tokens": r.get("input_tokens"),
+                "output_tokens": r.get("output_tokens"),
+                "usage_source": r.get("usage_source") or "unavailable",
+                "estimated_cost_usd": r.get("estimated_cost_usd"),
+                "cost_basis": r.get("cost_basis") or "unavailable",
+                "cache_hit": bool(r.get("cache_hit", False)),
+                "error": r.get("error") or "",
+            }
+            for r in rows[:20]
+        ],
         "limits": limits,
         "budget_status": budget_status,
         "efficiency": {

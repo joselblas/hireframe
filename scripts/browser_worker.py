@@ -1,0 +1,241 @@
+#!/usr/bin/env python3
+"""Persistent Playwright browser worker for Hireframe.
+
+Runs in the detected Playwright Python interpreter as a subprocess.
+Communicates via line-delimited JSON-RPC over stdin/stdout.
+Never reads or returns cookies, storageState, localStorage, or password values.
+"""
+import argparse
+import base64
+import json
+import sys
+
+from playwright.sync_api import sync_playwright
+
+INSPECT_JS = """() => {
+  const clean = (s, max) => String(s || "").replace(/\\s+/g, " ").trim().slice(0, max);
+  const headings = [];
+  document.querySelectorAll("h1, h2, h3").forEach((el) => {
+    if (headings.length >= 20) return;
+    const t = clean(el.innerText || el.textContent, 160);
+    if (t) headings.push({ tag: el.tagName.toLowerCase(), text: t });
+  });
+
+  const links = [];
+  const seenHref = new Set();
+  document.querySelectorAll("a[href]").forEach((a) => {
+    if (links.length >= 40) return;
+    const href = a.href || "";
+    if (!/^https?:\\/\\//i.test(href) || seenHref.has(href)) return;
+    const text = clean(a.innerText || a.textContent || a.getAttribute("aria-label"), 120);
+    if (!text) return;
+    seenHref.add(href);
+    links.push({ text, href });
+  });
+
+  const cssEsc = (v) => String(v || "").replace(/\\\\/g, "\\\\\\\\").replace(/"/g, '\\\\"');
+  const buildSelector = (el, idx) => {
+    if (el.id) return "#" + cssEsc(el.id);
+    const tag = el.tagName.toLowerCase();
+    const name = el.getAttribute("name");
+    if (name) return tag + '[name="' + cssEsc(name) + '"]';
+    const aria = el.getAttribute("aria-label");
+    if (aria) return tag + '[aria-label="' + cssEsc(aria) + '"]';
+    const type = el.getAttribute("type");
+    if (type) return tag + '[type="' + cssEsc(type) + '"]:nth-of-type(' + (idx + 1) + ")";
+    return tag;
+  };
+
+  const labelFor = (el) => {
+    const aria = el.getAttribute("aria-label");
+    if (aria) return clean(aria, 100);
+    if (el.id) {
+      const lbl = document.querySelector('label[for="' + cssEsc(el.id) + '"]');
+      if (lbl) return clean(lbl.innerText || lbl.textContent, 100);
+    }
+    const parentLabel = el.closest("label");
+    if (parentLabel) return clean(parentLabel.innerText || parentLabel.textContent, 100);
+    return clean(el.getAttribute("placeholder") || el.getAttribute("name") || "", 100);
+  };
+
+  const forms = [];
+  document.querySelectorAll("form").forEach((form, fIdx) => {
+    if (forms.length >= 10) return;
+    const fields = [];
+    form.querySelectorAll("input, textarea, select, button").forEach((el, idx) => {
+      if (fields.length >= 35) return;
+      const tag = el.tagName.toLowerCase();
+      const type = (el.getAttribute("type") || (tag === "button" ? "submit" : tag)).toLowerCase();
+      if (type === "hidden") return;
+      const isSubmit = type === "submit" || (tag === "button" && type !== "button" && type !== "reset");
+      const textVal = tag === "button" ? clean(el.innerText || el.textContent, 80) : "";
+      const val = type === "password" ? "" : (tag === "button" ? textVal : clean(el.value || "", 120));
+      fields.push({
+        selector: buildSelector(el, idx),
+        tag,
+        type,
+        name: clean(el.getAttribute("name") || "", 80),
+        label: labelFor(el) || textVal,
+        placeholder: clean(el.getAttribute("placeholder") || "", 80),
+        required: !!el.required,
+        is_submit: isSubmit,
+        value: val
+      });
+    });
+    forms.push({ index: fIdx, fields });
+  });
+
+  if (forms.length === 0) {
+    const loose = [];
+    document.querySelectorAll("input, textarea, select").forEach((el, idx) => {
+      if (loose.length >= 25) return;
+      const tag = el.tagName.toLowerCase();
+      const type = (el.getAttribute("type") || tag).toLowerCase();
+      if (type === "hidden") return;
+      loose.push({
+        selector: buildSelector(el, idx),
+        tag,
+        type,
+        name: clean(el.getAttribute("name") || "", 80),
+        label: labelFor(el),
+        placeholder: clean(el.getAttribute("placeholder") || "", 80),
+        required: !!el.required,
+        is_submit: type === "submit",
+        value: type === "password" ? "" : clean(el.value || "", 120)
+      });
+    });
+    if (loose.length) forms.push({ index: 0, fields: loose });
+  }
+
+  const bodyText = clean(document.body ? (document.body.innerText || document.body.textContent) : "", 8000);
+  const lower = bodyText.toLowerCase();
+  const hasCaptcha = !!(
+    document.querySelector('iframe[src*="recaptcha"], iframe[src*="hcaptcha"], iframe[src*="turnstile"], .g-recaptcha, .h-captcha, [data-sitekey]') ||
+    /verify you are human|complete the captcha|are you a robot|security check/i.test(lower)
+  );
+  const hasPassword = !!document.querySelector('input[type="password"]');
+  const hasLoginText = /sign in to continue|log in to continue|iniciar sesi[oó]n para|forgot password/i.test(lower);
+
+  return {
+    url: location.href,
+    title: clean(document.title, 200),
+    headings,
+    text_excerpt: bodyText,
+    links,
+    forms,
+    signals: {
+      captcha_detected: hasCaptcha,
+      login_detected: hasPassword || hasLoginText
+    }
+  };
+}"""
+
+
+def _write_resp(obj):
+    sys.stdout.write(json.dumps(obj, ensure_ascii=False) + "\n")
+    sys.stdout.flush()
+
+
+def _ensure_page(context):
+    for p in context.pages:
+        if not p.is_closed():
+            return p
+    return context.new_page()
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Hireframe persistent Playwright browser worker")
+    ap.add_argument("--profile", required=True, help="Persistent browser profile directory")
+    ap.add_argument("--headless", action="store_true", help="Run Chromium in headless mode")
+    args = ap.parse_args()
+
+    with sync_playwright() as pw:
+        launch_args = ["--disable-gpu"] if args.headless else []
+        context = pw.chromium.launch_persistent_context(
+            user_data_dir=args.profile,
+            headless=bool(args.headless),
+            viewport={"width": 1280, "height": 800},
+            args=launch_args,
+        )
+        page = _ensure_page(context)
+        try:
+            for line in sys.stdin:
+                line = line.strip()
+                if not line:
+                    continue
+                req_id = None
+                try:
+                    req = json.loads(line)
+                    req_id = req.get("id")
+                    cmd = req.get("cmd")
+                    cargs = req.get("args") or {}
+                except Exception as e:
+                    _write_resp({"id": req_id, "ok": False, "error": "Invalid JSON request: %s" % str(e)[:200]})
+                    continue
+
+                try:
+                    if cmd == "ping":
+                        _write_resp({"id": req_id, "ok": True, "result": {"pong": True}})
+                    elif cmd == "close":
+                        _write_resp({"id": req_id, "ok": True, "result": {"closed": True}})
+                        break
+                    else:
+                        page = _ensure_page(context)
+                        if cmd == "navigate":
+                            url = str(cargs.get("url") or "")
+                            timeout_ms = int(cargs.get("timeout_ms") or 25000)
+                            resp = page.goto(url, wait_until="domcontentloaded", timeout=timeout_ms)
+                            _write_resp({
+                                "id": req_id,
+                                "ok": True,
+                                "result": {
+                                    "url": page.url,
+                                    "title": page.title(),
+                                    "http_status": resp.status if resp else None,
+                                },
+                            })
+                        elif cmd == "back":
+                            page.go_back(wait_until="domcontentloaded", timeout=15000)
+                            _write_resp({"id": req_id, "ok": True, "result": {"url": page.url, "title": page.title()}})
+                        elif cmd == "forward":
+                            page.go_forward(wait_until="domcontentloaded", timeout=15000)
+                            _write_resp({"id": req_id, "ok": True, "result": {"url": page.url, "title": page.title()}})
+                        elif cmd == "reload":
+                            page.reload(wait_until="domcontentloaded", timeout=20000)
+                            _write_resp({"id": req_id, "ok": True, "result": {"url": page.url, "title": page.title()}})
+                        elif cmd == "inspect":
+                            data = page.evaluate(INSPECT_JS)
+                            _write_resp({"id": req_id, "ok": True, "result": data})
+                        elif cmd == "fill":
+                            sel = str(cargs.get("selector") or "")
+                            val = str(cargs.get("value") or "")
+                            loc = page.locator(sel).first
+                            itype = (loc.get_attribute("type", timeout=3000) or "").lower()
+                            if itype == "password":
+                                _write_resp({"id": req_id, "ok": False, "error": "Password fields cannot be filled by automation."})
+                            else:
+                                loc.fill(val, timeout=8000)
+                                _write_resp({"id": req_id, "ok": True, "result": {"selector": sel, "filled": True}})
+                        elif cmd == "click":
+                            sel = str(cargs.get("selector") or "")
+                            page.locator(sel).first.click(timeout=8000)
+                            _write_resp({"id": req_id, "ok": True, "result": {"selector": sel, "url": page.url, "title": page.title()}})
+                        elif cmd == "snapshot":
+                            png = page.screenshot(type="png")
+                            _write_resp({"id": req_id, "ok": True, "result": {"png_b64": base64.b64encode(png).decode("ascii")}})
+                        elif cmd == "bring_to_front":
+                            page.bring_to_front()
+                            _write_resp({"id": req_id, "ok": True, "result": {"url": page.url, "title": page.title()}})
+                        else:
+                            _write_resp({"id": req_id, "ok": False, "error": "Unknown command: %s" % cmd})
+                except Exception as e:
+                    _write_resp({"id": req_id, "ok": False, "error": str(e)[:300]})
+        finally:
+            try:
+                context.close()
+            except Exception:
+                pass
+
+
+if __name__ == "__main__":
+    main()
