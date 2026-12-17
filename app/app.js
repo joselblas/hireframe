@@ -5,7 +5,7 @@
   var DIMS = ["domain", "skill", "level", "evidence", "terms"];
   var MILESTONES = ["reached_response", "date_responded", "reached_interview", "date_interview", "reached_offer", "date_offer"];
   var EXTRA = ["cv_version", "portfolio_lead", "dream", "dream_why"].concat(MILESTONES);
-  var APP_META = { version: "0.9.1", date: "2026-12-17" };
+  var APP_META = { version: "0.10.0", date: "2026-12-17" };
   var DIM_KEY = { domain: "dim.domain", skill: "dim.skill", level: "dim.level", evidence: "dim.evidence", terms: "dim.terms" };
   var OUTCOMES = ["", "rejected", "rejected-auto", "interview", "offer", "withdrawn", "no-response"];
   var STATUSES = ["new", "found", "shortlisted", "tailored", "applied", "interview", "offer", "withdrawn", "gated", "skipped", "closed"];
