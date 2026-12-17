@@ -15,7 +15,8 @@ jobs:
       matrix:
         include:
           - platform: macos-latest
-            args: ""
+            # Keep macOS updater bundles on the Apple Silicon architecture.
+            args: "--target aarch64-apple-darwin"
           - platform: windows-latest
             args: ""
           - platform: ubuntu-22.04
@@ -59,6 +60,31 @@ jobs:
           tagName: v__VERSION__
           releaseName: "Hireframe v__VERSION__"
           releaseBody: "Desktop builds for macOS, Windows, and Linux."
-          releaseDraft: false
+          # Keep incomplete matrix output private until manifest validation passes.
+          releaseDraft: true
           prerelease: false
           args: ${{ matrix.args }}
+
+  validate-updater:
+    needs: build
+    permissions:
+      contents: write
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download this release draft's updater manifest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="v$(python3 -c 'import json; print(json.load(open("desktop/src-tauri/tauri.conf.json"))["version"])')"
+          gh release download "$TAG" --pattern latest.json --dir "$RUNNER_TEMP"
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+
+      - name: Require macOS, Windows, and Linux updater entries
+        run: python3 scripts/validate_updater_manifest.py "$RUNNER_TEMP/latest.json"
+
+      - name: Publish validated release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release edit "$TAG" --draft=false
