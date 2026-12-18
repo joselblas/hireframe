@@ -88,6 +88,7 @@ def cmd_add(args):
             ("level", args.level),
             ("evidence", args.evidence),
             ("terms", args.terms),
+            ("cv_version", args.cv_version),
         ):
             if val is not None and col in new_row:
                 new_row[col] = str(val)
@@ -161,6 +162,7 @@ def cmd_update(args):
             "evidence": args.evidence,
             "terms": args.terms,
             "url": args.url,
+            "cv_version": args.cv_version,
             "reached_response": args.reached_response,
             "date_responded": args.date_responded,
             "reached_interview": args.reached_interview,
@@ -231,6 +233,7 @@ def main(argv=None):
     p_add.add_argument("--level")
     p_add.add_argument("--evidence")
     p_add.add_argument("--terms")
+    p_add.add_argument("--cv-version")
     p_add.add_argument("--expected-fingerprint")
     p_add.add_argument("--allow-duplicate", action="store_true")
     p_add.add_argument("--actor", default="claude")
@@ -254,6 +257,7 @@ def main(argv=None):
     p_upd.add_argument("--level")
     p_upd.add_argument("--evidence")
     p_upd.add_argument("--terms")
+    p_upd.add_argument("--cv-version")
     p_upd.add_argument("--reached-response")
     p_upd.add_argument("--date-responded")
     p_upd.add_argument("--reached-interview")

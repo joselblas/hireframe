@@ -165,12 +165,14 @@ class SmartRoutingSchedulerTests(unittest.TestCase):
         self.assertEqual(len(ran1), 1)
         self.assertEqual(ran1[0]["status"], "completed")
 
-        # Force next_run_at back into the past and tick again same day -> skipped_duplicate
+        # Force next_run_at back into the past and tick again same day -> skipped_duplicate.
+        # Use midnight on t_due's date so the routine is due regardless of the wall-clock
+        # hour (t_due = now + 1 day + 2 h can land before 08:00 when now crosses midnight).
         p = self.data_dir / "scheduler.json"
         raw = json.loads(p.read_text(encoding="utf-8"))
         for r in raw["routines"]:
             if r["id"] == "weekly-review":
-                r["next_run_at"] = t_due.strftime("%Y-%m-%d 08:00:00")
+                r["next_run_at"] = t_due.strftime("%Y-%m-%d 00:00:00")
         p.write_text(json.dumps(raw), encoding="utf-8")
         ran2 = scheduler.tick(self.data_dir, now=t_due)
         self.assertEqual(len(ran2), 1)

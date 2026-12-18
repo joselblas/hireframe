@@ -532,6 +532,17 @@ def daily(args):
         hfcore.say("Private folder not found: %s. Run: hireframe install" % data)
         return 1
     cfg = hfcore.settings(data, cfg)
+    if getattr(args, "engine", False) is True:
+        import daily_engine
+        hfcore.log(data, "hireframe", "daily engine run started", "agent %s, model %s" % (cfg.get("AGENT"), cfg.get("MODEL_PROVIDER")))
+        try:
+            res = daily_engine.run_daily(data, trigger="cli", options={"prepare_forms": False})
+        except RuntimeError as e:
+            hfcore.say(str(e))
+            return 1
+        stage = (res.get("stages") or {}).get("record_and_notify") or {}
+        hfcore.say("Engine run %s: %s" % (res.get("status"), stage.get("summary") or res.get("error") or ""))
+        return 0 if res.get("status") == "completed" else 1
     hfcore.log(data, "hireframe", "daily run started", "agent %s, model %s" % (cfg.get("AGENT"), cfg.get("MODEL_PROVIDER")))
     has_facts = (data / "career-context.md").exists() and (data / "profile.yml").exists()
     scout = {"new": 0, "candidates": [], "errors": [], "scorer": "-"}
@@ -909,6 +920,7 @@ def main(argv=None):
     p.add_argument("--data")
     p.add_argument("--quick", action="store_true", help="reminders and perspective only, no scouting")
     p.add_argument("--lite", action="store_true", help="do not call the agent")
+    p.add_argument("--engine", action="store_true", help="run the autonomous 7-stage engine (checkpointed, resumable) instead of the legacy scout+agent path")
     p = sub.add_parser("chat", help="use any chat by copy and paste: start, or job N")
     p.add_argument("what", choices=["start", "job"])
     p.add_argument("n", nargs="?", type=int, help="job number on today's list (for job)")

@@ -18,6 +18,9 @@ references*
 *.docx
 *.pdf
 .env
+.webui_secret_key
+*secret_key*
+secrets.json
 .DS_Store
 *.tmp
 __pycache__/
