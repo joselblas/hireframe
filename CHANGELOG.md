@@ -2,6 +2,14 @@
 
 All notable changes to hireframe. Dates are when the release commit was made. A version is only "published" once its GitHub Release exists with desktop builds; until then it is tagged in Git only.
 
+## 0.11.0 - Autonomous Daily Engine Integration (2026-12-17)
+
+- **Autonomous Daily Engine.** Added `scripts/daily_engine.py`, a checkpointed 7-stage engine (preflight, discover, verify_filter, fit_assessment, cv_generation, form_preparation, record_and_notify) reachable via `hireframe daily --engine`. Runs persist to `$DATA_DIR/runs/daily-<id>.json` so interrupted runs resume without duplicating tracker rows or CVs. Discovery reuses `scout_feeds.run` (Web Intelligence provenance, dedup, gates, scoring, usage accounting); tracker mutations go through `tracker_cli` (locking, backup, fingerprint, update-or-add); the whole run is serialized across processes with `hfcore.locked_file`.
+- **Fact-checked tailored CVs.** Added `scripts/cv_generator.py`: generates tailored `.md` (and optional `.docx`/`.pdf`) strictly from `career-context.md`, verifies the master CV is never modified (SHA-256 before/after), runs `cv_factcheck` before writing, and falls back to a deterministic CV when no model is available. `tracker_cli` gained `cv_version`.
+- **Workspace readiness.** Added `scripts/workspace_discovery.py`: read-only inspection of tracker schema, hooks, sources, master CVs, providers and browser runtime, reporting a readiness score and missing resources.
+- **Tests.** Synthetic coverage for the engine (resume/recovery, concurrent-run guard, idempotent tracker writes, rejected-listing logging, `today.json`), workspace discovery, and CV generation; made the scheduler idempotency test time-independent.
+- **Known Limitations.** The authenticated-browser / Chrome CDP work (`browser_runtime.py`, `browser_worker.py`, `test_browser_cdp.py`) is intentionally not part of this release. macOS/Windows code signing and notarization remain unconfigured (updater bundles are signed with the Tauri updater key only). The engine never clicks Submit; form preparation stops before final submission and scheduled autonomous runs stay disabled by default.
+
 ## 0.10.0 - Workspace Surface, Nora Receptionist, Smart Routing & Scheduler (2026-12-17)
 
 - **Workspace Surface & Document Viewer.** Added a reusable ~80% viewport overlay (`app/workspace-surface.js`, `app/style.css`) with minimize/restore pill, maximize mode, and responsive full-screen support, plus a safe allowlisted workspace document backend (`scripts/workspace_docs.py`) supporting Markdown (XSS-escaped), JSON, CSV, text, inline PDF viewing, and contextual draft approval/rejection.
