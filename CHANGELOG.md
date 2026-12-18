@@ -2,6 +2,12 @@
 
 All notable changes to hireframe. Dates are when the release commit was made. A version is only "published" once its GitHub Release exists with desktop builds; until then it is tagged in Git only.
 
+## 0.11.1 - Version display and updater manifest fixes (2026-12-18)
+
+- **Installed version shown consistently.** The footer, the About card and Settings > Updates showed a hardcoded 0.10.0 or older fallback in v0.11.0. The desktop shell now passes its own build version (`CARGO_PKG_VERSION`) to the local server as `HIREFRAME_APP_VERSION`; `scripts/serve.py` exposes it as `app_version()` (dev fallback: `tauri.conf.json`), and the UI reads it from the Tauri `get_update_status` call or `system/status`. No release version is hardcoded in the frontend. The latest available version still comes only from the updater check. Regression test: `tests/test_app_version.py`.
+- **Updater manifest includes Windows.** In v0.11.0 the three matrix jobs each downloaded, merged and re-uploaded `latest.json`; the Linux upload overwrote the Windows entry (`windows-x86_64` missing). `latest.json` is now assembled once, after all builds, by `scripts/build_updater_manifest.py` from the release's real `.sig` files, and the release stays a draft until `scripts/validate_updater_manifest.py` passes (required platforms, URLs that match release assets, signatures for the expected version). Tests: `tests/test_updater_manifest.py`.
+- **Known limitations.** v0.11.0 on GitHub keeps its original `latest.json`. macOS/Windows OS-level code signing and notarization are still not configured. The browser/CDP work remains excluded. Screenshots in the docs are from v0.9.0.
+
 ## 0.11.0 - Autonomous Daily Engine Integration (2026-12-17)
 
 - **Autonomous Daily Engine.** Added `scripts/daily_engine.py`, a checkpointed 7-stage engine (preflight, discover, verify_filter, fit_assessment, cv_generation, form_preparation, record_and_notify) reachable via `hireframe daily --engine`. Runs persist to `$DATA_DIR/runs/daily-<id>.json` so interrupted runs resume without duplicating tracker rows or CVs. Discovery reuses `scout_feeds.run` (Web Intelligence provenance, dedup, gates, scoring, usage accounting); tracker mutations go through `tracker_cli` (locking, backup, fingerprint, update-or-add); the whole run is serialized across processes with `hfcore.locked_file`.

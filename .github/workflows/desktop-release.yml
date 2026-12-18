@@ -60,12 +60,15 @@ jobs:
           tagName: v__VERSION__
           releaseName: "Hireframe v__VERSION__"
           releaseBody: "Desktop builds for macOS, Windows, and Linux."
-          # v0.10.0 already exists as a published release; Tauri requires this to match.
-          releaseDraft: false
+          # Draft until the updater manifest job has assembled and validated latest.json.
+          releaseDraft: true
+          # latest.json is built once by the updater-manifest job. Letting each matrix job
+          # merge and upload it raced and dropped the Windows entry in v0.11.0.
+          includeUpdaterJson: false
           prerelease: false
           args: ${{ matrix.args }}
 
-  validate-updater:
+  updater-manifest:
     needs: build
     permissions:
       contents: write
@@ -73,18 +76,27 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Download this release's updater manifest
+      - name: Assemble latest.json from the release's signatures
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="v$(python3 -c 'import json; print(json.load(open("desktop/src-tauri/tauri.conf.json"))["version"])')"
-          gh release download "$TAG" --pattern latest.json --dir "$RUNNER_TEMP"
+          VERSION="$(python3 -c 'import json; print(json.load(open("desktop/src-tauri/tauri.conf.json"))["version"])')"
+          TAG="v$VERSION"
           echo "TAG=$TAG" >> "$GITHUB_ENV"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/sigs"
+          gh release view "$TAG" --json assets -q '.assets[].name' > "$RUNNER_TEMP/assets.txt"
+          gh release download "$TAG" --pattern '*.sig' --dir "$RUNNER_TEMP/sigs"
+          python3 scripts/build_updater_manifest.py --dir "$RUNNER_TEMP/sigs" --assets "$RUNNER_TEMP/assets.txt" \
+            --version "$VERSION" --repo "$GITHUB_REPOSITORY" --tag "$TAG" \
+            --notes "Hireframe $TAG. See CHANGELOG.md." --out "$RUNNER_TEMP/latest.json"
 
       - name: Require macOS, Windows, and Linux updater entries
-        run: python3 scripts/validate_updater_manifest.py "$RUNNER_TEMP/latest.json"
+        run: python3 scripts/validate_updater_manifest.py "$RUNNER_TEMP/latest.json" --version "$VERSION" --assets "$RUNNER_TEMP/assets.txt"
 
-      - name: Publish validated release
+      - name: Upload manifest and publish validated release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release edit "$TAG" --draft=false
+        run: |
+          gh release upload "$TAG" "$RUNNER_TEMP/latest.json" --clobber
+          gh release edit "$TAG" --draft=false --latest

@@ -62,3 +62,13 @@ The local build does not produce the published DMG or the updater artifacts. The
 
 - Check that an installed previous version offers the update and installs it only after confirmation.
 - Update README links or download notes if the asset names changed.
+
+## Updater manifest (since v0.11.1)
+
+The matrix builds no longer write `latest.json` (`includeUpdaterJson: false`), because concurrent uploads dropped the Windows entry in v0.11.0. The flow is:
+
+1. Tag `vX.Y.Z`. The three platform builds attach installers and `.sig` files to a **draft** release.
+2. The `updater-manifest` job lists the release assets, builds `latest.json` from the real `.sig` files (`scripts/build_updater_manifest.py`) and validates it (`scripts/validate_updater_manifest.py --version X.Y.Z --assets assets.txt`): macOS Apple Silicon (both aliases), Windows x64 and Linux x86_64 must be present, URLs must point at release assets, signatures must be for that version.
+3. Only if validation passes does the job upload `latest.json` and publish the release as latest.
+
+A platform without a signature is omitted, never faked.

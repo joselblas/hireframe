@@ -4,17 +4,26 @@
 
 **A personal, AI-assisted job-search desktop application for macOS, Windows, and Linux — built around a local-first Recruitment Office, structured opportunity tracking, and transparent Web Intelligence.**
 
-Hireframe (`v0.9.0`) helps you run your entire job search from your own computer: discovering and verifying opportunities, tracking applications across a unified workspace, tailoring fact-checked CVs, preparing for interviews, and managing follow-ups. **You review every proposed change and press Submit yourself.**
+Hireframe (`v0.11.1`) helps you run your entire job search from your own computer: discovering and verifying opportunities, tracking applications across a unified workspace, tailoring fact-checked CVs, preparing for interviews, and managing follow-ups. **You review every proposed change and press Submit yourself.**
 
-[Release v0.9.0](https://github.com/joselblas/hireframe/releases/tag/v0.9.0) · [GitHub Pages](https://joselblas.github.io/hireframe/) · [Set up](https://joselblas.github.io/hireframe/setup/) · [Changelog](CHANGELOG.md) · [Español](README.es.md) · [Recruitment Office](docs/recruitment-office.md) · [Architecture](docs/architecture.md) · [Privacy](docs/privacy.md) · [Models](docs/models.md)
+[Release v0.11.1](https://github.com/joselblas/hireframe/releases/tag/v0.11.1) · [GitHub Pages](https://joselblas.github.io/hireframe/) · [Set up](https://joselblas.github.io/hireframe/setup/) · [Changelog](CHANGELOG.md) · [Español](README.es.md) · [Recruitment Office](docs/recruitment-office.md) · [Architecture](docs/architecture.md) · [Privacy](docs/privacy.md) · [Models](docs/models.md)
 
 ![Hireframe v0.9.0 Recruitment Office in Light Mode](docs/screenshots/v0.9.0/office-light.png)
 
-*Hireframe v0.9.0 — Recruitment Office (`#office`) in Light Mode (synthetic workspace data).*
+*Captured from Hireframe v0.9.0 — Recruitment Office (`#office`) in Light Mode (synthetic workspace data).*
 
 ---
 
-## What's new in v0.9.0
+## What's new in v0.11.1
+
+- **v0.11.1:** the footer, About card and Settings > Updates now all show the installed version from the app build. The updater manifest is assembled once after all platform builds and validated before the release is published, so Windows is no longer dropped.
+- **v0.11.0:** checkpointed autonomous daily engine (`hireframe daily --engine`), fact-checked tailored CVs, and a read-only workspace readiness check. The engine never clicks Submit.
+- **v0.10.0:** workspace document viewer, Nora receptionist, smart routing and scheduler.
+- **v0.9.0:** Web Intelligence connectors and the visual design alignment (below).
+
+Details: [CHANGELOG.md](CHANGELOG.md).
+
+### v0.9.0 highlights
 
 - **Web Intelligence (WI1):** Public job-source discovery (`schema.org/JobPosting` JSON-LD, Workable, SmartRecruiters, Recruitee, plus ATS/RSS feeds), canonical URL normalization, conservative duplicate flagging (`possible_duplicate_of`), bounded posting snapshots with SHA-256 change detection, source-level run reporting (`Scout Run Summary`), and explicit separation between observed source facts and AI fit assessments.
 - **Visual design & navigation alignment:** Unified Light and Dark theme tokens (`app/tokens.css`, `app/style.css`), crisp sidebar icons with `Work` / `Operations` grouping, unified `Office | Tracker | Board` workspace switching, single-row Dashboard KPI layout at `1280×860`, and cleaner table density.
@@ -103,15 +112,15 @@ Set `PRIVACY=local-only` (configurable in **Settings → Privacy & Security** or
 
 ## Installation
 
-### Desktop app (v0.9.0)
+### Desktop app (v0.11.1)
 
-Download the installer for your platform from [GitHub Releases v0.9.0](https://github.com/joselblas/hireframe/releases/tag/v0.9.0) (requires Python 3.8+ on your computer; `.deb`/`.rpm` declare `python3`):
+Download the installer for your platform from [GitHub Releases v0.11.1](https://github.com/joselblas/hireframe/releases/tag/v0.11.1) (requires Python 3.8+ on your computer; `.deb`/`.rpm` declare `python3`):
 
-- **macOS (Apple Silicon):** `Hireframe_0.9.0_aarch64.dmg` (updater archive: `Hireframe_aarch64.app.tar.gz`). Not yet Apple-notarized, so macOS may prompt on first launch.
-- **Windows (x64):** `Hireframe_0.9.0_x64-setup.exe` or `Hireframe_0.9.0_x64_en-US.msi`.
-- **Linux (x86_64):** `Hireframe_0.9.0_amd64.AppImage`, `Hireframe_0.9.0_amd64.deb`, or `Hireframe-0.9.0-1.x86_64.rpm`.
+- **macOS (Apple Silicon):** `Hireframe_0.11.1_aarch64.dmg` (updater archive: `Hireframe_aarch64.app.tar.gz`). Not yet Apple-notarized, so macOS may prompt on first launch.
+- **Windows (x64):** `Hireframe_0.11.1_x64-setup.exe` or `Hireframe_0.11.1_x64_en-US.msi`.
+- **Linux (x86_64):** `Hireframe_0.11.1_amd64.AppImage`, `Hireframe_0.11.1_amd64.deb`, or `Hireframe-0.11.1-1.x86_64.rpm`.
 
-The desktop app checks `latest.json` for signature-verified updates and always asks before installing.
+The desktop app checks the release `latest.json` for updates signed with the Tauri updater key and always asks before installing. OS-level code signing and notarization are not configured. Updater entries exist for macOS Apple Silicon, Windows x64 and Linux x86_64.
 
 ### CLI & local install
 
