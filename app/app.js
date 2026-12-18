@@ -5,7 +5,7 @@
   var DIMS = ["domain", "skill", "level", "evidence", "terms"];
   var MILESTONES = ["reached_response", "date_responded", "reached_interview", "date_interview", "reached_offer", "date_offer"];
   var EXTRA = ["cv_version", "portfolio_lead", "dream", "dream_why"].concat(MILESTONES);
-  var APP_META = { version: "0.10.0", date: "2026-12-17" };
+  var APP_META = { version: "", date: "2026-12-17" };
   var DIM_KEY = { domain: "dim.domain", skill: "dim.skill", level: "dim.level", evidence: "dim.evidence", terms: "dim.terms" };
   var OUTCOMES = ["", "rejected", "rejected-auto", "interview", "offer", "withdrawn", "no-response"];
   var STATUSES = ["new", "found", "shortlisted", "tailored", "applied", "interview", "offer", "withdrawn", "gated", "skipped", "closed"];
@@ -694,7 +694,7 @@
       }
     }
     $("#actions").innerHTML = a;
-    $("#foot").innerHTML = '<span>' + esc(tl("foot")) + '</span><span class="foot-meta">' + esc(t("foot.meta", { v: APP_META.version, d: APP_META.date })) + '</span>'; var sk = $("#skip"); if (sk) sk.textContent = tl("a11y.skip");
+    $("#foot").innerHTML = '<span>' + esc(tl("foot")) + '</span><span class="foot-meta">' + esc(t("foot.meta", { v: appVersion(), d: APP_META.date })) + '</span>'; var sk = $("#skip"); if (sk) sk.textContent = tl("a11y.skip");
     document.documentElement.lang = state.lang;
     document.title = "hireframe · " + tl("nav." + state.view);
   }
@@ -705,6 +705,8 @@
     var es = state.lang === "es";
     return '<section class="card c12"><h2>' + esc(es ? "No se pudo cargar Ajustes" : "Settings failed to load") + '</h2><p class="muted" style="margin:8px 0 16px">' + esc(es ? "El módulo de ajustes no respondió al cargar la página." : "The settings module was unavailable when the page loaded.") + '</p><button type="button" class="btn accent" onclick="location.reload()">' + esc(es ? "Recargar página" : "Reload page") + '</button></section>';
   }
+
+  function appVersion() { return state.installedVersion || (state.sysStatus && state.sysStatus.version) || "…"; }
 
   function render() {
     if (window.HireframeRecipes) window.HireframeRecipes.ensureLoaded(recipeCtx());
@@ -2481,7 +2483,7 @@
       ["Piper", es ? "Métricas del embudo, seguimientos y repasos semanales." : "Pipeline metrics, follow-up monitoring, and weekly reviews."]
     ];
     return '<div class="grid12">' +
-      '<section class="card c12"><div class="card-head"><h2>Hireframe ' + esc(APP_META.version) + '</h2><p>' + esc(APP_META.date) + " · " + esc(modeTxt) + "</p></div>" +
+      '<section class="card c12"><div class="card-head"><h2>Hireframe ' + esc(appVersion()) + '</h2><p>' + esc(APP_META.date) + " · " + esc(modeTxt) + "</p></div>" +
       "<p>" + esc(es ? "Tu oficina personal de búsqueda de empleo, local en tu ordenador. Tú eres quien dirige y aprueba cada candidatura; los agentes preparan borradores sin enviar nada por su cuenta." : "Your personal job-search office, running locally on your computer. You stay in control and approve every application; agents prepare drafts without ever submitting on your behalf.") + "</p>" +
       '<p class="fd-actions" style="margin-top:12px"><a class="btn accent" href="#office">' + esc(tl("nav.office")) + '</a> <a class="btn ghost" href="#tracker">' + esc(tl("nav.tracker")) + '</a> <a class="btn ghost" href="#settings">' + esc(tl("nav.settings")) + "</a></p></section>" +
       '<section class="card c6"><div class="card-head"><h2>' + esc(es ? "Principios" : "Principles") + '</h2></div><ul class="muted" style="margin:0;padding-left:18px;display:grid;gap:8px">' +
@@ -2883,7 +2885,16 @@
       queryPermission: function () { return this.requestPermission(); }
     };
   }
+  function loadInstalledVersion() {
+    var t = window.__TAURI__;
+    if (!t || !t.core || typeof t.core.invoke !== "function") return;
+    t.core.invoke("get_update_status").then(function (u) {
+      if (u && u.installed_version) { state.installedVersion = u.installed_version; render(); }
+    }).catch(function () {});
+  }
+
   function srvConnect() {
+    loadInstalledVersion();
     return srvApi("ping").then(function (r) { return r.json(); }).then(function (j) {
       srvApi("workspace/state").then(function (r) { return r.json(); }).then(function (ws) {
         state.workspace = ws;
@@ -2892,7 +2903,7 @@
         }
       }).catch(function () {});
       srvApi("profile").then(function (r) { return r.json(); }).then(function (p) { state.profileCache = p; }).catch(function () {});
-      srvApi("system/status").then(function (r) { return r.json(); }).then(function (st) { state.sysStatus = st; }).catch(function () {});
+      srvApi("system/status").then(function (r) { return r.json(); }).then(function (st) { state.sysStatus = st; render(); }).catch(function () {});
       return setDir(srvDir(j.name || "hireframe"));
     }, function () {
       state.dir = srvDir(""); state.dirName = "hireframe"; state.dirState = "needs"; renderFolder();

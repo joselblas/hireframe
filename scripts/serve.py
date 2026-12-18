@@ -78,6 +78,19 @@ STATIC = {"/app/": REPO / "app", "/design/": REPO / "design", "/story/": REPO / 
 MAX_BODY = 5 * 1024 * 1024
 
 
+def app_version():
+    """Installed app version: set by the desktop shell from its build metadata,
+    else read from tauri.conf.json (dev/browser mode)."""
+    v = (os.environ.get("HIREFRAME_APP_VERSION") or "").strip()
+    if v:
+        return v
+    try:
+        conf = Path(__file__).resolve().parent.parent / "desktop" / "src-tauri" / "tauri.conf.json"
+        return str(json.loads(conf.read_text(encoding="utf-8"))["version"])
+    except Exception:
+        return "unknown"
+
+
 def can_read(name):
     return name in READABLE or bool(BACKUP.match(name))
 
@@ -320,7 +333,7 @@ class Handler(BaseHTTPRequestHandler):
             prov = providers.list_providers(check_local=True)
             dp = next((p for p in prov["providers"] if p["id"] == prov.get("default_provider_id")), None)
             return self.send_json(200, {
-                "version": "0.10.0",
+                "version": app_version(),
                 "data_dir": str(data),
                 "onboarding_completed": bool(sjson.get("onboarding_completed", False)),
                 "profile_configured": profile_store.is_profile_configured(data),

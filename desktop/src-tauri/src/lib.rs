@@ -227,6 +227,7 @@ fn spawn_serve(repo_dir: &Path) -> Result<Child, String> {
             .arg("--repo")
             .arg(repo_dir)
             .env("PYTHONUNBUFFERED", "1")
+            .env("HIREFRAME_APP_VERSION", env!("CARGO_PKG_VERSION"))
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
 

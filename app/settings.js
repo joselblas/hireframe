@@ -140,7 +140,7 @@
     var inv = tauriInvoke();
     var u = st.updater || {};
     var us = u.status || {};
-    var ver = us.installed_version || s.version || "0.6.0";
+    var ver = us.installed_version || s.version || "unknown";
     var pill = "";
     var msg = "";
     if (!inv) {
@@ -192,7 +192,7 @@
           '<label><span>' + esc(txt("Top shortlist size", "Tamaño de lista diaria")) + '</span><input id="stGenTopN" type="number" min="1" max="20" value="' + esc(s.top_n || 5) + '"></label>' +
         '</div>' +
         '<div class="st-kv"><span>' + esc(txt("Data folder", "Carpeta de datos")) + '</span><code>' + esc(s.data_dir || "-") + '</code></div>' +
-        '<div class="st-kv"><span>' + esc(txt("Version", "Versión")) + '</span><span>' + esc(s.version || "0.10.0") + '</span></div>' +
+        '<div class="st-kv"><span>' + esc(txt("Version", "Versión")) + '</span><span>' + esc(ver) + '</span></div>' +
         (ctx.folderHtml ? '<section class="folder" id="settingsFolderHost" aria-label="' + esc(txt("Your folder", "Tu carpeta")) + '" style="margin-top:16px">' + ctx.folderHtml() + '</section>' : '') +
         renderUpdatesSection(s) +
         '<div class="fu-actions">' +
