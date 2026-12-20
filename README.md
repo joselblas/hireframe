@@ -4,9 +4,9 @@
 
 **A personal, AI-assisted job-search desktop application for macOS, Windows, and Linux — built around a local-first Recruitment Office, structured opportunity tracking, and transparent Web Intelligence.**
 
-Hireframe (`v0.11.1`) helps you run your entire job search from your own computer: discovering and verifying opportunities, tracking applications across a unified workspace, tailoring fact-checked CVs, preparing for interviews, and managing follow-ups. **You review every proposed change and press Submit yourself.**
+Hireframe (`v0.12.0`) helps you run your entire job search from your own computer: discovering and verifying opportunities, tracking applications across a unified workspace, tailoring fact-checked CVs, preparing for interviews, and managing follow-ups. **You review every proposed change and press Submit yourself.**
 
-[Release v0.11.1](https://github.com/joselblas/hireframe/releases/tag/v0.11.1) · [GitHub Pages](https://joselblas.github.io/hireframe/) · [Set up](https://joselblas.github.io/hireframe/setup/) · [Changelog](CHANGELOG.md) · [Español](README.es.md) · [Recruitment Office](docs/recruitment-office.md) · [Architecture](docs/architecture.md) · [Privacy](docs/privacy.md) · [Models](docs/models.md)
+[Release v0.12.0](https://github.com/joselblas/hireframe/releases/tag/v0.12.0) · [GitHub Pages](https://joselblas.github.io/hireframe/) · [Set up](https://joselblas.github.io/hireframe/setup/) · [Changelog](CHANGELOG.md) · [Español](README.es.md) · [Recruitment Office](docs/recruitment-office.md) · [Architecture](docs/architecture.md) · [Privacy](docs/privacy.md) · [Models](docs/models.md)
 
 ![Hireframe v0.9.0 Recruitment Office in Light Mode](docs/screenshots/v0.9.0/office-light.png)
 
@@ -14,9 +14,10 @@ Hireframe (`v0.11.1`) helps you run your entire job search from your own compute
 
 ---
 
-## What's new in v0.11.1
+## What's new in v0.12.0
 
-- **v0.11.1:** the footer, About card and Settings > Updates now all show the installed version from the app build. The updater manifest is assembled once after all platform builds and validated before the release is published, so Windows is no longer dropped.
+- **v0.12.0:** one daily engine (`hireframe daily --engine`) with resume, status and a checked OS schedule; prepared application forms wait in a review queue and nothing is submitted without you; the CV generator fails loudly and records provenance. The Windows updater entry missing in v0.11.0 is back and validated.
+- **v0.11.1 (never published):** installed version shown from the app build; updater manifest assembled once after all builds.
 - **v0.11.0:** checkpointed autonomous daily engine (`hireframe daily --engine`), fact-checked tailored CVs, and a read-only workspace readiness check. The engine never clicks Submit.
 - **v0.10.0:** workspace document viewer, Nora receptionist, smart routing and scheduler.
 - **v0.9.0:** Web Intelligence connectors and the visual design alignment (below).
@@ -112,9 +113,9 @@ Set `PRIVACY=local-only` (configurable in **Settings → Privacy & Security** or
 
 ## Installation
 
-### Desktop app (v0.11.1)
+### Desktop app (v0.12.0)
 
-Download the installer for your platform from [GitHub Releases v0.11.1](https://github.com/joselblas/hireframe/releases/tag/v0.11.1) (requires Python 3.8+ on your computer; `.deb`/`.rpm` declare `python3`):
+Download the installer for your platform from [GitHub Releases v0.12.0](https://github.com/joselblas/hireframe/releases/tag/v0.12.0) (requires Python 3.8+ on your computer; `.deb`/`.rpm` declare `python3`):
 
 - **macOS (Apple Silicon):** `Hireframe_0.11.1_aarch64.dmg` (updater archive: `Hireframe_aarch64.app.tar.gz`). Not yet Apple-notarized, so macOS may prompt on first launch.
 - **Windows (x64):** `Hireframe_0.11.1_x64-setup.exe` or `Hireframe_0.11.1_x64_en-US.msi`.
