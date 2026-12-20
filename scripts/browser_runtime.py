@@ -15,6 +15,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import urllib.request
 import uuid
 from datetime import datetime
 from pathlib import Path
@@ -28,6 +29,10 @@ WORKER_PATH = Path(__file__).resolve().parent / "browser_worker.py"
 
 SENSITIVE_FIELD_RE = re.compile(
     r"(password|passwd|pwd|passcode|otp|2fa|mfa|pin|cvv|cvc|card[-_ ]?num|credit|ssn|passport|secret|token|api[-_ ]?key)",
+    re.I,
+)
+JUDGEMENT_FIELD_RE = re.compile(
+    r"(salary|compensation|expected.*pay|gap|consent|gdpr|agree|terms|disability|veteran|gender|race|ethnicity|visa|sponsorship|authorized|citizenship|why.*company|cover.*letter)",
     re.I,
 )
 SUBMIT_TARGET_RE = re.compile(
@@ -130,10 +135,42 @@ def detect_runtime(force=False):
             "system_browsers": sys_browsers,
         }
 
+    res["cdp"] = detect_cdp()
     with _RUNTIME_LOCK:
         _RUNTIME_CACHE["ts"] = now
         _RUNTIME_CACHE["val"] = dict(res)
     return res
+
+
+def detect_cdp(cdp_url="http://127.0.0.1:9222"):
+    """Probe an existing local Chrome remote debugging endpoint (loopback only)."""
+    raw = str(cdp_url or "http://127.0.0.1:9222").strip().rstrip("/")
+    parsed = urlsplit(raw)
+    host = (parsed.hostname or "").lower()
+    instructions = (
+        'Launch Chrome with remote debugging enabled: '
+        '/Applications/Google\\ Chrome.app/Contents/MacOS/Google\\ Chrome --remote-debugging-port=9222'
+    )
+    if parsed.scheme not in ("http", "https") or host not in ("127.0.0.1", "localhost", "::1"):
+        return {"available": False, "cdp_url": raw, "browser": "", "reason": "CDP URL must be loopback (127.0.0.1/localhost).", "instructions": instructions}
+    try:
+        with urllib.request.urlopen(raw + "/json/version", timeout=1.5) as r:
+            info = json.loads(r.read().decode("utf-8"))
+        return {
+            "available": True,
+            "cdp_url": raw,
+            "browser": info.get("Browser") or "Chrome",
+            "reason": "",
+            "instructions": instructions,
+        }
+    except Exception as e:
+        return {
+            "available": False,
+            "cdp_url": raw,
+            "browser": "",
+            "reason": "No Chrome remote debugging endpoint detected on %s (%s)." % (raw, str(e)[:80]),
+            "instructions": instructions,
+        }
 
 
 def validate_url(url, blocked_port=None):
@@ -169,6 +206,19 @@ def _is_sensitive_field(selector, field_meta=None):
     return bool(SENSITIVE_FIELD_RE.search(" ".join(parts)))
 
 
+def is_sensitive_field(selector, field_meta=None):
+    return _is_sensitive_field(selector, field_meta=field_meta)
+
+
+def is_judgement_field(selector, field_meta=None):
+    parts = [str(selector or "")]
+    if isinstance(field_meta, dict):
+        for k in ("type", "name", "label", "placeholder", "selector"):
+            if field_meta.get(k):
+                parts.append(str(field_meta[k]))
+    return bool(JUDGEMENT_FIELD_RE.search(" ".join(parts)))
+
+
 def _is_submit_target(selector, text="", field_meta=None):
     parts = [str(selector or ""), str(text or "")]
     if isinstance(field_meta, dict):
@@ -190,6 +240,7 @@ class _Session:
         self.status = "idle"
         self.control_mode = "user"
         self.headless = False
+        self.connection_mode = "isolated_profile"
         self.url = ""
         self.title = ""
         self.task_id = ""
@@ -206,6 +257,7 @@ class _Session:
             "status": self.status if alive or self.status in ("error", "closed") else "idle",
             "control_mode": self.control_mode,
             "headless": self.headless,
+            "connection_mode": self.connection_mode,
             "url": self.url,
             "title": self.title,
             "task_id": self.task_id,
@@ -329,7 +381,7 @@ class BrowserSessionManager:
                     error_code="permission_disabled",
                 )
 
-    def start(self, data_dir, headless=False, url=None, task_id="", agent_id="", blocked_port=None):
+    def start(self, data_dir, headless=False, url=None, task_id="", agent_id="", blocked_port=None, cdp_url=None, require_authenticated=False):
         data_dir = Path(data_dir)
         s = self._get_or_create(data_dir, blocked_port=blocked_port)
         if s.proc and s.proc.poll() is None:
@@ -342,6 +394,19 @@ class BrowserSessionManager:
             return s.to_dict()
 
         worker_override = os.environ.get("HIREFRAME_BROWSER_WORKER")
+        if require_authenticated and not worker_override:
+            if not cdp_url:
+                raise BrowserRuntimeError(
+                    "Authenticated Chrome session required, but no Chrome CDP URL was provided.",
+                    error_code="authenticated_browser_unavailable",
+                )
+            cdp_info = detect_cdp(cdp_url)
+            if not cdp_info.get("available"):
+                raise BrowserRuntimeError(
+                    cdp_info.get("reason") or "Existing Chrome CDP session is not available.",
+                    error_code="authenticated_browser_unavailable",
+                )
+
         if worker_override:
             worker_script = Path(worker_override)
             py_exe = os.environ.get("HIREFRAME_BROWSER_WORKER_PYTHON") or sys.executable
@@ -352,10 +417,15 @@ class BrowserSessionManager:
             worker_script = WORKER_PATH
             py_exe = rt["python"]
 
-        s.profile_dir.mkdir(parents=True, exist_ok=True)
-        cmd = [py_exe, str(worker_script), "--profile", str(s.profile_dir)]
-        if headless:
-            cmd.append("--headless")
+        if cdp_url:
+            cmd = [py_exe, str(worker_script), "--cdp-url", str(cdp_url)]
+            s.connection_mode = "cdp_existing_chrome"
+        else:
+            s.profile_dir.mkdir(parents=True, exist_ok=True)
+            cmd = [py_exe, str(worker_script), "--profile", str(s.profile_dir)]
+            if headless:
+                cmd.append("--headless")
+            s.connection_mode = "isolated_profile"
         try:
             s.proc = subprocess.Popen(
                 cmd,
@@ -488,6 +558,56 @@ class BrowserSessionManager:
         s.updated_at = _now()
         hfcore.log(data_dir, actor, "browser click", "selector=%s" % sel[:100], "browser-profile")
         return {"session": s.to_dict(), "result": res}
+
+    def new_tab(self, data_dir, url="about:blank", actor="user"):
+        s = self._get(data_dir)
+        if not s or not s.proc or s.proc.poll() is not None:
+            raise BrowserRuntimeError("Browser session is not running.", error_code="not_running")
+        self._check_agent_gate(data_dir, s, actor, "navigate")
+        clean_url = validate_url(url, blocked_port=s.blocked_port)
+        res = s.rpc("new_tab", {"url": clean_url}, timeout=30.0)
+        s.url = res.get("url") or clean_url
+        s.title = res.get("title") or ""
+        s.updated_at = _now()
+        hfcore.log(data_dir, actor, "browser new tab", s.url[:200], "browser-profile")
+        return {"session": s.to_dict(), "tab": res}
+
+    def list_tabs(self, data_dir):
+        s = self._get(data_dir)
+        if not s or not s.proc or s.proc.poll() is not None:
+            raise BrowserRuntimeError("Browser session is not running.", error_code="not_running")
+        return s.rpc("list_tabs", {}, timeout=10.0)
+
+    def switch_tab(self, data_dir, tab_index):
+        s = self._get(data_dir)
+        if not s or not s.proc or s.proc.poll() is not None:
+            raise BrowserRuntimeError("Browser session is not running.", error_code="not_running")
+        res = s.rpc("switch_tab", {"tab_index": int(tab_index)}, timeout=10.0)
+        s.url = res.get("url") or s.url
+        s.title = res.get("title") or s.title
+        s.updated_at = _now()
+        return {"session": s.to_dict(), "tab": res}
+
+    def upload_file(self, data_dir, selector, file_path, actor="agent"):
+        data_dir = Path(data_dir)
+        s = self._get(data_dir)
+        if not s or not s.proc or s.proc.poll() is not None:
+            raise BrowserRuntimeError("Browser session is not running.", error_code="not_running")
+        self._check_agent_gate(data_dir, s, actor, "fill")
+        cv_root = (data_dir / "cv").resolve()
+        candidate = Path(file_path).resolve()
+        if os.path.commonpath([str(cv_root), str(candidate)]) != str(cv_root) or not candidate.is_file():
+            raise BrowserRuntimeError("Upload file must exist inside workspace cv/ directory.", error_code="invalid_upload_path")
+        res = s.rpc("upload_file", {"selector": str(selector), "file_path": str(candidate)}, timeout=15.0)
+        s.updated_at = _now()
+        hfcore.log(data_dir, actor, "browser upload cv", candidate.name, "browser-profile")
+        return {"session": s.to_dict(), "result": res}
+
+    def export_pdf(self, data_dir, output_path):
+        s = self._get(data_dir)
+        if not s or not s.proc or s.proc.poll() is not None:
+            raise BrowserRuntimeError("Browser session is not running.", error_code="not_running")
+        return s.rpc("export_pdf", {"output_path": str(output_path)}, timeout=20.0)
 
     def snapshot(self, data_dir):
         s = self._get(data_dir)

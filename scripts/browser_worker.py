@@ -145,19 +145,30 @@ def _ensure_page(context):
 
 def main():
     ap = argparse.ArgumentParser(description="Hireframe persistent Playwright browser worker")
-    ap.add_argument("--profile", required=True, help="Persistent browser profile directory")
+    ap.add_argument("--profile", default="", help="Persistent browser profile directory")
+    ap.add_argument("--cdp-url", default="", help="Existing Chrome DevTools Protocol URL")
     ap.add_argument("--headless", action="store_true", help="Run Chromium in headless mode")
     args = ap.parse_args()
+    if not args.profile and not args.cdp_url:
+        raise SystemExit("Either --profile or --cdp-url is required.")
 
     with sync_playwright() as pw:
-        launch_args = ["--disable-gpu"] if args.headless else []
-        context = pw.chromium.launch_persistent_context(
-            user_data_dir=args.profile,
-            headless=bool(args.headless),
-            viewport={"width": 1280, "height": 800},
-            args=launch_args,
-        )
-        page = _ensure_page(context)
+        browser_conn = None
+        created_pages = []
+        if args.cdp_url:
+            browser_conn = pw.chromium.connect_over_cdp(args.cdp_url)
+            context = browser_conn.contexts[0] if browser_conn.contexts else browser_conn.new_context(viewport={"width": 1280, "height": 800})
+            page = context.new_page()
+            created_pages.append(page)
+        else:
+            launch_args = ["--disable-gpu"] if args.headless else []
+            context = pw.chromium.launch_persistent_context(
+                user_data_dir=args.profile,
+                headless=bool(args.headless),
+                viewport={"width": 1280, "height": 800},
+                args=launch_args,
+            )
+            page = _ensure_page(context)
         try:
             for line in sys.stdin:
                 line = line.strip()
@@ -180,8 +191,41 @@ def main():
                         _write_resp({"id": req_id, "ok": True, "result": {"closed": True}})
                         break
                     else:
-                        page = _ensure_page(context)
-                        if cmd == "navigate":
+                        if page is None or page.is_closed():
+                            page = _ensure_page(context)
+                        if cmd == "new_tab":
+                            url = str(cargs.get("url") or "about:blank")
+                            timeout_ms = int(cargs.get("timeout_ms") or 25000)
+                            page = context.new_page()
+                            created_pages.append(page)
+                            if url and url != "about:blank":
+                                page.goto(url, wait_until="domcontentloaded", timeout=timeout_ms)
+                            pages = [p for p in context.pages if not p.is_closed()]
+                            idx = pages.index(page) if page in pages else len(pages) - 1
+                            _write_resp({"id": req_id, "ok": True, "result": {"tab_index": idx, "url": page.url, "title": page.title()}})
+                        elif cmd == "list_tabs":
+                            pages = [p for p in context.pages if not p.is_closed()]
+                            tabs = [{"tab_index": i, "url": p.url, "title": p.title(), "active": p == page} for i, p in enumerate(pages)]
+                            _write_resp({"id": req_id, "ok": True, "result": {"tabs": tabs}})
+                        elif cmd == "switch_tab":
+                            pages = [p for p in context.pages if not p.is_closed()]
+                            idx = int(cargs.get("tab_index") or 0)
+                            if idx < 0 or idx >= len(pages):
+                                _write_resp({"id": req_id, "ok": False, "error": "Invalid tab_index: %d" % idx})
+                            else:
+                                page = pages[idx]
+                                page.bring_to_front()
+                                _write_resp({"id": req_id, "ok": True, "result": {"tab_index": idx, "url": page.url, "title": page.title()}})
+                        elif cmd == "upload_file":
+                            sel = str(cargs.get("selector") or "")
+                            fpath = str(cargs.get("file_path") or "")
+                            page.locator(sel).first.set_input_files(fpath, timeout=8000)
+                            _write_resp({"id": req_id, "ok": True, "result": {"selector": sel, "uploaded": True}})
+                        elif cmd == "export_pdf":
+                            out_p = str(cargs.get("output_path") or "")
+                            page.pdf(path=out_p, format="A4", print_background=True)
+                            _write_resp({"id": req_id, "ok": True, "result": {"output_path": out_p}})
+                        elif cmd == "navigate":
                             url = str(cargs.get("url") or "")
                             timeout_ms = int(cargs.get("timeout_ms") or 25000)
                             resp = page.goto(url, wait_until="domcontentloaded", timeout=timeout_ms)
@@ -231,10 +275,18 @@ def main():
                 except Exception as e:
                     _write_resp({"id": req_id, "ok": False, "error": str(e)[:300]})
         finally:
-            try:
-                context.close()
-            except Exception:
-                pass
+            if args.cdp_url:
+                for cp in created_pages:
+                    try:
+                        if not cp.is_closed():
+                            cp.close()
+                    except Exception:
+                        pass
+            else:
+                try:
+                    context.close()
+                except Exception:
+                    pass
 
 
 if __name__ == "__main__":
