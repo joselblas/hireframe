@@ -18,6 +18,8 @@ import contextlib
 import io
 import json
 import os
+import re
+import time
 import socket
 import tempfile
 import threading
@@ -429,6 +431,32 @@ def _stage_form_preparation(data_dir, run_obj, opts):
     return res["message"]
 
 
+_APPLY_LINK_RE = re.compile(r"^\s*(easy\s+)?(apply|apply\s+(now|here|for\s+this\s+(job|role|position))|solicitar|aplicar|inscribirme|postular(me)?)\b[^a-z]{0,3}$", re.I)
+_SETTLE_SECONDS = 1.5  # pages that build their form with JavaScript need a moment before a second look
+
+
+def _apply_link(page_data):
+    """A plain link to the real application page. Following a link is navigation, never a submit."""
+    for ln in page_data.get("links") or []:
+        href = str(ln.get("href") or "")
+        if href.startswith("https://") and _APPLY_LINK_RE.match(str(ln.get("text") or "")):
+            return href
+    return ""
+
+
+def _form_stage(item):
+    """What actually happened on this page, in one word. Opening a page is not preparing a form."""
+    if item.get("status") == "manual_handoff":
+        return item.get("stage") or "not_opened"
+    if not item.get("form_fields_seen"):
+        return "opened_no_form"
+    if item["filled"] and not item["needs_you"]:
+        return "filled"
+    if item["filled"]:
+        return "partially_filled"
+    return "form_found"
+
+
 def prepare_forms_for_jobs(data_dir, jobs, cv_by_job, opts=None):
     """Open each job's application page in the Agent Browser and fill only what the profile
     answers exactly. Never clicks Submit. Shared by the daily engine and by Nora.
@@ -468,10 +496,12 @@ def prepare_forms_for_jobs(data_dir, jobs, cv_by_job, opts=None):
                 "company": j.get("company"), "role": j.get("role"), "url": url, "cv": cv_rel,
                 "tab_index": None, "filled": [], "needs_you": [], "left_blank": [], "fields": [],
                 "blocked_actions": ["submit_application"], "handoff": "", "status": "ready_for_user_review",
+                "stage": "", "form_fields_seen": 0, "followed_link": "",
             }
             if browser_stopped_for_user:
                 item["handoff"] = "Not attempted: the browser is waiting for you (%s). Open %s yourself." % (browser_stopped_for_user, url)
                 item["status"] = "manual_handoff"
+                item["stage"] = "not_attempted"
                 prepared.append(item)
                 continue
             try:
@@ -481,6 +511,7 @@ def prepare_forms_for_jobs(data_dir, jobs, cv_by_job, opts=None):
             except browser_runtime.BrowserRuntimeError as e:
                 item["handoff"] = "Could not open the page (%s). Open %s yourself." % (e.error_code, url)
                 item["status"] = "manual_handoff"
+                item["stage"] = "not_opened"
                 prepared.append(item)
                 continue
             sess = insp.get("session") or {}
@@ -490,18 +521,47 @@ def prepare_forms_for_jobs(data_dir, jobs, cv_by_job, opts=None):
                 browser_stopped_for_user = reason
                 item["handoff"] = "%s Nothing was filled. Complete it in the browser window, then fill this form yourself or run the preparation again." % reason
                 item["status"] = "manual_handoff"
+                item["stage"] = "needs_login"
                 prepared.append(item)
                 continue
-            forms = page_data.get("forms") or []
+            forms = _real_forms(page_data)
+            try:
+                if not forms:  # the form may still be loading
+                    time.sleep(_SETTLE_SECONDS)
+                    page_data = browser_runtime.BROWSER.inspect(data_dir, actor="milo").get("inspection") or page_data
+                    forms = _real_forms(page_data)
+                if not forms:  # listing page: follow its plain Apply link once
+                    link = _apply_link(page_data)
+                    if link:
+                        browser_runtime.BROWSER.navigate(data_dir, link, actor="milo")
+                        item["followed_link"] = link
+                        time.sleep(_SETTLE_SECONDS)
+                        insp2 = browser_runtime.BROWSER.inspect(data_dir, actor="milo")
+                        if (insp2.get("session") or {}).get("status") == "waiting_user":
+                            item["handoff"] = "%s Nothing was filled." % ((insp2.get("session") or {}).get("attention_reason") or "Login or verification required.")
+                            item["status"], item["stage"] = "manual_handoff", "needs_login"
+                            browser_stopped_for_user = (insp2.get("session") or {}).get("attention_reason") or "login required"
+                            prepared.append(item)
+                            continue
+                        page_data = insp2.get("inspection") or page_data
+                        forms = _real_forms(page_data)
+            except browser_runtime.BrowserRuntimeError as e:
+                item["handoff"] = "The page opened but I could not continue (%s). Open %s yourself." % (e.error_code, url)
+                item["status"], item["stage"] = "manual_handoff", "opened_no_form"
+                prepared.append(item)
+                continue
             if not forms:
-                item["handoff"] = "No application form on this page (it may need an Apply click, which only you do). Open it yourself."
-                item["status"] = "manual_handoff"
+                item["handoff"] = ("The page opened, but I found no application form on it%s. Nothing was filled. Open %s and start the application yourself."
+                                   % (" even after following its Apply link" if item["followed_link"] else "", url))
+                item["status"], item["stage"] = "manual_handoff", "opened_no_form"
                 prepared.append(item)
                 continue
             for fm in forms:
                 for f in fm.get("fields") or []:
                     if not f.get("selector"):
                         continue
+                    if not f.get("is_submit"):
+                        item["form_fields_seen"] += 1
                     m = form_mapper.map_field(f, prof, cv_path=cv_rel)
                     label = f.get("label") or f.get("name") or f.get("selector")
                     rec = {"label": label, "selector": f.get("selector"), "type": f.get("type"), "source": m["source"], "outcome": ""}
@@ -527,16 +587,37 @@ def prepare_forms_for_jobs(data_dir, jobs, cv_by_job, opts=None):
                         rec["reason"] = "could not fill (%s)" % e.error_code
                         item["needs_you"].append({"field": label, "reason": rec["reason"]})
                     item["fields"].append(rec)
+            item["stage"] = _form_stage(item)
             prepared.append(item)
     finally:
         # The tabs must stay open for the person to review, so only stop a session we could not use.
         pass
-    ready = sum(1 for p_ in prepared if p_["status"] == "ready_for_user_review")
-    handoff = len(prepared) - ready
-    return {"prepared": prepared, "message": "Prepared %d application tab(s) for your review%s (stopped before Submit)" % (
-        ready, ", %d need a manual handoff" % handoff if handoff else "")}
+    return {"prepared": prepared, "message": _forms_message(prepared)}
 
 
+def _real_forms(page_data):
+    """Forms that have at least one field to fill (a bare search box or an empty shell is not an application form)."""
+    out = []
+    for fm in page_data.get("forms") or []:
+        fields = [f for f in fm.get("fields") or [] if not f.get("is_submit")]
+        if fields:
+            out.append(fm)
+    return out
+
+
+def _forms_message(prepared):
+    n = len(prepared)
+    stages = [p.get("stage") for p in prepared]
+    opened = sum(1 for p in prepared if p.get("stage") not in ("not_opened", "not_attempted"))
+    with_form = sum(1 for st in stages if st in ("form_found", "partially_filled", "filled"))
+    filled = sum(len(p.get("filled") or []) for p in prepared)
+    parts = ["Opened %d of %d application page(s)" % (opened, n),
+             "found a form on %d" % with_form,
+             "filled %d field(s)" % filled]
+    manual = n - with_form
+    if manual:
+        parts.append("%d need you to continue by hand" % manual)
+    return ", ".join(parts) + ". Nothing was submitted."
 
 
 def _stage_record_and_notify(data_dir, run_obj, opts):

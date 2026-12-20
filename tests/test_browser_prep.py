@@ -218,7 +218,7 @@ class BrowserPreparationTests(unittest.TestCase):
         run = self.run_engine([self.job("/noform", "A", "One"), self.job("/login", "B", "Two"), self.job("/apply", "C", "Three")])
         forms = {f["company"]: f for f in run["artifacts"]["prepared_forms"]}
         self.assertEqual(forms["A"]["status"], "manual_handoff")
-        self.assertIn("Apply click", forms["A"]["handoff"])
+        self.assertIn("no application form", forms["A"]["handoff"])
         self.assertEqual(forms["B"]["status"], "manual_handoff")
         self.assertIn("Login", forms["B"]["handoff"])
         self.assertEqual(forms["B"]["filled"], [])

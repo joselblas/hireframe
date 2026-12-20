@@ -907,7 +907,7 @@ def _execute_single_step(data_dir, plan, step, has_dependents, cancel_ev):
             return {"status": "blocked", "result": res, "error": res["blocked"]}
         if not res.get("ok"):
             return {"status": "error", "result": res, "error": res.get("error") or "Workflow failed."}
-        if wf == "present_review" and res.get("pending_review"):
+        if wf == "present_review" and (res.get("pending_review") or res.get("needs_you")):
             return {"status": "waiting_approval", "result": res}
         return {"status": "completed", "result": res}
 
@@ -1008,6 +1008,14 @@ def _consolidate_plan(plan):
             any_cancelled = True
         elif sst == "waiting_approval":
             reviews = [r for r in (res.get("review") or []) if r.get("state") == "ready_for_review"]
+            for r in (res.get("review") or []):
+                if r.get("state") == "needs_you":
+                    decisions.append({
+                        "step_id": st["id"], "agent_id": st["agent_id"], "type": "continue_by_hand", "review_id": r.get("review_id") or "",
+                        "company": r.get("company"), "role": r.get("role"), "url": r.get("url"),
+                        "open_questions": r.get("open_questions") or [],
+                        "message": "%s, %s: %s" % (r.get("company"), r.get("role"), (r.get("open_questions") or ["needs you to continue."])[-1]),
+                    })
             if reviews:
                 for r in reviews:
                     decisions.append({
@@ -1016,7 +1024,7 @@ def _consolidate_plan(plan):
                         "open_questions": r.get("open_questions") or [],
                         "message": "%s, %s: review the prepared application. Nothing was submitted." % (r.get("company"), r.get("role")),
                     })
-            else:
+            elif not any(d["step_id"] == st["id"] for d in decisions):
                 decisions.append({
                     "step_id": st["id"], "task_id": st.get("task_id") or "", "agent_id": st["agent_id"], "type": "approval",
                     "message": "Review and approve draft before manual submission.",
@@ -1052,7 +1060,40 @@ def _consolidate_plan(plan):
         plan["status"] = "completed"
     plan["decisions_needed"] = decisions
     plan["consolidated_summary"] = " | ".join(parts) if parts else "Plan finished."
+    plan["headline"] = _headline(plan, decisions)
     return plan
+
+
+def _headline(plan, decisions):
+    """One plain sentence for the person: what was achieved and whether they are needed. Built only from confirmed results."""
+    es = plan.get("lang") == "es"
+    pres = None
+    for st in plan.get("steps") or []:
+        if st.get("workflow_or_recipe") == "present_review" and isinstance(st.get("result"), dict) and st.get("status") in ("completed", "waiting_approval"):
+            pres = st["result"]
+    if not pres:
+        return ""
+    rows = [r for r in (pres.get("review") or []) if r.get("state") != "excluded"]
+    n = len(rows)
+    if n == 0:
+        return "No he preparado nada: ninguna oferta cumple tus requisitos ahora mismo." if es else "I haven't prepared anything: no opportunity meets your requirements right now."
+    cvs = sum(1 for r in rows if (r.get("cv") or {}).get("ok"))
+    ready = sum(1 for r in rows if r.get("state") == "ready_for_review")
+    hand = [r for r in rows if r.get("state") == "needs_you"]
+    open_fields = sum((r.get("form") or {}).get("needs_you") or 0 for r in rows)
+    if es:
+        out = "He preparado %d CV y %d candidatura(s) para que las revises." % (cvs, ready)
+        if hand:
+            out += " %d necesita(n) que continúes tú: %s." % (len(hand), "; ".join("%s (%s)" % (r["company"], ((r.get("open_questions") or [""])[-1]).rstrip(".")) for r in hand[:3]))
+        if open_fields:
+            out += " Faltan %d campo(s) por tu respuesta." % open_fields
+        return out + " No se ha enviado nada."
+    out = "I've prepared %d CV%s and %d application%s for your review." % (cvs, "" if cvs == 1 else "s", ready, "" if ready == 1 else "s")
+    if hand:
+        out += " %d need%s you to continue: %s." % (len(hand), "s" if len(hand) == 1 else "", "; ".join("%s (%s)" % (r["company"], ((r.get("open_questions") or [""])[-1]).rstrip(".")) for r in hand[:3]))
+    if open_fields:
+        out += " %d field%s still need%s your answer." % (open_fields, "" if open_fields == 1 else "s", "s" if open_fields == 1 else "")
+    return out + " Nothing has been submitted."
 
 
 def _run_plan_worker(data_dir, plan_id, cancel_ev):

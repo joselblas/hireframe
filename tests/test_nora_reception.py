@@ -24,6 +24,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 import automation  # noqa: E402
 import browser_runtime  # noqa: E402
 import cv_generator  # noqa: E402
+import daily_engine  # noqa: E402
 import hfcore  # noqa: E402
 import nora_interpreter  # noqa: E402
 import nora_workflows  # noqa: E402
@@ -58,10 +59,18 @@ for line in sys.stdin:
         f.write(json.dumps({"cmd": cmd, "args": {k: v for k, v in args.items() if k != "html"}}) + "\\n")
     if cmd == "close":
         sys.stdout.write(json.dumps({"id": rid, "ok": True, "result": {"closed": True}}) + "\\n"); sys.stdout.flush(); break
-    if cmd == "navigate":
+    if cmd in ("navigate", "new_tab"):
         state["url"] = args.get("url") or state["url"]
         res = {"url": state["url"], "title": "Job", "http_status": 200}
     elif cmd == "inspect":
+        mode = os.environ.get("HF_MOCK_MODE", "form")
+        on_form = "/apply-form" in state["url"]
+        if mode in ("listing", "noform") and not on_form:
+            links = [{"text": "Apply now", "href": state["url"].rstrip("/") + "/apply-form"}] if mode == "listing" else [{"text": "Save job", "href": "https://jobs.example/save"}]
+            res = {"url": state["url"], "title": "Job", "headings": [], "text_excerpt": "Listing", "links": links, "forms": [],
+                   "signals": {"captcha_detected": False, "login_detected": False}}
+            sys.stdout.write(json.dumps({"id": rid, "ok": True, "result": res}) + "\\n"); sys.stdout.flush()
+            continue
         res = {"url": state["url"], "title": "Job", "headings": [], "text_excerpt": "Apply", "links": [],
                "forms": [{"index": 0, "fields": [
                    {"selector": "#n", "tag": "input", "type": "text", "name": "full_name", "label": "Full name", "placeholder": "", "required": True, "is_submit": False, "value": ""},
@@ -79,7 +88,7 @@ def _pdf(data_dir, md_text, out_pdf, title):
 
 
 class BaseNora(unittest.TestCase):
-    ENV = ("HIREFRAME_DATA", "HIREFRAME_BROWSER_WORKER", "HIREFRAME_BROWSER_WORKER_PYTHON", "HF_MOCK_LOG")
+    ENV = ("HIREFRAME_DATA", "HIREFRAME_BROWSER_WORKER", "HIREFRAME_BROWSER_WORKER_PYTHON", "HF_MOCK_LOG", "HF_MOCK_MODE")
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -114,6 +123,7 @@ class BaseNora(unittest.TestCase):
             mock.patch.object(browser_runtime, "detect_runtime", return_value={"available": True, "reason": ""}),
             mock.patch.object(cv_generator, "_render_pdf", side_effect=_pdf),
             mock.patch.object(nora_workflows, "LIVENESS_CHECK", lambda url: ("OPEN", "mock: posting lists the job")),
+            mock.patch.object(daily_engine, "_SETTLE_SECONDS", 0),
         ]
         for p in self.patches:
             p.start()
@@ -681,7 +691,56 @@ class FailureReportingTests(BaseNora):
         self.assertEqual(mi["status"], "clarification_needed")
         # human approval required
         self.assertEqual(nb["status"], "waiting_user")
-        self.assertTrue(all(d["type"] == "review_application" for d in nb["decisions_needed"]))
+        self.assertTrue(all(d["type"] in ("review_application", "continue_by_hand") for d in nb["decisions_needed"]))
+        self.assertTrue(any(d["type"] == "continue_by_hand" for d in nb["decisions_needed"]), "pages that were not opened must say so")
+
+
+class FormTruthTests(BaseNora):
+    """Opening a page, finding a form and filling it are different things, and the answer says which one happened."""
+
+    def request(self):
+        return self.run_request("Apply to the 3 top opportunities")
+
+    def form_of(self, plan, company):
+        for st in plan["steps"]:
+            if st["workflow_or_recipe"] == "prepare_forms":
+                return [i for i in st["result"]["items"] if i["company"] == company][0]["form"]
+
+    def test_listing_page_follows_its_apply_link_then_fills(self):
+        os.environ["HF_MOCK_MODE"] = "listing"
+        plan = self.request()
+        f = self.form_of(plan, "Acme")
+        self.assertEqual(f["stage"], "partially_filled", f)
+        self.assertTrue(f["followed_link"].endswith("/apply-form"))
+        cmds = self.browser_cmds()
+        self.assertTrue(any(c["cmd"] == "navigate" and c["args"].get("url", "").endswith("/apply-form") for c in cmds))
+        self.assertFalse([c for c in cmds if c["cmd"] == "click"])
+        self.assertIn("for your review", plan["headline"])
+        self.assertIn("still need", plan["headline"])  # salary is never invented
+        self.assertIn("Nothing has been submitted", plan["headline"])
+
+    def test_page_without_a_form_is_never_called_filled_or_ready(self):
+        os.environ["HF_MOCK_MODE"] = "noform"
+        plan = self.request()
+        f = self.form_of(plan, "Acme")
+        self.assertEqual(f["stage"], "opened_no_form")
+        self.assertEqual(f["filled"], [])
+        pres = [s for s in plan["steps"] if s["workflow_or_recipe"] == "present_review"][0]["result"]
+        self.assertEqual({r["state"] for r in pres["review"]}, {"needs_you"})
+        self.assertEqual(pres["pending_review"], 0)
+        self.assertEqual(plan["status"], "waiting_user")
+        self.assertTrue(all(d["type"] == "continue_by_hand" for d in plan["decisions_needed"]))
+        self.assertIn("0 applications", plan["headline"])
+        self.assertIn("need you to continue", plan["headline"])
+        self.assertIn("no application form", plan["headline"])
+        self.assertIn("Nothing has been submitted", plan["headline"])
+        self.assertNotIn("filled", " ".join(plan["consolidated_summary"].split("Milo:")[1:2]).replace("filled 0", ""))
+        self.assertIn("CV ready. Application form not filled", self.tracker()["Acme"]["notes"])
+
+    def test_spanish_headline(self):
+        os.environ["HF_MOCK_MODE"] = "noform"
+        plan = self.run_request("Aplica a las 3 mejores oportunidades")
+        self.assertIn("No se ha enviado nada", plan["headline"])
 
 
 class RegressionTests(BaseNora):

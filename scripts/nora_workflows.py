@@ -256,8 +256,11 @@ def record_state(data_dir, items):
         else:
             cv_rel = cv.get("pdf_path") or cv.get("docx_path") or cv.get("md_path") or ""
             open_q = len(form.get("needs_you") or [])
-            note = "Application prepared by Nora, not submitted. %s" % (
-                "%d field(s) need your answer." % open_q if form else "Page not opened or not filled.")
+            stage = form.get("stage") or ""
+            if stage in _FORM_READY:
+                note = "Nora filled %d field(s); %d need your answer (not submitted)." % (len(form.get("filled") or []), open_q)
+            else:
+                note = "CV ready. Application form not filled (%s). (not submitted)." % (_STAGE_TEXT.get(stage) or "page not opened")
             res = daily_engine._tracker_cmd(data_dir, "update", it["company"], it["role"], _actor="reception",
                                             status="ready to review", cv_version=cv_rel, notes=note)
             if res.get("ok"):
@@ -276,9 +279,16 @@ def record_state(data_dir, items):
     return {"ok": True, "items": out, "summary": "Recorded %d tracker row(s); %d left untouched because you already moved them on." % (upd, prot)}
 
 
+_FORM_READY = ("form_found", "partially_filled", "filled")
+_STAGE_TEXT = {
+    "not_opened": "the page could not be opened", "not_attempted": "the browser was waiting for you",
+    "needs_login": "it needs you to sign in or pass a check", "opened_no_form": "no application form was found on the page",
+}
+
+
 def present_review(data_dir, items, requested=0):
     """Nora: the reviewable result, with evidence and what still needs the person."""
-    review, pending = [], 0
+    review, pending, needs_hand = [], 0, 0
     for it in items:
         if it.get("excluded"):
             review.append({"company": it["company"], "role": it["role"], "url": it["url"], "state": "excluded", "why": it["excluded"]})
@@ -289,22 +299,35 @@ def present_review(data_dir, items, requested=0):
             questions.append("CV not built: %s" % (cv.get("error") or "; ".join(cv.get("fact_errors") or []) or "failed"))
         if form.get("handoff"):
             questions.append(form["handoff"])
-        state = "ready_for_review" if (cv.get("ok") or form) else "not_prepared"
+        stage = form.get("stage") or ""
+        if cv.get("ok") and stage in _FORM_READY:
+            state = "ready_for_review"
+        elif cv.get("ok") or form:
+            state = "needs_you"
+        else:
+            state = "not_prepared"
         pending += state == "ready_for_review"
+        needs_hand += state == "needs_you"
         review.append({
             "company": it["company"], "role": it["role"], "url": it["url"], "state": state, "score": it.get("score"),
             "why_selected": it.get("reasons") or [], "liveness": it.get("liveness") or {}, "uncertainties": it.get("uncertainties") or [],
             "cv": {"path": cv.get("pdf_path") or cv.get("docx_path") or cv.get("md_path") or "", "provenance": cv.get("provenance_path") or "", "ok": bool(cv.get("ok"))},
             "form": {"filled": len(form.get("filled") or []), "needs_you": len(form.get("needs_you") or []), "left_blank": len(form.get("left_blank") or []),
-                     "tab_index": form.get("tab_index"), "status": form.get("status") or ""},
+                     "tab_index": form.get("tab_index"), "status": form.get("status") or "", "stage": stage},
             "open_questions": questions, "tracker": it.get("tracker") or "", "review_id": it.get("review_id") or "",
             "submit": "Not submitted. Submitting is your action.",
         })
     n = len(items)
-    summary = "%d application(s) ready for your review of %d selected; nothing was submitted." % (pending, n)
+    if n == 0:
+        summary = "Nothing was prepared."
+    else:
+        summary = "%d of %d selected are ready for your review" % (pending, n)
+        if needs_hand:
+            summary += "; %d need you to continue by hand" % needs_hand
+        summary += ". Nothing has been submitted."
     if requested and n < requested:
         summary += " You asked for %d; only %d qualified." % (requested, n)
-    return {"ok": True, "review": review, "summary": summary, "pending_review": pending}
+    return {"ok": True, "review": review, "summary": summary, "pending_review": pending, "needs_you": needs_hand}
 
 
 def compare(data_dir, items):
