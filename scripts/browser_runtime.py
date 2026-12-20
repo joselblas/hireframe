@@ -609,6 +609,13 @@ class BrowserSessionManager:
             raise BrowserRuntimeError("Browser session is not running.", error_code="not_running")
         return s.rpc("export_pdf", {"output_path": str(output_path)}, timeout=20.0)
 
+    def render_html_pdf(self, data_dir, html, output_path):
+        """Render HTML to a PDF in a throwaway page of the running session."""
+        s = self._get(data_dir)
+        if not s or not s.proc or s.proc.poll() is not None:
+            raise BrowserRuntimeError("Browser session is not running.", error_code="not_running")
+        return s.rpc("render_pdf", {"html": str(html), "output_path": str(output_path)}, timeout=40.0)
+
     def snapshot(self, data_dir):
         s = self._get(data_dir)
         if not s or not s.proc or s.proc.poll() is not None:

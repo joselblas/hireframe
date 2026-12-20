@@ -29,10 +29,12 @@ import automation
 import browser_runtime
 import cache_store
 import cv_generator
+import form_mapper
 import hfcore
 import hireframe
 import perspective
 import profile_store
+import review_queue
 import router
 import scout_feeds
 import tracker_cli
@@ -425,7 +427,8 @@ def _stage_form_preparation(data_dir, run_obj, opts):
     cdp_url = opts.get("cdp_url") or None
     req_auth = bool(opts.get("require_authenticated_browser", False))
     prof = profile_store.load_profile(data_dir)
-    cvs = run_obj["artifacts"].get("generated_cvs") or []
+    cv_by_job = {(hfcore.norm(c.get("company") or ""), hfcore.norm(c.get("role") or "")): c
+                 for c in run_obj["artifacts"].get("generated_cvs") or [] if c.get("ok")}
 
     try:
         browser_runtime.BROWSER.start(
@@ -439,72 +442,87 @@ def _stage_form_preparation(data_dir, run_obj, opts):
         return "Blocked (%s): %s" % (e.error_code, str(e))
 
     prepared = []
-    for idx, j in enumerate(qualified):
-        url = j.get("url") or ""
-        if not url:
-            continue
-        tab_info = browser_runtime.BROWSER.new_tab(data_dir, url, actor="milo")
-        insp = browser_runtime.BROWSER.inspect(data_dir, actor="milo")
-        sess = insp.get("session") or {}
-        page_data = insp.get("inspection") or {}
-        filled = []
-        needs_user = []
-        blocked_actions = ["submit_application"]
-
-        if sess.get("status") == "waiting_user":
-            needs_user.append(sess.get("attention_reason") or "Login or verification required")
-        else:
-            cv_entry = cvs[idx] if idx < len(cvs) else {}
-            cv_rel = cv_entry.get("docx_path") or cv_entry.get("md_path") or ""
-            for fm in page_data.get("forms") or []:
+    browser_stopped_for_user = ""
+    try:
+        for idx, j in enumerate(qualified):
+            url = j.get("url") or ""
+            if not url:
+                continue
+            cv_e = cv_by_job.get((hfcore.norm(j.get("company") or ""), hfcore.norm(j.get("role") or "")), {})
+            # Upload a finished document only: the PDF, else the tailored .docx. A Markdown draft is not an application CV.
+            cv_rel = cv_e.get("pdf_path") or (cv_e.get("docx_path") if cv_e.get("docx_tailored") else "") or ""
+            item = {
+                "company": j.get("company"), "role": j.get("role"), "url": url, "cv": cv_rel,
+                "tab_index": None, "filled": [], "needs_you": [], "left_blank": [], "fields": [],
+                "blocked_actions": ["submit_application"], "handoff": "", "status": "ready_for_user_review",
+            }
+            if browser_stopped_for_user:
+                item["handoff"] = "Not attempted: the browser is waiting for you (%s). Open %s yourself." % (browser_stopped_for_user, url)
+                item["status"] = "manual_handoff"
+                prepared.append(item)
+                continue
+            try:
+                tab_info = browser_runtime.BROWSER.new_tab(data_dir, url, actor="milo")
+                item["tab_index"] = (tab_info.get("tab") or {}).get("tab_index", idx)
+                insp = browser_runtime.BROWSER.inspect(data_dir, actor="milo")
+            except browser_runtime.BrowserRuntimeError as e:
+                item["handoff"] = "Could not open the page (%s). Open %s yourself." % (e.error_code, url)
+                item["status"] = "manual_handoff"
+                prepared.append(item)
+                continue
+            sess = insp.get("session") or {}
+            page_data = insp.get("inspection") or {}
+            if sess.get("status") == "waiting_user":
+                reason = sess.get("attention_reason") or "login or verification required"
+                browser_stopped_for_user = reason
+                item["handoff"] = "%s Nothing was filled. Complete it in the browser window, then fill this form yourself or run the preparation again." % reason
+                item["status"] = "manual_handoff"
+                prepared.append(item)
+                continue
+            forms = page_data.get("forms") or []
+            if not forms:
+                item["handoff"] = "No application form on this page (it may need an Apply click, which only you do). Open it yourself."
+                item["status"] = "manual_handoff"
+                prepared.append(item)
+                continue
+            for fm in forms:
                 for f in fm.get("fields") or []:
-                    sel = f.get("selector") or ""
-                    if not sel or f.get("is_submit"):
+                    if not f.get("selector"):
                         continue
-                    if browser_runtime.is_sensitive_field(sel, f) or browser_runtime.is_judgement_field(sel, f):
-                        needs_user.append(f.get("label") or f.get("name") or sel)
+                    m = form_mapper.map_field(f, prof, cv_path=cv_rel)
+                    label = f.get("label") or f.get("name") or f.get("selector")
+                    rec = {"label": label, "selector": f.get("selector"), "type": f.get("type"), "source": m["source"], "outcome": ""}
+                    if m["action"] == "skip":
+                        if m["kind"] == "submit":
+                            continue
+                        rec["outcome"] = "needs_you" if m["kind"] == "needs_you" else "left_blank"
+                        rec["reason"] = m["reason"]
+                        (item["needs_you"] if m["kind"] == "needs_you" else item["left_blank"]).append({"field": label, "reason": m["reason"]})
+                        item["fields"].append(rec)
                         continue
-                    ftype = (f.get("type") or "").lower()
-                    if ftype == "file" and cv_rel:
-                        try:
-                            browser_runtime.BROWSER.upload_file(data_dir, sel, Path(data_dir) / cv_rel, actor="milo")
-                            filled.append("cv_upload")
-                        except browser_runtime.BrowserRuntimeError as e:
-                            needs_user.append("CV upload (%s)" % e)
-                        continue
-                    lbl = ("%s %s" % (f.get("name") or "", f.get("label") or "")).lower()
-                    val = ""
-                    if "email" in lbl:
-                        val = prof.get("email") or ""
-                    elif "name" in lbl:
-                        val = prof.get("name") or ""
-                    elif "location" in lbl or "city" in lbl:
-                        val = prof.get("location") or prof.get("based_in") or ""
-                    elif "linkedin" in lbl:
-                        val = prof.get("linkedin") or ""
-                    elif "portfolio" in lbl or "website" in lbl:
-                        val = prof.get("portfolio") or ""
-                    if val:
-                        try:
-                            browser_runtime.BROWSER.fill(data_dir, sel, val, actor="milo", field_meta=f)
-                            filled.append(f.get("name") or sel)
-                        except browser_runtime.BrowserRuntimeError as e:
-                            needs_user.append(str(e))
-                    elif f.get("required"):
-                        needs_user.append(f.get("label") or f.get("name") or sel)
-
-        prepared.append({
-            "company": j.get("company"),
-            "role": j.get("role"),
-            "url": url,
-            "tab_index": (tab_info.get("tab") or {}).get("tab_index", idx),
-            "filled_fields": filled,
-            "fields_needing_user": needs_user,
-            "blocked_actions": blocked_actions,
-            "status": "ready_for_user_review",
-        })
+                    try:
+                        if m["action"] == "upload_cv":
+                            browser_runtime.BROWSER.upload_file(data_dir, f["selector"], Path(data_dir) / m["value"], actor="milo")
+                            rec["value"] = m["value"]
+                        else:
+                            browser_runtime.BROWSER.fill(data_dir, f["selector"], m["value"], actor="milo", field_meta=f)
+                            rec["value"] = m["value"]
+                        rec["outcome"] = "filled"
+                        item["filled"].append({"field": label, "source": m["source"]})
+                    except browser_runtime.BrowserRuntimeError as e:
+                        rec["outcome"] = "needs_you"
+                        rec["reason"] = "could not fill (%s)" % e.error_code
+                        item["needs_you"].append({"field": label, "reason": rec["reason"]})
+                    item["fields"].append(rec)
+            prepared.append(item)
+    finally:
+        # The tabs must stay open for the person to review, so only stop a session we could not use.
+        pass
     run_obj["artifacts"]["prepared_forms"] = prepared
-    return "Prepared %d application tab(s) (stopped before Submit)" % len(prepared)
+    ready = sum(1 for p_ in prepared if p_["status"] == "ready_for_user_review")
+    handoff = len(prepared) - ready
+    return "Prepared %d application tab(s) for your review%s (stopped before Submit)" % (
+        ready, ", %d need a manual handoff" % handoff if handoff else "")
 
 
 def _stage_record_and_notify(data_dir, run_obj, opts):
@@ -637,9 +655,16 @@ def _stage_record_and_notify(data_dir, run_obj, opts):
         "",
     ]
     for f in forms:
-        lines.append("- **%s (%s):** tab %s · waiting user on: %s" % (
-            f.get("company"), f.get("role"), f.get("tab_index"), ", ".join(f.get("fields_needing_user") or []) or "manual Submit"
-        ))
+        lines.append("- **%s (%s):** %s" % (
+            f.get("company"), f.get("role"),
+            f.get("handoff") or ("tab %s, %d field(s) filled, %d need you. Submit is yours." % (
+                f.get("tab_index"), len(f.get("filled") or []), len(f.get("needs_you") or [])))))
+    if run_obj["artifacts"].get("rejected"):
+        lines += ["", "## Not shortlisted", ""]
+        for r in run_obj["artifacts"]["rejected"][:50]:
+            lines.append("- %s, %s: %s" % (r.get("company"), r.get("role"), r.get("reason")))
+    if run_obj.get("warnings") or run_obj["artifacts"].get("scout_errors"):
+        lines += ["", "## Needs attention", ""] + ["- %s" % w for w in _collect_warnings(run_obj)]
     hfcore.write_text_atomic(data_dir / rep_rel, "\n".join(lines) + "\n")
 
     notified = False
@@ -650,6 +675,8 @@ def _stage_record_and_notify(data_dir, run_obj, opts):
         hireframe.notify(cfg, "Hireframe Daily Run", msg)
         notified = True
 
+    for f in forms:
+        review_queue.add_prepared(data_dir, f, run_id=run_obj["id"])
     run_obj["artifacts"]["report_path"] = rep_rel
     run_obj["artifacts"]["tracker_protected"] = protected
     run_obj["artifacts"]["tracker_added"] = added
@@ -677,8 +704,10 @@ def _collect_warnings(run_obj):
     if fp.startswith("Blocked"):
         out.append("form preparation: " + fp)
     for f in a.get("prepared_forms") or []:
-        if f.get("fields_needing_user"):
-            out.append("%s: %d field(s) need you" % (f.get("company"), len(f["fields_needing_user"])))
+        if f.get("status") == "manual_handoff":
+            out.append("%s: manual handoff. %s" % (f.get("company"), f.get("handoff")))
+        elif f.get("needs_you"):
+            out.append("%s: %d field(s) need you" % (f.get("company"), len(f["needs_you"])))
     return out
 
 
@@ -828,6 +857,7 @@ def _funnel(run_obj):
         "shortlisted": len(a.get("qualified_jobs") or []),
         "prepared": len(cvs),
         "ready_for_review": len([f for f in (a.get("prepared_forms") or []) if f.get("status") == "ready_for_user_review"]),
+        "manual_handoff": len([f for f in (a.get("prepared_forms") or []) if f.get("status") == "manual_handoff"]),
         "rejected": len(a.get("rejected") or []),
         # The engine never reviews or submits. These are owned by the person.
         "reviewed": 0,

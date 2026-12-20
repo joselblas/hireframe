@@ -92,7 +92,7 @@ def clone_and_tailor_docx(master_path, out_docx_path, replacements):
 
 
 def _deterministic_cv_md(prof, job, hooks):
-    name = prof.get("name") or "Candidate"
+    name = prof.get("name") or ""
     email = prof.get("email") or ""
     loc = prof.get("location") or prof.get("based_in") or ""
     headline = prof.get("headline") or prof.get("current_role") or (job.get("role") or "Role")
@@ -119,16 +119,139 @@ def _deterministic_cv_md(prof, job, hooks):
     return "\n".join(p for p in parts if p is not None).strip() + "\n"
 
 
+# ---------------------------------------------------------------- output validation
+def validate_md(text):
+    problems = []
+    if not text or len(text.strip()) < 80:
+        problems.append("markdown CV is empty or too short")
+    if not re.search(r"^#\s+\S", text or "", re.M):
+        problems.append("markdown CV has no title heading")
+    return problems
+
+
+def validate_docx(path, expect_tokens=(), forbid_tokens=("{{", "}}")):
+    """A .docx must be a valid zip with well-formed word/document.xml, contain the text we
+    substituted, and carry no unreplaced placeholder."""
+    import xml.dom.minidom
+    problems = []
+    try:
+        with zipfile.ZipFile(path) as z:
+            if z.testzip() is not None:
+                return ["docx zip is corrupt"]
+            names = set(z.namelist())
+            if "word/document.xml" not in names or "[Content_Types].xml" not in names:
+                return ["docx is missing word/document.xml or [Content_Types].xml"]
+            raw = z.read("word/document.xml").decode("utf-8")
+    except (OSError, zipfile.BadZipFile, UnicodeDecodeError) as e:
+        return ["docx cannot be read: %s" % e]
+    try:
+        xml.dom.minidom.parseString(raw.encode("utf-8"))
+    except Exception as e:  # noqa: BLE001 - any parse failure means an unreadable document
+        return ["docx document.xml is not well-formed: %s" % str(e)[:80]]
+    text = re.sub(r"<[^>]+>", "", raw)
+    for t in expect_tokens:
+        if t and xml_escape(str(t)) not in text and str(t) not in text:
+            problems.append("docx does not contain expected text %r" % str(t)[:40])
+    for t in forbid_tokens:
+        if t in text:
+            problems.append("docx still contains placeholder text %r" % t)
+    return problems
+
+
+def validate_pdf(path):
+    try:
+        raw = Path(path).read_bytes()
+    except OSError as e:
+        return ["pdf cannot be read: %s" % e]
+    problems = []
+    if not raw.startswith(b"%PDF-"):
+        problems.append("pdf has no %PDF header")
+    if len(raw) < 1500:
+        problems.append("pdf is implausibly small (%d bytes)" % len(raw))
+    if b"%%EOF" not in raw[-1024:]:
+        problems.append("pdf is truncated (no %%EOF)")
+    return problems
+
+
+def _plain(md):
+    t = re.sub(r"[*_`#]+", "", md or "")
+    return re.sub(r"\s+", " ", t).strip()
+
+
+def _md_to_html(md, title):
+    from html import escape
+    out, in_list = [], False
+    for line in (md or "").splitlines():
+        if line.startswith("- "):
+            if not in_list:
+                out.append("<ul>")
+                in_list = True
+            out.append("<li>%s</li>" % escape(line[2:]))
+            continue
+        if in_list:
+            out.append("</ul>")
+            in_list = False
+        m = re.match(r"(#{1,3})\s+(.*)", line)
+        if m:
+            out.append("<h%d>%s</h%d>" % (len(m.group(1)), escape(m.group(2)), len(m.group(1))))
+        elif line.strip():
+            out.append("<p>%s</p>" % re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", escape(line)))
+    if in_list:
+        out.append("</ul>")
+    return ("<!doctype html><meta charset=utf-8><title>%s</title><style>body{font:11pt/1.4 -apple-system,Helvetica,Arial,sans-serif;"
+            "margin:18mm}h1{font-size:18pt}h2{font-size:13pt;border-bottom:1px solid #999;margin-top:14pt}ul{padding-left:16pt}</style>%s"
+            % (escape(title), "\n".join(out)))
+
+
+def _render_pdf(data_dir, md_text, out_pdf, title):
+    """Render this CV (never whatever page is open) to PDF. Raises with a reason, never falls back."""
+    rt = browser_runtime.detect_runtime()
+    if not rt.get("available") and not os.environ.get("HIREFRAME_BROWSER_WORKER"):
+        raise CvGenerationError("PDF export needs the browser runtime, which is unavailable: %s" % (rt.get("reason") or "not installed"))
+    started_here = False
+    try:
+        if not browser_runtime.BROWSER.status(data_dir).get("active"):
+            browser_runtime.BROWSER.start(data_dir, headless=True, agent_id="milo")
+            started_here = True
+        browser_runtime.BROWSER.render_html_pdf(data_dir, _md_to_html(md_text, title), out_pdf)
+    except browser_runtime.BrowserRuntimeError as e:
+        raise CvGenerationError("PDF export failed (%s): %s" % (e.error_code, e))
+    finally:
+        if started_here:
+            browser_runtime.BROWSER.stop(data_dir)
+
+
+class CvGenerationError(RuntimeError):
+    pass
+
+
+def _fail(errors, **extra):
+    base = {"ok": False, "fact_check_ok": True, "fact_errors": [], "fact_warnings": [], "md_path": "", "docx_path": "",
+            "pdf_path": "", "pdf_generated": False, "evidence_used": [], "error": "; ".join(errors), "errors": list(errors),
+            "docx_tailored": False, "provenance_path": ""}
+    base.update(extra)
+    return base
+
+
 def generate_tailored_cv(data_dir, job, master_cv_path=None, export_pdf=False):
-    """Generate a fact-checked tailored CV (.md and optional .docx/.pdf) without modifying the master."""
+    """Generate a fact-checked, validated, traceable tailored CV without modifying the master.
+
+    Returns ok False with an explicit `error` when required facts are missing, the fact check
+    fails, a requested PDF cannot be produced, or any output fails validation. Nothing is
+    substituted silently."""
     data_dir = Path(data_dir)
-    company = (job or {}).get("company") or "Company"
-    role = (job or {}).get("role") or "Role"
-    job_text = (job or {}).get("text") or ""
+    job = job or {}
+    company = job.get("company") or "Company"
+    role = job.get("role") or "Role"
+    job_text = job.get("text") or ""
 
     cc_path = data_dir / "career-context.md"
     facts = cc_path.read_text(encoding="utf-8") if cc_path.is_file() else ""
+    if not facts.strip():
+        return _fail(["career-context.md is missing or empty: there are no confirmed facts to build a CV from. Run onboarding."])
     prof = profile_store.load_profile(data_dir)
+    if not (prof.get("name") or "").strip():
+        return _fail(["career-context.md has no name; refusing to produce a CV with a placeholder name."])
     hooks = select_relevant_hooks(data_dir, role, job_text, limit=5)
 
     cfg = hfcore.settings(data_dir, hfcore.read_config())
@@ -136,90 +259,113 @@ def generate_tailored_cv(data_dir, job, master_cv_path=None, export_pdf=False):
     routed = router.route_task("cv_adaptation", privacy=privacy, data_dir=data_dir)
     prov = routed.get("provider")
 
-    md_text = ""
+    md_text, generator, fallback_reason = "", "deterministic", ""
     if routed.get("mode") == "model" and prov:
         try:
             ctx = context_engine.build_context(
                 "cv_adaptation",
                 data_dir,
-                job={"company": company, "role": role, "location": (job or {}).get("location") or "", "text": job_text},
+                job={"company": company, "role": role, "location": job.get("location") or "", "text": job_text},
                 extra="Relevant evidence hooks:\n" + "\n".join("- " + h["label"] for h in hooks),
             )
             md_text, _u = llm.ask_with_usage(ctx["user"], system=ctx["system"], cfg=cfg, max_tokens=700, provider_obj=prov)
-        except Exception:
-            md_text = ""
-
+            generator = "model"
+        except Exception as e:  # noqa: BLE001 - recorded in provenance, then deterministic text from the same facts
+            md_text, fallback_reason = "", "model call failed: %s" % str(e)[:120]
     if not md_text or not md_text.strip():
-        md_text = _deterministic_cv_md(prof, job or {}, hooks)
+        md_text = _deterministic_cv_md(prof, job, hooks)
+        generator = "deterministic"
 
     fc = cv_factcheck.check(md_text, facts)
     if not fc.get("ok"):
-        return {
-            "ok": False,
-            "fact_check_ok": False,
-            "fact_errors": list(fc.get("errors") or []),
-            "fact_warnings": list(fc.get("warnings") or []),
-            "md_path": "",
-            "docx_path": "",
-            "pdf_path": "",
-            "pdf_generated": False,
-            "evidence_used": [],
-        }
+        return _fail(["fact check failed: " + "; ".join(fc.get("errors") or [])[:300]], fact_check_ok=False,
+                     fact_errors=list(fc.get("errors") or []), fact_warnings=list(fc.get("warnings") or []))
+    problems = validate_md(md_text)
+    if problems:
+        return _fail(problems)
 
     cv_dir = data_dir / "cv"
     cv_dir.mkdir(parents=True, exist_ok=True)
     stamp = date.today().isoformat()
     base = "%s-%s-%s-tailored" % (_slug(company), _slug(role), stamp)
-
+    warnings = list(fc.get("warnings") or [])
     md_path = cv_dir / (base + ".md")
     hfcore.write_text_atomic(md_path, md_text)
 
-    docx_rel = ""
-    master_sha = ""
+    docx_rel, master_sha, docx_tailored = "", "", False
     if master_cv_path:
         mp = Path(master_cv_path)
         if mp.is_file() and mp.suffix.lower() == ".docx":
             master_sha = sha256_file(mp)
-            out_docx = cv_dir / (base + ".docx")
-            ok_docx = clone_and_tailor_docx(
-                mp,
-                out_docx,
-                {
-                    "{{TARGET_ROLE}}": role,
-                    "{{COMPANY}}": company,
-                    "{{HEADLINE}}": prof.get("headline") or role,
-                    "{{SUMMARY}}": md_text[:1200],
-                },
-            )
-            if sha256_file(mp) != master_sha:
-                raise RuntimeError("Master CV integrity check failed: master file was modified.")
-            if ok_docx:
-                docx_rel = str(out_docx.relative_to(data_dir))
+            repl = {"{{TARGET_ROLE}}": role, "{{COMPANY}}": company, "{{HEADLINE}}": prof.get("headline") or role,
+                    "{{SUMMARY}}": _plain(md_text)[:1200]}
+            with zipfile.ZipFile(mp) as z:
+                master_xml = z.read("word/document.xml").decode("utf-8") if "word/document.xml" in z.namelist() else ""
+            present = [k for k in repl if k in master_xml]
+            if not present:
+                warnings.append("Master .docx has no {{TARGET_ROLE}}, {{COMPANY}}, {{HEADLINE}} or {{SUMMARY}} placeholder (Word may also have split them across runs), "
+                                "so no tailored .docx was written. Use the Markdown version or add placeholders to a copy of the master.")
+            else:
+                out_docx = cv_dir / (base + ".docx")
+                if clone_and_tailor_docx(mp, out_docx, repl):
+                    if sha256_file(mp) != master_sha:
+                        raise RuntimeError("Master CV integrity check failed: master file was modified.")
+                    bad = validate_docx(out_docx, expect_tokens=[repl[k] for k in present if k in ("{{TARGET_ROLE}}", "{{COMPANY}}")])
+                    if bad:
+                        out_docx.unlink()
+                        return _fail(["docx validation failed: " + "; ".join(bad)])
+                    docx_rel, docx_tailored = str(out_docx.relative_to(data_dir)), True
+                if sha256_file(mp) != master_sha:
+                    raise RuntimeError("Master CV integrity check failed: master file was modified.")
 
-    pdf_rel = ""
-    pdf_generated = False
-    if export_pdf and browser_runtime.detect_runtime().get("available"):
+    pdf_rel, pdf_generated = "", False
+    if export_pdf:
         out_pdf = cv_dir / (base + ".pdf")
         try:
-            browser_runtime.BROWSER.export_pdf(data_dir, out_pdf)
-            if out_pdf.is_file():
-                pdf_rel = str(out_pdf.relative_to(data_dir))
-                pdf_generated = True
-        except Exception:
-            pdf_generated = False
+            _render_pdf(data_dir, md_text, out_pdf, "%s - %s" % (prof.get("name") or "", role))
+            bad = validate_pdf(out_pdf)
+            if bad:
+                out_pdf.unlink()
+                raise CvGenerationError("PDF validation failed: " + "; ".join(bad))
+            pdf_rel, pdf_generated = str(out_pdf.relative_to(data_dir)), True
+        except CvGenerationError as e:
+            return _fail([str(e)], md_path=str(md_path.relative_to(data_dir)), docx_path=docx_rel, docx_tailored=docx_tailored,
+                         fact_warnings=warnings, evidence_used=[h["id"] for h in hooks], master_sha256=master_sha)
 
+    prov_rel = _write_provenance(data_dir, base, {
+        "generated_at": date.today().isoformat(), "target": {"company": company, "role": role, "url": job.get("url") or "",
+                                                              "listing_text_sha256": hashlib.sha256(job_text.encode("utf-8")).hexdigest()},
+        "generator": generator, "fallback_reason": fallback_reason,
+        "sources": {n: sha256_file(data_dir / n) for n in ("career-context.md", "profile.yml", "hooks.csv") if (data_dir / n).is_file()},
+        "master": {"file": Path(master_cv_path).name if master_cv_path else "", "sha256": master_sha, "modified": False},
+        "evidence_used": [{"id": h["id"], "label": h["label"]} for h in hooks],
+        "fact_check": {"ok": True, "warnings": warnings},
+        "outputs": {k: {"path": v, "sha256": sha256_file(data_dir / v)} for k, v in
+                    (("md", str(md_path.relative_to(data_dir))), ("docx", docx_rel), ("pdf", pdf_rel)) if v},
+    })
     return {
         "ok": True,
         "fact_check_ok": True,
         "fact_errors": [],
-        "fact_warnings": list(fc.get("warnings") or []),
+        "fact_warnings": warnings,
         "md_path": str(md_path.relative_to(data_dir)),
         "docx_path": docx_rel,
+        "docx_tailored": docx_tailored,
         "pdf_path": pdf_rel,
         "pdf_generated": pdf_generated,
+        "provenance_path": prov_rel,
         "evidence_used": [h["id"] for h in hooks],
         "master_sha256": master_sha,
+        "error": "",
+        "errors": [],
     }
+
+
+def _write_provenance(data_dir, base, doc):
+    import json
+    p = Path(data_dir) / "cv" / (base + ".provenance.json")
+    hfcore.write_text_atomic(p, json.dumps(doc, indent=2, ensure_ascii=False) + "\n")
+    return str(p.relative_to(data_dir))
 
 
 def mark_hooks_placed(data_dir, hook_ids, target_label):

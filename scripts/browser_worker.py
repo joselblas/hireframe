@@ -221,6 +221,16 @@ def main():
                             fpath = str(cargs.get("file_path") or "")
                             page.locator(sel).first.set_input_files(fpath, timeout=8000)
                             _write_resp({"id": req_id, "ok": True, "result": {"selector": sel, "uploaded": True}})
+                        elif cmd == "render_pdf":
+                            # Render supplied HTML in a throwaway page; never the person's open tab.
+                            out_p = str(cargs.get("output_path") or "")
+                            tmp_page = context.new_page()
+                            try:
+                                tmp_page.set_content(str(cargs.get("html") or ""), wait_until="load")
+                                tmp_page.pdf(path=out_p, format="A4", print_background=True)
+                            finally:
+                                tmp_page.close()
+                            _write_resp({"id": req_id, "ok": True, "result": {"output_path": out_p}})
                         elif cmd == "export_pdf":
                             out_p = str(cargs.get("output_path") or "")
                             page.pdf(path=out_p, format="A4", print_background=True)
