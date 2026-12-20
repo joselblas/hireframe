@@ -36,6 +36,7 @@ import hfcore
 import hireframe
 import perspective
 import profile_store
+import notifier
 import review_queue
 import router
 import scout_feeds
@@ -176,7 +177,7 @@ def _new_run(run_id, trigger, options):
             "report_path": "",
             "rejected": [],
             "tracker_added": 0,
-            "notification_sent": False,
+            "notification_sent": "",
         },
         "error": "",
         "warnings": [],
@@ -762,21 +763,12 @@ def _stage_record_and_notify(data_dir, run_obj, opts):
         lines += ["", "## Needs attention", ""] + ["- %s" % w for w in _collect_warnings(run_obj)]
     hfcore.write_text_atomic(data_dir / rep_rel, "\n".join(lines) + "\n")
 
-    notified = False
-    if opts.get("send_notification", True):
-        msg = "%d opportunities, %d CVs, %d forms ready for review." % (
-            len(qualified), sum(1 for c in cvs if c.get("ok")), len(forms)
-        )
-        hireframe.notify(cfg, "Hireframe Daily Run", msg)
-        notified = True
-
     for f in forms:
         review_queue.add_prepared(data_dir, f, run_id=run_obj["id"])
     run_obj["artifacts"]["report_path"] = rep_rel
     run_obj["artifacts"]["tracker_protected"] = protected
     run_obj["artifacts"]["tracker_added"] = added
     run_obj["artifacts"]["tracker_updated"] = updated
-    run_obj["artifacts"]["notification_sent"] = notified
     hfcore.log(data_dir, "reception", "daily engine completed",
                "updated=%d added=%d cvs=%d forms=%d" % (updated, added, len(cvs), len(forms)), rep_rel)
     return "Recorded %d tracker row(s) (%d updated, %d added) and wrote %s" % (updated + added, updated, added, rep_rel)
@@ -847,13 +839,21 @@ def _execute_from_stage(data_dir, run_obj, mock_sources=None, mock_candidates=No
             run_obj["error"] = str(e)[:240]
             run_obj["outcome"] = "failed"
             browser_runtime.BROWSER.stop_all()
+            _notify_end(data_dir, run_obj, opts)
             return _save_run(data_dir, run_obj)
 
     run_obj["status"] = "completed"
     run_obj["completed_at"] = _now()
     run_obj["warnings"] = _collect_warnings(run_obj)
     run_obj["outcome"] = "completed_with_warnings" if run_obj["warnings"] else "completed"
+    _notify_end(data_dir, run_obj, opts)
     return _save_run(data_dir, run_obj)
+
+
+def _notify_end(data_dir, run_obj, opts):
+    """The only place a run tells the person anything: once, when it ends, through notifier (preferences, dedupe, privacy)."""
+    if opts.get("send_notification", True):
+        run_obj["artifacts"]["notification_sent"] = notifier.notify_run(data_dir, run_obj)
 
 
 @contextlib.contextmanager

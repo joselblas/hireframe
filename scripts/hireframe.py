@@ -82,17 +82,13 @@ def step(t):
     hfcore.say("\n== " + t)
 
 
-def notify(cfg, title, msg):
-    if (cfg.get("NOTIFY") or "on") == "off":
+def notify(cfg, title, msg, data=None, event_id=None):
+    """Legacy commands (`daily` without --engine, `remind --notify`). They share the engine's preferences,
+    one-per-event dedupe and quiet delivery; there is no separate delivery code here any more."""
+    if (cfg.get("NOTIFY") or "on") == "off" or data is None:
         return
-    try:
-        if SYSTEM == "Darwin":
-            s = msg.replace('"', "'")
-            subprocess.run(["osascript", "-e", 'display notification "%s" with title "%s"' % (s, title)], timeout=10, capture_output=True)
-        elif SYSTEM == "Linux" and shutil.which("notify-send"):
-            subprocess.run(["notify-send", title, msg], timeout=10, capture_output=True)
-    except (OSError, subprocess.SubprocessError):
-        pass
+    import notifier
+    notifier.notify_simple(data, event_id or "legacy:%s:%s" % (title, date.today().isoformat()), "run_completed", "Hireframe: " + title, msg)
 
 
 def agent_bin(name):
@@ -578,7 +574,7 @@ def daily(args):
     (data / "today.json").write_text(json.dumps(today, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     msg = ("%d to review, %d reminders" % (len(top), len(rem))) if has_facts else "Finish setup: run hireframe start"
     hfcore.log(data, "hireframe", "daily run finished", msg, "today.json")
-    notify(cfg, "hireframe", msg)
+    notify(cfg, "daily run finished", msg, data=data, event_id="legacy-daily:%s" % date.today().isoformat())
     hfcore.say("Today: " + msg + ". Open the dashboard: hireframe serve")
     return 0
 
@@ -844,7 +840,7 @@ def cmd_remind(a):
     if not rem:
         hfcore.say("Nothing due today.")
     elif a.notify:
-        notify(cfg, "hireframe", "%d reminders" % len(rem))
+        notify(cfg, "reminders", "%d reminder(s) due. Open Hireframe to see them." % len(rem), data=data, event_id="reminders:%s" % date.today().isoformat())
     return 0
 
 

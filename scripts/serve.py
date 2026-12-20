@@ -52,6 +52,7 @@ import cache_store  # noqa: E402
 import chatpack  # noqa: E402
 import cli_agent_runner  # noqa: E402
 import daily_engine  # noqa: E402
+import notifier  # noqa: E402
 import os_scheduler  # noqa: E402
 import review_queue  # noqa: E402
 import hfcore  # noqa: E402
@@ -1049,6 +1050,24 @@ class Handler(BaseHTTPRequestHandler):
                                                        str(body.get("frequency") or cfg.get("frequency") or "daily")))
             except os_scheduler.SchedulerError as e:
                 return self.send_json(400, {"ok": False, "error": str(e)})
+        if rest == "notifications/prefs" and method == "GET":
+            return self.send_json(200, notifier.load_prefs(data))
+        if rest == "notifications/prefs" and method in ("POST", "PUT"):
+            body = self.read_json()
+            if body is None or not isinstance(body, dict):
+                return self.send(400, "Bad body")
+            prefs = notifier.save_prefs(data, body)
+            hfcore.log(data, "dashboard", "notification preferences updated", ", ".join("%s=%s" % (k, v) for k, v in sorted(prefs.items())), notifier.PREFS_FILE)
+            return self.send_json(200, prefs)
+        if rest == "notifications/pending" and method == "GET":
+            notifier.touch_heartbeat(data)  # the desktop app is open and will show these
+            return self.send_json(200, {"events": notifier.pending(data)})
+        if rest == "notifications/ack" and method == "POST":
+            body = self.read_json()
+            if body is None or not isinstance(body, dict) or not body.get("id"):
+                return self.send(400, "Bad body")
+            notifier.acknowledge(data, str(body["id"]), delivered=bool(body.get("delivered", True)), error=str(body.get("error") or ""))
+            return self.send_json(200, {"ok": True})
         return None
 
     def _engine_start(self, fn):
@@ -1068,7 +1087,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def api(self, method, rest):
         head = method == "HEAD"
-        if rest.startswith(("engine/", "review", "schedule")):
+        if rest.startswith(("engine/", "review", "schedule", "notifications/")):
             res = self.engine_api(method, rest)
             if res is not None:
                 return res
