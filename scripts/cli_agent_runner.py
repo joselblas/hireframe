@@ -160,7 +160,12 @@ def get_agent_contract(agent_id):
 def _augmented_path(path_val=""):
     """Append standard Unix user/Homebrew bin directories if missing and existing."""
     parts = [p for p in str(path_val or "").split(os.pathsep) if p]
+    # Tools installed by Hireframe itself (provider_setup) live here, never on the system path.
+    tools = os.environ.get("HIREFRAME_TOOLS_DIR") or os.path.join(os.path.expanduser("~"), ".hireframe", "tools")
     if os.name == "nt":
+        for d in (tools,):
+            if d not in parts and os.path.isdir(d):
+                parts.append(d)
         return os.pathsep.join(parts)
     seen = set(parts)
     home = os.environ.get("HOME", "")
@@ -168,6 +173,7 @@ def _augmented_path(path_val=""):
         "/opt/homebrew/bin",
         "/opt/homebrew/sbin",
         "/usr/local/bin",
+        os.path.join(tools, "bin"),
     ]
     if home:
         candidates.extend([
