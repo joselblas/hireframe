@@ -65,13 +65,13 @@ _ACTIVE_DATA_DIRS = set()
 _ENGINE_MAY_OVERWRITE = {"", "new", "found", "low-fit", "shortlisted", "ready to review"}
 
 
-def _tracker_cmd(data_dir, action, company, role, **fields):
+def _tracker_cmd(data_dir, action, company, role, _actor="daily-engine", **fields):
     """Call the canonical tracker CLI (add/update) in-process, capturing its JSON result.
 
     Keeps every tracker mutation behind tracker_cli's locking, backup, fingerprint
     and duplicate handling instead of writing tracker.csv directly.
     """
-    argv = [action, "--data", str(data_dir), "--company", company, "--role", role, "--actor", "daily-engine"]
+    argv = [action, "--data", str(data_dir), "--company", company, "--role", role, "--actor", _actor]
     for k, v in fields.items():
         if v is not None and str(v) != "":
             argv += ["--" + k.replace("_", "-"), str(v)]
@@ -420,16 +420,29 @@ def _stage_form_preparation(data_dir, run_obj, opts):
     if not qualified:
         return "No qualified jobs to prepare"
 
+    cv_by_job = {(hfcore.norm(c.get("company") or ""), hfcore.norm(c.get("role") or "")): c
+                 for c in run_obj["artifacts"].get("generated_cvs") or [] if c.get("ok")}
+    res = prepare_forms_for_jobs(data_dir, qualified, cv_by_job, opts)
+    if res.get("skipped"):
+        return res["skipped"]
+    run_obj["artifacts"]["prepared_forms"] = res["prepared"]
+    return res["message"]
+
+
+def prepare_forms_for_jobs(data_dir, jobs, cv_by_job, opts=None):
+    """Open each job's application page in the Agent Browser and fill only what the profile
+    answers exactly. Never clicks Submit. Shared by the daily engine and by Nora.
+
+    Returns {"prepared": [...], "message": str} or {"skipped": reason} when nothing could start."""
+    opts = opts or {}
+    qualified = jobs
     rt = browser_runtime.detect_runtime()
     if not rt.get("available") and not os.environ.get("HIREFRAME_BROWSER_WORKER"):
-        return "Skipped (Playwright runtime unavailable)"
+        return {"skipped": "Skipped (Playwright runtime unavailable)", "prepared": []}
 
     cdp_url = opts.get("cdp_url") or None
     req_auth = bool(opts.get("require_authenticated_browser", False))
     prof = profile_store.load_profile(data_dir)
-    cv_by_job = {(hfcore.norm(c.get("company") or ""), hfcore.norm(c.get("role") or "")): c
-                 for c in run_obj["artifacts"].get("generated_cvs") or [] if c.get("ok")}
-
     try:
         browser_runtime.BROWSER.start(
             data_dir,
@@ -439,7 +452,7 @@ def _stage_form_preparation(data_dir, run_obj, opts):
             require_authenticated=req_auth,
         )
     except browser_runtime.BrowserRuntimeError as e:
-        return "Blocked (%s): %s" % (e.error_code, str(e))
+        return {"skipped": "Blocked (%s): %s" % (e.error_code, str(e)), "prepared": []}
 
     prepared = []
     browser_stopped_for_user = ""
@@ -518,11 +531,12 @@ def _stage_form_preparation(data_dir, run_obj, opts):
     finally:
         # The tabs must stay open for the person to review, so only stop a session we could not use.
         pass
-    run_obj["artifacts"]["prepared_forms"] = prepared
     ready = sum(1 for p_ in prepared if p_["status"] == "ready_for_user_review")
     handoff = len(prepared) - ready
-    return "Prepared %d application tab(s) for your review%s (stopped before Submit)" % (
-        ready, ", %d need a manual handoff" % handoff if handoff else "")
+    return {"prepared": prepared, "message": "Prepared %d application tab(s) for your review%s (stopped before Submit)" % (
+        ready, ", %d need a manual handoff" % handoff if handoff else "")}
+
+
 
 
 def _stage_record_and_notify(data_dir, run_obj, opts):

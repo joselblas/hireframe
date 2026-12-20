@@ -877,3 +877,16 @@ body.no-agents .office-inspector { grid-column: 1 / -1; }
 .st-routine-card { border: 1px solid var(--line); border-radius: var(--r-md); padding: var(--s-3); background: var(--surface-soft); display: grid; gap: var(--s-2); }
 .st-rt-meta { display: flex; gap: var(--s-2); flex-wrap: wrap; align-items: center; }
 .st-rt-meta select, .st-rt-meta input[type="time"] { min-height: var(--ctrl-h-sm); padding: 4px 8px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface); color: var(--ink); font: inherit; font-size: var(--t-xs); }
+
+/* Nora: what was understood, what ran, what needs you */
+.rec-understood { padding: var(--s-2) var(--s-3); background: var(--surface-raised); border-left: 3px solid var(--agent-nora); border-radius: var(--r-sm); }
+.rec-understood p, .rec-clar p { margin: 0; }
+.rec-clar { padding: var(--s-2) var(--s-3); background: var(--blue-soft); color: var(--blue-ink); border-radius: var(--r-sm); display: grid; gap: 4px; }
+.rec-list { margin: 6px 0 0; padding-left: 1.2em; display: grid; gap: 6px; }
+.rec-sub { margin: 2px 0 0; padding-left: 1.1em; font-size: var(--t-sm); color: var(--ink-soft, var(--ink)); }
+.rec-reviews { display: grid; gap: var(--s-2); margin-top: 6px; }
+.rec-review { padding: var(--s-2); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); display: grid; gap: 4px; }
+.rec-table { width: 100%; border-collapse: collapse; font-size: var(--t-sm); margin-top: 6px; }
+.rec-table th, .rec-table td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.rec-step-blocked, .rec-step-error, .rec-step-unavailable { border-color: var(--red-ink); }
+.rec-step details { margin-top: 6px; }

@@ -21,6 +21,7 @@ TASK_TIERS = {
     "deduplication": "deterministic",
     "gate_filtering": "deterministic",
     "receptionist_routing": "deterministic",
+    "reception_interpretation": "light",
     "browser_inspect": "deterministic",
     "daily_scout": "deterministic",
     "job_scoring": "light",

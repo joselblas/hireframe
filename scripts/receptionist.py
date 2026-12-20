@@ -23,6 +23,8 @@ import browser_runtime
 import context_engine
 import hfcore
 import llm
+import nora_interpreter
+import nora_workflows
 import profile_store
 import recipes
 import router
@@ -103,6 +105,8 @@ SPECIALIST_CAPABILITIES = {
 }
 
 MAX_SESSIONS = 30
+_FOLLOWUP_GOALS = ("show_item", "skip_item", "explain_ranking")
+_NEW_GOALS = ("prepare_applications", "compare_opportunities", "diagnose_pipeline", "attention_overview", "resume_last") + _FOLLOWUP_GOALS
 _CANCEL_EVENTS = {}
 _CANCEL_LOCK = threading.Lock()
 _URL_RE = re.compile(r"https?://[^\s<>\"']+", re.I)
@@ -353,7 +357,7 @@ def _route_info(task_name, privacy, auto_level, provider_id=None, data_dir=None)
     }
 
 
-def _build_steps(intents, target, message, caps, privacy, provider_id=None, data_dir=None):
+def _build_steps(intents, target, message, caps, privacy, provider_id=None, data_dir=None, ctx=None):
     rt = caps["browser_runtime"]
     perms = caps["permissions"]
     lvl = caps["automation_level"]
@@ -367,7 +371,7 @@ def _build_steps(intents, target, message, caps, privacy, provider_id=None, data
             "This plan prepares drafts only and stops for your explicit approval."
         )
 
-    def add_step(agent_id, kind, wf_or_rec, title_en, title_es, route_task_name, params=None, depends_on=None, status="pending", reason=""):
+    def add_step(agent_id, kind, wf_or_rec, title_en, title_es, route_task_name, params=None, depends_on=None, status="pending", reason="", soft_depends_on=None):
         p = dict(params or {})
         dedup_key = (kind, wf_or_rec, p.get("company", ""), p.get("role", ""), p.get("url", ""))
         if dedup_key in seen:
@@ -378,12 +382,13 @@ def _build_steps(intents, target, message, caps, privacy, provider_id=None, data
         steps.append({
             "id": sid,
             "agent_id": agent_id,
-            "agent_name": SPECIALIST_CAPABILITIES.get(agent_id, {}).get("name", agent_id.title()),
+            "agent_name": "Nora" if agent_id == "reception" else SPECIALIST_CAPABILITIES.get(agent_id, {}).get("name", agent_id.title()),
             "kind": kind,
             "workflow_or_recipe": wf_or_rec,
             "title": {"en": title_en, "es": title_es},
             "params": p,
             "depends_on": list(depends_on or []),
+            "soft_depends_on": list(soft_depends_on or []),
             "parallel_group": 1 if not depends_on else 2,
             "execution_mode": rinfo["execution_mode"],
             "provider_name": rinfo["provider_name"],
@@ -403,7 +408,94 @@ def _build_steps(intents, target, message, caps, privacy, provider_id=None, data
     browse_sid = None
     analyze_sid = None
 
+    ctx = ctx or {}
+    discover_sid = None
+    registry = ctx.get("registry") or {}
+
+    def _unavailable(agent, gid, title_en, title_es, reason):
+        warnings.append("%s: %s" % (title_en, reason))
+        return add_step(agent, "unavailable", gid, title_en, title_es, "deterministic_query", status="unavailable", reason=reason)
+
     for intent, _meta in intents:
+        gp = dict((_meta or {}).get("params") or {}) if isinstance(_meta, dict) and "params" in _meta else {}
+        if intent not in _NEW_GOALS and not (intent == "discover_jobs" and ctx.get("new_planner")):
+            continue
+        cap = registry.get(intent)
+        if cap is not None and not cap.get("available"):
+            _unavailable(cap.get("agent") or "scout", intent, "%s unavailable" % intent.replace("_", " ").capitalize(),
+                         "%s no disponible" % intent.replace("_", " ").capitalize(), cap.get("reason") or "Capability unavailable")
+            continue
+        if intent == "discover_jobs":
+            discover_sid = add_step("scout", "task", "daily_scout", "Search your sources for new matching opportunities", "Buscar en tus fuentes ofertas nuevas que encajen",
+                                    "daily_scout", params={"query": message[:160], "remote": bool(gp.get("remote")), "better_pay": bool(gp.get("better_pay"))})
+            if gp.get("remote") or gp.get("better_pay"):
+                warnings.append("Discovery runs your configured sources and your own gates. Remote / pay preferences narrow the ranking afterwards; they never relax your requirements.")
+            continue
+        if intent == "prepare_applications":
+            pp = {k: gp[k] for k in ("count", "remote", "better_pay", "source", "pending") if gp.get(k)}
+            if gp.get("source") in ("previous_plan", "previous_selection"):
+                prev = ctx.get("previous_selection") or []
+                if prev:
+                    pp["previous_selection"] = prev
+                else:
+                    pp["source"] = "workspace"
+                    warnings.append("No earlier application batch found; selecting from your tracker instead.")
+            deps = [discover_sid] if discover_sid else []
+            s_rank = add_step("scout", "workflow", "rank_opportunities", "Rank the real opportunities in your tracker against your requirements",
+                              "Ordenar las ofertas reales de tu registro según tus requisitos", "deterministic_query", params=pp, depends_on=deps)
+            s_ver = add_step("scout", "workflow", "verify_details", "Verify the postings are still open and note what they leave unclear",
+                             "Verificar que las ofertas siguen abiertas y anotar lo que no queda claro", "deterministic_query", depends_on=[s_rank])
+            s_cv = add_step("milo", "workflow", "generate_cvs", "Build a fact-checked CV for each selected role", "Preparar un CV verificado para cada oferta elegida",
+                            "cv_adaptation", depends_on=[s_ver])
+            degraded = (registry.get("prepare_applications") or {}).get("degraded") or []
+            if rt.get("available") and perms.get("fill_application_forms", "disabled") != "disabled":
+                s_form = add_step("milo", "workflow", "prepare_forms", "Open the application pages and fill only what your profile answers exactly (stops before Submit)",
+                                  "Abrir las candidaturas y rellenar solo lo que tu perfil responde exactamente (se detiene antes de enviar)", "browser_inspect", depends_on=[s_cv])
+            else:
+                s_form = add_step("milo", "unavailable", "prepare_forms", "Fill application forms in the Agent Browser", "Rellenar formularios en el Navegador",
+                                  "browser_inspect", status="unavailable", reason="; ".join(degraded) or "Agent Browser not available")
+                for d in degraded:
+                    warnings.append(d)
+            s_rec = add_step("iris", "workflow", "record_state", "Record the real preparation state in your tracker and review queue",
+                             "Registrar el estado real de preparación en tu registro y cola de revisión", "deterministic_query", depends_on=[s_cv], soft_depends_on=[s_form] if s_form else [])
+            add_step("reception", "workflow", "present_review", "Present each application with its evidence and open questions",
+                     "Presentar cada candidatura con su evidencia y dudas pendientes", "deterministic_query", params={"requested": gp.get("count") or 0}, depends_on=[s_rec])
+            continue
+        if intent == "compare_opportunities":
+            pp = {k: gp[k] for k in ("count", "remote", "better_pay") if gp.get(k)}
+            pp.setdefault("count", 5)
+            pp["compare"] = True
+            if gp.get("source") in ("previous_plan", "previous_selection") and ctx.get("previous_selection"):
+                pp["source"] = gp["source"]
+                pp["previous_selection"] = ctx["previous_selection"]
+            s_rank = add_step("scout", "workflow", "rank_opportunities", "Select the opportunities to compare from your tracker", "Elegir las ofertas a comparar de tu registro",
+                              "deterministic_query", params=pp, depends_on=[discover_sid] if discover_sid else [])
+            add_step("scout", "workflow", "compare", "Compare them side by side (score, place, pay, gaps, unknowns)", "Compararlas (puntuación, lugar, sueldo, carencias, incógnitas)",
+                     "deterministic_query", depends_on=[s_rank])
+            continue
+        if intent in _FOLLOWUP_GOALS:
+            wf = {"show_item": "session_show", "skip_item": "session_skip", "explain_ranking": "session_explain"}[intent]
+            ti = {"show_item": ("Show the details of that item", "Mostrar los detalles de ese elemento"),
+                  "skip_item": ("Leave that item out of this batch", "Dejar ese elemento fuera de este lote"),
+                  "explain_ranking": ("Explain its ranking from the stored result", "Explicar su posición a partir del resultado guardado")}[intent]
+            add_step("reception", "workflow", wf, ti[0], ti[1], "deterministic_query",
+                     params={k: gp[k] for k in ("source_plan_id", "company", "role") if gp.get(k)})
+            continue
+        if intent == "diagnose_pipeline":
+            add_step("piper", "recipe", "analyze_bottlenecks", "Find where applications stall in your funnel", "Encontrar dónde se atascan tus candidaturas", "deterministic_query")
+            add_step("echo", "recipe", "reflect_search_strategy", "Reflect on what to change in the search", "Reflexionar sobre qué cambiar en la búsqueda", "career_strategy",
+                     params={"question": message[:200]})
+            continue
+        if intent == "attention_overview":
+            add_step("piper", "workflow", "attention_overview", "Collect everything waiting on you today", "Reunir todo lo que espera tu atención hoy", "deterministic_query")
+            continue
+        if intent == "resume_last":
+            add_step("piper", "workflow", "attention_overview", "Collect what is still open from your earlier requests", "Reunir lo que sigue abierto de tus peticiones anteriores", "deterministic_query")
+            continue
+
+    for intent, _meta in intents:
+        if intent in _NEW_GOALS or (intent == "discover_jobs" and ctx.get("new_planner")):
+            continue
         if intent == "check_today":
             add_step("piper", "deterministic_query", "today_summary", "Check today's shortlist & pending items", "Revisar lista de hoy y pendientes", "deterministic_query")
         elif intent == "discover_jobs":
@@ -446,7 +538,7 @@ def _build_steps(intents, target, message, caps, privacy, provider_id=None, data
         elif intent == "bottlenecks":
             add_step("piper", "recipe", "analyze_bottlenecks", "Analyze pipeline bottlenecks", "Analizar cuellos de botella del embudo", "deterministic_query")
         elif intent == "followup":
-            add_step("piper", "recipe", "draft_followup", "Draft follow-up message", "Redactar mensaje de seguimiento", "deterministic_query", params=target)
+            add_step("piper", "recipe", "draft_followup", "Draft follow-up message", "Redactar mensaje de seguimiento", "deterministic_query", params={"opportunity": target})
         elif intent == "interview_prep":
             add_step("echo", "recipe", "prepare_interview_brief", "Prepare interview brief", "Preparar guía de entrevista", "career_strategy", params=target)
         elif intent == "practice_interview":
@@ -463,126 +555,279 @@ def _build_steps(intents, target, message, caps, privacy, provider_id=None, data
     return steps, warnings
 
 
-def _try_light_llm_intent(data_dir, message, cfg, privacy):
-    """Optional cheap local/light model fallback only when deterministic parsing finds nothing."""
-    r = router.route_task("job_classification", privacy=privacy, escalate=False)
-    prov = r.get("provider")
-    if r.get("mode") != "model" or not prov:
-        return None
-    prompt = (
-        "Classify the user's job-search request into one or more of these intents: "
-        "check_today, discover_jobs, analyze_job, prepare_application, review_cv, "
-        "case_studies, pipeline_review, bottlenecks, followup, interview_prep, strategy, record_update.\n"
-        'Return JSON only: {"intents": ["..."], "clarification": ""}\n'
-        "Request: " + message[:400]
-    )
-    try:
-        raw, u = llm.ask_with_usage(prompt, system="Return compact JSON only.", cfg=cfg, max_tokens=120, timeout=15, json_mode=True, provider_obj=prov)
-        usage.record_execution(data_dir, {
-            "task": "Reception intent classification",
-            "workflow": "receptionist_routing",
-            "provider_id": prov.get("id") or "",
-            "provider_name": prov.get("name") or "",
-            "integration_type": prov.get("type") or "local",
-            "model": prov.get("model") or "",
-            "status": "ok",
-            "duration_ms": u.get("duration_ms") or 0,
-            "input_tokens": u.get("input_tokens"),
-            "output_tokens": u.get("output_tokens"),
-            "cached_tokens": u.get("cached_tokens"),
-            "usage_source": u.get("usage_source", "unavailable"),
-            "summary": "Classified ambiguous reception request",
-        })
-        s, e = raw.find("{"), raw.rfind("}")
-        if s >= 0 and e > s:
-            obj = json.loads(raw[s:e + 1])
-            return [x for x in (obj.get("intents") or []) if isinstance(x, str)]
-    except Exception:
-        return None
+_ES_MARKERS = {"el", "la", "las", "los", "de", "del", "que", "qué", "mis", "mi", "para", "por", "una", "un", "con", "y", "las", "tres", "dos", "cuatro", "cinco",
+               "busca", "prepara", "revisa", "analiza", "ofertas", "candidaturas", "mejores", "estoy", "tengo", "puedas", "avanza", "continúa", "continua", "ayer", "hoy"}
+
+
+def detect_lang(message, default="en"):
+    """Language of the request itself, so a Spanish request gets a Spanish answer even in an English UI."""
+    low = str(message or "").lower()
+    words = set(re.findall(r"[a-záéíóúñü]+", low))
+    es = len(words & _ES_MARKERS) + (2 if re.search(r"[¿¡ñáéíóú]", low) else 0)
+    en = len(words & {"the", "my", "and", "to", "for", "me", "i", "am", "why", "not", "find", "apply", "prepare", "best", "top", "jobs", "where", "we", "left", "off", "that", "this", "of", "in"})
+    if es >= 2 and es > en:
+        return "es"
+    if en >= 2 and en > es:
+        return "en"
+    return default if default in ("en", "es") else "en"
+
+
+def _recent_plans(data_dir, limit=5):
+    return list_plans(data_dir, limit=limit)
+
+
+def _session_plan(history, context=None):
+    """The plan this conversation is about: the one the UI says we are refining, else the latest with a batch."""
+    pid = str((context or {}).get("parent_plan_id") or "")
+    if pid:
+        for p in history:
+            if p.get("id") == pid and p.get("selection"):
+                return p
+    for p in history:
+        if p.get("selection"):
+            return p
     return None
 
 
-def plan_request(data_dir, message, context=None, lang=None, provider_id=None):
-    """Analyze a natural-language request and produce an executable ReceptionPlan."""
+def _previous_selection(history, context=None):
+    p = _session_plan(history, context)
+    if not p:
+        return []
+    skipped = (p.get("session") or {}).get("skipped") or []
+    return [x for x in nora_workflows.previous_items_from_plan(p)
+            if not any(nora_workflows._same(x, k) for k in skipped)]
+
+
+def _resolve_followups(goals, history, context, lang):
+    """Bind 'the second one', 'that company', 'this one' to the real entity of the ongoing conversation.
+    Returns (goals, question). A reference that cannot be bound is asked about, never guessed."""
+    src = _session_plan(history, context)
+    if not src:
+        return goals, ("There is no earlier result to refer to yet. Ask me to prepare applications or compare opportunities first."
+                       if lang != "es" else "Todavía no hay un resultado anterior al que referirse. Pídeme antes preparar candidaturas o comparar ofertas.")
+    ranked = nora_workflows.ranked_items(src)
+    focus = (src.get("session") or {}).get("focus")
+    out = []
+    for g, p in goals:
+        if g not in _FOLLOWUP_GOALS:
+            out.append((g, p))
+            continue
+        idx = p.get("index")
+        item = None
+        if idx:
+            item = ranked[idx - 1] if 0 < idx <= len(ranked) else (ranked[-1] if idx == -1 and ranked else None)
+            if item is None:
+                return goals, ("There are only %d in this batch." % len(ranked) if lang != "es" else "Solo hay %d en este lote." % len(ranked))
+        elif focus:
+            item = next((x for x in ranked if nora_workflows._same(x, focus)), None)
+        if item is None and g == "explain_ranking" and ranked:
+            item = ranked[0]
+        if item is None:
+            names = "; ".join("%d. %s, %s" % (i + 1, x["company"], x["role"]) for i, x in enumerate(ranked))
+            return goals, (("Which one do you mean? %s" if lang != "es" else "¿A cuál te refieres? %s") % names)
+        q = dict(p)
+        q.update({"source_plan_id": src["id"], "company": item["company"], "role": item["role"]})
+        out.append((g, q))
+    return out, ""
+
+
+def _unfinished(history):
+    for p in history:
+        if p.get("status") in ("partial_error", "waiting_user", "cancelled", "error", "blocked", "interrupted") and (p.get("intent") or {}).get("goals"):
+            return p
+    return None
+
+
+_GOAL_ORDER = {"discover_jobs": 0, "analyze_job": 1}
+
+_UNDERSTAND = {
+    "prepare_applications": ("prepare applications for %(what)s, stopping before Submit", "preparar las candidaturas de %(what)s, deteniéndome antes de enviar"),
+    "discover_jobs": ("search your sources for new opportunities%(crit)s", "buscar ofertas nuevas en tus fuentes%(crit)s"),
+    "compare_opportunities": ("compare %(what)s side by side", "comparar %(what)s lado a lado"),
+    "diagnose_pipeline": ("work out why the search is not producing interviews", "averiguar por qué la búsqueda no está dando entrevistas"),
+    "show_item": ("show you that item from the earlier result", "mostrarte ese elemento del resultado anterior"),
+    "skip_item": ("leave that one out of this batch", "dejar ese fuera de este lote"),
+    "explain_ranking": ("explain why it ranked where it did", "explicar por qué quedó en esa posición"),
+    "attention_overview": ("collect everything that needs your attention", "reunir todo lo que necesita tu atención"),
+    "resume_last": ("pick up what is still open from your earlier requests", "retomar lo que sigue abierto de tus peticiones anteriores"),
+    "review_cv": ("review and adapt your CV", "revisar y adaptar tu CV"),
+    "check_today": ("check today's shortlist", "revisar la lista de hoy"),
+    "analyze_job": ("analyse the job and your fit", "analizar la oferta y tu encaje"),
+    "prepare_application": ("prepare an application draft for that job", "preparar un borrador de candidatura para esa oferta"),
+    "interview_prep": ("prepare an interview brief", "preparar una guía de entrevista"),
+    "practice_interview": ("practise interview questions", "practicar preguntas de entrevista"),
+    "pipeline_review": ("review your pipeline", "revisar tu embudo"),
+    "bottlenecks": ("find the bottlenecks in your funnel", "encontrar los cuellos de botella de tu embudo"),
+    "followup": ("draft a follow-up message", "redactar un mensaje de seguimiento"),
+    "strategy": ("reflect on your search strategy", "reflexionar sobre tu estrategia de búsqueda"),
+    "case_studies": ("pick the best portfolio case studies", "elegir los mejores casos de estudio"),
+    "record_update": ("turn your note into a proposed tracker change", "convertir tu nota en un cambio propuesto del registro"),
+    "browse_url": ("open and inspect that page", "abrir e inspeccionar esa página"),
+    "similar_companies": ("find similar companies in your workspace", "buscar empresas similares en tu espacio"),
+}
+
+
+def _understanding(goals, lang, model_outcome=""):
+    if model_outcome:
+        return model_outcome
+    parts = []
+    for gid, params in goals:
+        t = _UNDERSTAND.get(gid)
+        if not t:
+            continue
+        n = params.get("count")
+        if lang == "es":
+            what = ("las %d mejores ofertas de tu registro" % n) if n else "las mejores ofertas de tu registro"
+            crit = " (" + ", ".join(x for x in ("solo remotas" if params.get("remote") else "", "mejor pagadas" if params.get("better_pay") else "") if x) + ")" if (params.get("remote") or params.get("better_pay")) else ""
+        else:
+            what = ("the %d strongest opportunities in your tracker" % n) if n else "the strongest opportunities in your tracker"
+            crit = " (" + ", ".join(x for x in ("remote only" if params.get("remote") else "", "better paid" if params.get("better_pay") else "") if x) + ")" if (params.get("remote") or params.get("better_pay")) else ""
+        parts.append(t[1 if lang == "es" else 0] % {"what": what, "crit": crit})
+    if not parts:
+        return ""
+    return ("Entiendo que quieres: " if lang == "es" else "I understand you want me to: ") + ("; luego " if lang == "es" else "; then ").join(parts) + "."
+
+
+def _capability_question(registry, lang):
+    avail = [c for c in registry.values() if c["available"]]
+    names = {
+        "en": {"prepare_applications": "prepare applications for your best matches", "discover_jobs": "search for new jobs", "compare_opportunities": "compare opportunities",
+               "diagnose_pipeline": "work out why interviews are not coming", "review_cv": "review or adapt your CV", "attention_overview": "list what needs your attention",
+               "analyze_job": "analyse a specific job", "interview_prep": "prepare an interview"},
+        "es": {"prepare_applications": "preparar candidaturas de tus mejores ofertas", "discover_jobs": "buscar ofertas nuevas", "compare_opportunities": "comparar ofertas",
+               "diagnose_pipeline": "averiguar por qué no llegan entrevistas", "review_cv": "revisar o adaptar tu CV", "attention_overview": "listar lo que necesita tu atención",
+               "analyze_job": "analizar una oferta concreta", "interview_prep": "preparar una entrevista"},
+    }[lang]
+    opts = [names[c["id"]] for c in avail if c["id"] in names][:6]
+    if lang == "es":
+        return "No tengo claro qué resultado buscas. Dime el objetivo con tus palabras (por ejemplo: %s)." % "; ".join(opts)
+    return "I am not sure which outcome you want. Tell me the goal in your own words (for example: %s)." % "; ".join(opts)
+
+
+_NEEDS_JOB = ("analyze_job", "interview_prep", "practice_interview", "followup")
+
+
+def _missing_questions(goals, target, intent, lang):
+    qs = []
+    have_job = bool(target.get("company") or target.get("role") or target.get("url") or target.get("text"))
+    for gid, params in goals:
+        if gid in _NEEDS_JOB and not have_job:
+            qs.append(("Which job? Paste the link or text, or name a company from your tracker." if lang != "es"
+                       else "¿Qué oferta? Pega el enlace o el texto, o nombra una empresa de tu registro."))
+        if gid == "review_cv" and params.get("tailor") and not have_job:
+            qs.append(("Which position should I adapt your CV to? Paste the link or text, or name a company from your tracker." if lang != "es"
+                       else "¿A qué puesto adapto tu CV? Pega el enlace o el texto, o nombra una empresa de tu registro."))
+    for m in intent.get("missing") or []:
+        qs.append(m["question"])
+    seen, out = set(), []
+    for q in qs:
+        if q not in seen:
+            seen.add(q)
+            out.append(q)
+    return out
+
+
+def plan_request(data_dir, message, context=None, lang=None, provider_id=None, ask=None):
+    """Interpret a natural-language request and produce an executable plan.
+
+    The meaning comes from nora_interpreter (a configured model through the Smart Router, or the
+    offline concept interpreter). This function validates it, resolves references to earlier
+    work, checks the live capabilities, and builds the steps. Nothing here runs the steps."""
     data_dir = Path(data_dir)
     msg = str(message or "").strip()
     cfg = hfcore.settings(data_dir, hfcore.read_config())
-    use_lang = lang or cfg.get("LANG", "en")
+    use_lang = detect_lang(msg, lang or cfg.get("LANG", "en"))
     privacy = cfg.get("PRIVACY", "local-only")
+
+    history = _recent_plans(data_dir, limit=5)
+    now = datetime.now()
+    for p in history:  # the same request sent twice (double click, reload) is one plan
+        if str(p.get("request") or "").strip().lower() == msg.lower() and not (context or {}).get("force_new"):
+            try:
+                age = (now - datetime.strptime(p.get("created_at"), "%Y-%m-%d %H:%M:%S")).total_seconds()
+            except (TypeError, ValueError):
+                age = 1e9
+            if p.get("status") in ("running", "proposed", "ready", "waiting_user", "clarification_needed") and age < 120:
+                return p
+
     caps = get_live_capabilities(data_dir)
     snap = _workspace_snapshot(data_dir)
     target = _match_company_role(msg, snap["tracker_rows"], context)
+    intent = nora_interpreter.interpret(data_dir, msg, snapshot=snap, history=history, lang=use_lang, ask=ask, context=context)
+    if intent.get("language") in ("en", "es") and intent["source"] == "model" and not lang:
+        use_lang = intent["language"]
+    registry = nora_interpreter.capability_registry(data_dir)
+    goals = [(g["goal"], dict(g.get("params") or {})) for g in intent.get("goals") or []]
 
-    # Split compound clauses only if multiple clauses produce distinct intents
-    clauses = [c.strip() for c in re.split(r"\s*(?:;|\by\b|\band\b|\bluego\b|\bthen\b)\s*", msg) if c.strip()]
-    intents = []
-    seen_int = set()
-    for cl in (clauses if len(clauses) > 1 else [msg]):
-        it, meta = _classify_clause(cl, target, caps)
-        if it and it not in seen_int:
-            seen_int.add(it)
-            intents.append((it, meta))
+    if not goals:  # older rule-based clause matching still covers single-job requests (analyse, follow-up, URL...)
+        clauses = [c.strip() for c in re.split(r"\s*(?:;|\by\b|\band\b|\bluego\b|\bthen\b)\s*", msg) if c.strip()]
+        seen_int = set()
+        for cl in (clauses if len(clauses) > 1 else [msg]):
+            it, _m = _classify_clause(cl, target, caps)
+            if it and it not in seen_int:
+                seen_int.add(it)
+                goals.append((it, {}))
+        if goals:
+            intent["interpreter_note"] = (intent.get("interpreter_note") or "") + " Matched by the older single-job rules."
 
-    if not intents:
-        it, meta = _classify_clause(msg, target, caps)
-        if it:
-            intents.append((it, meta))
+    # A named job (company or link) means one application, not a ranked batch.
+    named = bool(target.get("company") or target.get("url"))
+    goals = [("prepare_application", p) if (g == "prepare_applications" and named and not p.get("count") and not p.get("pending")) else (g, p) for g, p in goals]
+    unfinished = None
+    if any(g == "resume_last" for g, _ in goals):
+        unfinished = _unfinished(history)
+        if unfinished:
+            goals = [(g["goal"], dict(g.get("params") or {})) for g in unfinished["intent"]["goals"] if g.get("goal") != "resume_last"] or [("attention_overview", {})]
+            for i, (g, p) in enumerate(goals):
+                if g == "prepare_applications" and unfinished.get("selection"):
+                    goals[i] = (g, dict(p, source="previous_plan"))
+        else:
+            goals = [("attention_overview", {})]
+    goals.sort(key=lambda gp: _GOAL_ORDER.get(gp[0], 5))
+    intent["goals"] = [{"goal": g, "params": p} for g, p in goals]
+    understanding = _understanding(goals, use_lang, intent.get("outcome") if intent.get("source") == "model" else "")
 
-    if not intents and caps["automation_level"] >= 2:
-        llm_intents = _try_light_llm_intent(data_dir, msg, cfg, privacy)
-        if llm_intents:
-            for it in llm_intents[:3]:
-                intents.append((it, {}))
-
-    if not intents:
-        clar = (
-            "No he podido identificar una acción concreta. Puedes pedirme, por ejemplo: "
-            "'Comprueba qué oportunidades nuevas hay hoy', 'Analiza esta oferta', "
-            "'Prepara una candidatura para <empresa>', 'Revisa mi CV' o 'Revisa el embudo'."
-            if use_lang == "es"
-            else "I could not match a specific action yet. Try asking for: "
-            "'Check what new opportunities are available today', 'Analyze this job', "
-            "'Prepare an application for <company>', 'Review my CV', or 'Review my pipeline'."
-        )
-        plan = {
-            "id": "rec-" + uuid.uuid4().hex[:10],
-            "created_at": _now(),
-            "updated_at": _now(),
-            "lang": use_lang,
-            "request": msg,
-            "target": target,
-            "status": "clarification_needed",
-            "clarification_needed": True,
-            "clarification_question": clar,
-            "requires_plan_confirmation": False,
-            "warnings": [],
-            "steps": [],
-            "consolidated_summary": clar,
-            "decisions_needed": [],
-        }
-        return _save_plan(data_dir, plan)
-
-    steps, warnings = _build_steps(intents, target, msg, caps, privacy, provider_id=provider_id, data_dir=data_dir)
-    has_fill = any(s["kind"] == "browser" and s["workflow_or_recipe"] == "fill" for s in steps)
-    requires_confirm = (len(steps) > 1) or has_fill or bool(warnings)
-    plan = {
-        "id": "rec-" + uuid.uuid4().hex[:10],
-        "created_at": _now(),
-        "updated_at": _now(),
-        "lang": use_lang,
-        "request": msg,
-        "target": target,
-        "status": "proposed" if requires_confirm else "ready",
-        "clarification_needed": False,
-        "clarification_question": "",
-        "requires_plan_confirmation": requires_confirm,
-        "warnings": warnings,
-        "steps": steps,
-        "consolidated_summary": "",
-        "decisions_needed": [],
+    base = {
+        "id": "rec-" + uuid.uuid4().hex[:10], "created_at": _now(), "updated_at": _now(), "lang": use_lang, "request": msg,
+        "target": target, "intent": {k: intent.get(k) for k in ("source", "provider", "interpreter_note", "outcome", "goals", "entities", "missing", "asks_to_submit")},
+        "understanding": understanding, "parent_id": str((context or {}).get("parent_plan_id") or ""),
+        "selection": [], "decisions_needed": [], "consolidated_summary": "",
     }
-    hfcore.log(data_dir, "reception", "plan created", "%s (%d steps)" % (msg[:120], len(steps)), "reception-sessions.json")
-    return _save_plan(data_dir, plan)
+
+    followup_q = ""
+    if any(g in _FOLLOWUP_GOALS for g, _ in goals):
+        goals, followup_q = _resolve_followups(goals, history, context, use_lang)
+        intent["goals"] = [{"goal": g, "params": p} for g, p in goals]
+    elif any(p.get("remaining") for g, p in goals) and not _previous_selection(history, context):
+        followup_q = ("There is no earlier batch to continue. Ask me to prepare applications first." if use_lang != "es"
+                      else "No hay un lote anterior que continuar. Pídeme antes preparar candidaturas.")
+    questions = ([followup_q] if followup_q else []) + _missing_questions(goals, target, intent, use_lang)
+    if not goals or questions:
+        clar = " ".join(questions) if questions else _capability_question(registry, use_lang)
+        base.update({"status": "clarification_needed", "clarification_needed": True, "clarification_question": clar,
+                     "requires_plan_confirmation": False, "warnings": [], "steps": []})
+        hfcore.log(data_dir, "reception", "clarification asked", msg[:120], "reception-sessions.json")
+        return _save_plan(data_dir, base)
+
+    ctx = {"history": history, "registry": registry, "new_planner": True, "previous_selection": _previous_selection(history, context)}
+    intents = [(g, {"params": p}) for g, p in goals]
+    steps, warnings = _build_steps(intents, target, msg, caps, privacy, provider_id=provider_id, data_dir=data_dir, ctx=ctx)
+    if intent.get("asks_to_submit") or _SUBMIT_INTENT_RE.search(msg):
+        warnings.insert(0, "Hireframe never submits applications or sends messages. Nora prepares everything and stops for your review; you press Submit.")
+    if not steps:
+        clar = _capability_question(registry, use_lang)
+        base.update({"status": "clarification_needed", "clarification_needed": True, "clarification_question": clar,
+                     "requires_plan_confirmation": False, "warnings": warnings, "steps": []})
+        return _save_plan(data_dir, base)
+    runnable = [s for s in steps if s["status"] != "unavailable"]
+    base.update({
+        "status": "ready" if runnable else "blocked", "clarification_needed": False, "clarification_question": "",
+        "requires_plan_confirmation": False, "warnings": warnings, "steps": steps,
+    })
+    if not runnable:
+        base["consolidated_summary"] = "; ".join(s.get("reason") or "" for s in steps if s.get("reason"))
+    hfcore.log(data_dir, "reception", "plan created", "%s (%d steps, interpreter=%s)" % (msg[:120], len(steps), intent.get("source")), "reception-sessions.json")
+    return _save_plan(data_dir, base)
 
 
 def _run_deterministic_query(data_dir, kind, params):
@@ -644,6 +889,28 @@ def _execute_single_step(data_dir, plan, step, has_dependents, cancel_ev):
     if kind == "unavailable":
         return {"status": "error", "error": step.get("reason") or "Capability unavailable"}
 
+    if kind == "workflow":
+        upstream = {x["id"]: x.get("result") for x in plan.get("steps", []) if isinstance(x.get("result"), dict)}
+        res, last_err = None, ""
+        for attempt in (1, 2):  # one retry: a transient failure in one stage must not sink the plan
+            if cancel_ev.is_set():
+                return {"status": "cancelled", "error": "Cancelled by user"}
+            try:
+                res = nora_workflows.run(data_dir, wf, params, upstream, direct=step.get("depends_on"), soft=step.get("soft_depends_on"))
+                break
+            except Exception as e:
+                last_err = "%s: %s" % (type(e).__name__, str(e)[:200])
+                res = None
+        if res is None:
+            return {"status": "error", "error": "%s (retried once)" % last_err}
+        if res.get("blocked"):
+            return {"status": "blocked", "result": res, "error": res["blocked"]}
+        if not res.get("ok"):
+            return {"status": "error", "result": res, "error": res.get("error") or "Workflow failed."}
+        if wf == "present_review" and res.get("pending_review"):
+            return {"status": "waiting_approval", "result": res}
+        return {"status": "completed", "result": res}
+
     if kind == "deterministic_query":
         res = _run_deterministic_query(data_dir, wf, params)
         usage.record_execution(data_dir, {
@@ -702,7 +969,7 @@ def _execute_single_step(data_dir, plan, step, has_dependents, cancel_ev):
             return {"status": "running", "task_id": tid, "result": {"message": "Task running in background."}}
 
         # Has downstream dependents: wait up to 30s
-        deadline = time.monotonic() + 30.0
+        deadline = time.monotonic() + 120.0
         cur = task
         while time.monotonic() < deadline and not cancel_ev.is_set():
             cur = task_store.get_task(data_dir, tid) or cur
@@ -722,36 +989,44 @@ def _execute_single_step(data_dir, plan, step, has_dependents, cancel_ev):
 def _consolidate_plan(plan):
     decisions = []
     parts = []
-    any_running = False
-    any_error = False
-    any_cancelled = False
+    any_running = any_error = any_cancelled = any_blocked = False
+    completed = 0
     for st in plan.get("steps") or []:
         if not st.get("enabled", True):
             continue
         sst = st.get("status")
+        res = st.get("result") if isinstance(st.get("result"), dict) else {}
+        if isinstance(res.get("selection"), list) and not plan.get("selection"):
+            plan["selection"] = [{"company": x.get("company"), "role": x.get("role"), "url": x.get("url"), "score": x.get("score")} for x in res["selection"]]
         if sst == "running":
             any_running = True
         elif sst in ("error", "fact_check_failed", "interrupted"):
             any_error = True
+        elif sst in ("blocked",):
+            any_blocked = True
         elif sst == "cancelled":
             any_cancelled = True
         elif sst == "waiting_approval":
-            decisions.append({
-                "step_id": st["id"],
-                "task_id": st.get("task_id") or "",
-                "agent_id": st["agent_id"],
-                "type": "approval",
-                "message": "Review and approve draft before manual submission.",
-            })
+            reviews = [r for r in (res.get("review") or []) if r.get("state") == "ready_for_review"]
+            if reviews:
+                for r in reviews:
+                    decisions.append({
+                        "step_id": st["id"], "agent_id": st["agent_id"], "type": "review_application", "review_id": r.get("review_id") or "",
+                        "company": r.get("company"), "role": r.get("role"), "url": r.get("url"),
+                        "open_questions": r.get("open_questions") or [],
+                        "message": "%s, %s: review the prepared application. Nothing was submitted." % (r.get("company"), r.get("role")),
+                    })
+            else:
+                decisions.append({
+                    "step_id": st["id"], "task_id": st.get("task_id") or "", "agent_id": st["agent_id"], "type": "approval",
+                    "message": "Review and approve draft before manual submission.",
+                })
         elif sst == "waiting_user":
-            decisions.append({
-                "step_id": st["id"],
-                "agent_id": st["agent_id"],
-                "type": "browser_attention",
-                "message": st.get("error") or "Complete manual step in Agent Browser.",
-            })
-        res = st.get("result") or {}
-        if isinstance(res, dict) and res.get("summary"):
+            decisions.append({"step_id": st["id"], "agent_id": st["agent_id"], "type": "browser_attention",
+                              "message": st.get("error") or "Complete manual step in Agent Browser."})
+        if sst in ("completed", "waiting_approval"):
+            completed += 1
+        if res.get("summary"):
             parts.append("%s: %s" % (st["agent_name"], res["summary"]))
         elif st.get("error"):
             parts.append("%s: %s" % (st["agent_name"], st["error"]))
@@ -760,14 +1035,19 @@ def _consolidate_plan(plan):
         elif sst == "running":
             parts.append("%s: running in background" % st["agent_name"])
 
+    nothing = any(isinstance(x.get("result"), dict) and x["result"].get("requested") and not x["result"].get("selection")
+                  for x in plan.get("steps") or [] if x.get("workflow_or_recipe") == "rank_opportunities" and x.get("status") == "completed")
     if any_cancelled:
         plan["status"] = "cancelled"
-    elif decisions:
-        plan["status"] = "waiting_user"
     elif any_running:
         plan["status"] = "running"
-    elif any_error:
-        plan["status"] = "partial_error"
+    elif nothing and not decisions:
+        plan["status"] = "blocked"  # the request could not be fulfilled; "completed" would be a false claim
+        parts.insert(0, "Nora: nothing was prepared because no opportunity currently meets your requirements.")
+    elif decisions:
+        plan["status"] = "waiting_user"
+    elif any_error or any_blocked:
+        plan["status"] = "partial_error" if completed else ("blocked" if any_blocked and not any_error else "error")
     else:
         plan["status"] = "completed"
     plan["decisions_needed"] = decisions
@@ -791,11 +1071,13 @@ def _run_plan_worker(data_dir, plan_id, cancel_ev):
                 return
             steps = plan.get("steps") or []
             done_ids = {s["id"] for s in steps if s.get("status") in ("completed", "waiting_approval")}
+            settled_ids = {s["id"] for s in steps if s.get("status") not in ("pending", "running")}
             ready = [
                 s for s in steps
                 if s.get("enabled", True)
                 and s.get("status") == "pending"
                 and all(d in done_ids for d in (s.get("depends_on") or []))
+                and all(d in settled_ids for d in (s.get("soft_depends_on") or []))
             ]
             if not ready:
                 break
@@ -839,10 +1121,19 @@ def _run_plan_worker(data_dir, plan_id, cancel_ev):
             _mutate_plan(data_dir, plan_id, _apply_outcomes)
 
         def _finalize(pl):
+            by_id = {x["id"]: x for x in pl["steps"]}
             if cancel_ev.is_set():
                 for s in pl["steps"]:
                     if s.get("status") in ("pending", "running"):
                         s["status"] = "cancelled"
+            else:
+                # Steps whose prerequisite did not finish never ran: say so instead of leaving them "pending".
+                for s in pl["steps"]:
+                    if s.get("enabled", True) and s.get("status") == "pending":
+                        bad = [d for d in (s.get("depends_on") or []) if by_id.get(d, {}).get("status") not in ("completed", "waiting_approval")]
+                        s["status"] = "blocked"
+                        s["error"] = "Not run: %s ended as %s." % (", ".join(bad) or "a prerequisite",
+                                                                   ", ".join(by_id[d].get("status", "?") for d in bad if d in by_id) or "unfinished")
             _consolidate_plan(pl)
         final = _mutate_plan(data_dir, plan_id, _finalize)
         if final:
@@ -887,6 +1178,14 @@ def execute_plan(data_dir, plan_id, enabled_step_ids=None, sync=False):
     t = threading.Thread(target=_run_plan_worker, args=(data_dir, plan_id, cancel_ev), daemon=True)
     t.start()
     return get_plan(data_dir, plan_id)
+
+
+def mark_proposed(data_dir, plan_id):
+    """The person asked to review the plan first: keep it editable and do not start it."""
+    def _m(pl):
+        if pl.get("status") == "ready":
+            pl["status"] = "proposed"
+    return _mutate_plan(Path(data_dir), plan_id, _m)
 
 
 def cancel_plan(data_dir, plan_id):

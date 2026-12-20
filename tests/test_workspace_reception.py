@@ -230,14 +230,14 @@ class WorkspaceReceptionTests(unittest.TestCase):
         self.assertEqual(done_simple["status"], "completed")
         self.assertIn("1 top role", done_simple["consolidated_summary"])
 
-        # Compound dependent request (analyze + prepare_application) -> pauses for approval
+        # Compound dependent request (analyze + prepare_application): starts without asking, pauses at the approval gate
         pl_comp = receptionist.plan_request(
             self.data_dir,
             "Analiza esta oferta y prepara una candidatura para Acme",
             context={"text": "Senior Product Designer role at Acme"},
             lang="es",
         )
-        self.assertTrue(pl_comp["requires_plan_confirmation"])
+        self.assertFalse(pl_comp["requires_plan_confirmation"])
         self.assertEqual([s["agent_id"] for s in pl_comp["steps"]], ["scout", "milo"])
         self.assertTrue(pl_comp["steps"][1]["depends_on"])
         done_comp = receptionist.execute_plan(self.data_dir, pl_comp["id"], sync=True)

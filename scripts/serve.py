@@ -952,7 +952,9 @@ class Handler(BaseHTTPRequestHandler):
                 provider_id=body.get("provider_id"),
             )
             auto_exec = body.get("auto_execute", True)
-            if auto_exec and not plan.get("requires_plan_confirmation") and not plan.get("clarification_needed"):
+            if plan.get("status") == "ready" and not auto_exec:
+                plan = receptionist.mark_proposed(data, plan["id"]) or plan
+            if auto_exec and plan.get("status") == "ready":
                 is_single_det = len(plan.get("steps") or []) == 1 and plan["steps"][0].get("kind") == "deterministic_query"
                 try:
                     plan = receptionist.execute_plan(data, plan["id"], sync=is_single_det)
