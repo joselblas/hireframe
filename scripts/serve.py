@@ -51,6 +51,9 @@ import browser_runtime  # noqa: E402
 import cache_store  # noqa: E402
 import chatpack  # noqa: E402
 import cli_agent_runner  # noqa: E402
+import daily_engine  # noqa: E402
+import os_scheduler  # noqa: E402
+import review_queue  # noqa: E402
 import hfcore  # noqa: E402
 import hireframe  # noqa: E402
 import profile_store  # noqa: E402
@@ -987,8 +990,86 @@ class Handler(BaseHTTPRequestHandler):
 
         return None
 
+    def engine_api(self, method, rest):
+        """Daily engine, review queue and OS schedule. Returns None when `rest` is not ours."""
+        data = self.data_dir
+        if rest == "engine/status" and method == "GET":
+            hint = os_scheduler.next_run_hint(data)
+            st = daily_engine.engine_status(data, next_run=hint)
+            st["schedule"] = os_scheduler.OSScheduler(data).status()
+            st["review_pending"] = len(review_queue.list_items(data, "ready_for_review"))
+            return self.send_json(200, st)
+        if rest == "engine/run" and method == "POST":
+            body = self.read_json() or {}
+            return self._engine_start(lambda: daily_engine.run_daily(
+                data, trigger="dashboard", options={"prepare_forms": bool(body.get("prepare_forms"))}))
+        if rest == "engine/resume" and method == "POST":
+            body = self.read_json() or {}
+            run_id = str(body.get("run_id") or "")
+            if not run_id:
+                cand = daily_engine.latest_resumable(data)
+                if not cand:
+                    return self.send_json(404, {"ok": False, "error": "Nothing to resume."})
+                run_id = cand["id"]
+            return self._engine_start(lambda: daily_engine.resume_run(data, run_id))
+        if rest.startswith("engine/runs/") and method == "GET":
+            run = daily_engine.get_run(data, rest[len("engine/runs/"):])
+            return self.send_json(200, daily_engine.summarize_run(run)) if run else self.send_json(404, {"error": "No such run"})
+        if rest == "review" and method == "GET":
+            return self.send_json(200, {"items": review_queue.list_items(data)})
+        if rest.startswith("review/") and method == "POST":
+            parts = rest.split("/")
+            if len(parts) != 3 or parts[2] not in ("approve", "request_changes", "dismiss", "mark_submitted"):
+                return self.send(404, "Unknown review action")
+            body = self.read_json() or {}
+            try:
+                it = review_queue.decide(data, parts[1], parts[2], actor=str(body.get("actor") or ""),
+                                         confirm=body.get("confirm"), note=str(body.get("note") or ""))
+            except review_queue.ApprovalRequired as e:
+                return self.send_json(403, {"ok": False, "error": str(e)})
+            except LookupError as e:
+                return self.send_json(404, {"ok": False, "error": str(e)})
+            except ValueError as e:
+                return self.send_json(409, {"ok": False, "error": str(e)})
+            return self.send_json(200, {"ok": True, "item": it})
+        if rest == "schedule" and method == "GET":
+            return self.send_json(200, os_scheduler.OSScheduler(data).status())
+        if rest == "schedule" and method in ("POST", "PUT"):
+            body = self.read_json()
+            if body is None:
+                return self.send(400, "Bad body")
+            sch = os_scheduler.OSScheduler(data)
+            try:
+                if body.get("action") == "remove":
+                    return self.send_json(200, sch.remove())
+                cfg = os_scheduler.load_config(data)
+                return self.send_json(200, sch.install(str(body.get("time") or cfg.get("time") or "08:30"),
+                                                       str(body.get("frequency") or cfg.get("frequency") or "daily")))
+            except os_scheduler.SchedulerError as e:
+                return self.send_json(400, {"ok": False, "error": str(e)})
+        return None
+
+    def _engine_start(self, fn):
+        """Run the engine on a background thread; answer at once so the dashboard can poll progress."""
+        data = self.data_dir
+        if daily_engine.engine_status(data)["state"] == "running":
+            return self.send_json(409, {"ok": False, "error": "A daily run is already active."})
+
+        def work():
+            try:
+                fn()
+            except Exception as e:  # noqa: BLE001 - surfaced through the run record / activity log
+                hfcore.log(data, "engine", "daily engine could not start", str(e)[:200])
+
+        threading.Thread(target=work, name="daily-engine", daemon=True).start()
+        return self.send_json(202, {"ok": True, "started": True})
+
     def api(self, method, rest):
         head = method == "HEAD"
+        if rest.startswith(("engine/", "review", "schedule")):
+            res = self.engine_api(method, rest)
+            if res is not None:
+                return res
         if rest.startswith("chat/") or rest.startswith("sources/"):
             return self.chat_api(method, rest, urlsplit(self.path).query)
         sys_res = self.system_api(method, rest)

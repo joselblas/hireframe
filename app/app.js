@@ -2139,9 +2139,10 @@
     var T = state.today;
     var setupMiss = isSetupMissing();
     var showChat = setupMiss && !!srv.token;
+    var engCard = window.HireframeEngine ? window.HireframeEngine.card() : "";
     var runBtn = srv.token ? '<p style="margin-bottom:12px"><button type="button" class="btn accent" data-act="run-discovery">' + esc(state.lang === "es" ? "Buscar ofertas ahora" : "Run discovery now") + '</button></p>' : "";
     if (!T) {
-      return runBtn + '<div class="grid12">' +
+      return engCard + runBtn + '<div class="grid12">' +
         '<section class="card c12"><p>' + esc(tl("td.none")) + '</p><p class="muted small">' + esc(tl("td.cmd")) + ' <code>hireframe daily</code></p><div class="fd-actions" style="margin-top:12px"><button class="btn-link" type="button" data-act="today-sample">' + esc(tl("td.sample")) + "</button></div></section>" +
         todayFollowupsCard() +
         dreamsStrip() +
@@ -2150,7 +2151,7 @@
         "</div>";
     }
     var local = T.privacy === "local-only";
-    var h = runBtn + '<p class="muted small" style="margin-bottom:12px">' + esc(t("td.meta", { d: T.generated || T.date, m: T.mode || "", s: T.scorer === "rough" ? tl("td.rough") : (T.scorer || "-"), p: local ? tl("td.local") : tl("td.cloud") })) + "</p>";
+    var h = engCard + runBtn + '<p class="muted small" style="margin-bottom:12px">' + esc(t("td.meta", { d: T.generated || T.date, m: T.mode || "", s: T.scorer === "rough" ? tl("td.rough") : (T.scorer || "-"), p: local ? tl("td.local") : tl("td.cloud") })) + "</p>";
     h += '<div class="grid12">';
     if (T.setup_needed) {
       h += '<section class="card c12 callout info"><i>i</i><p>' + esc(tl(srv.token ? "td.setup2" : "td.setup")) + "</p></section>";
@@ -3009,6 +3010,7 @@
     var act = el.dataset.act, i = +el.dataset.i;
     var mo = el.closest("details.more"); if (mo) mo.removeAttribute("open");
     if (act.indexOf("ob-") === 0 && window.HireframeOnboarding && window.HireframeOnboarding.handleAction(act, el)) return;
+    if (act.indexOf("eng-") === 0 && window.HireframeEngine && window.HireframeEngine.handleAction(act, el)) return;
     if (act.indexOf("st-") === 0 && window.HireframeSettings && window.HireframeSettings.handleAction(act, el)) return;
     if (act.indexOf("ph-") === 0 && window.HireframePhilosophy && window.HireframePhilosophy.handleAction(act, el)) return;
     if ((act.indexOf("ws-surf-") === 0 || act.indexOf("ws-br-") === 0) && window.HireframeWorkspaceSurface && window.HireframeWorkspaceSurface.handleAction(act, el)) return;

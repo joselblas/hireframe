@@ -651,9 +651,7 @@
         '<label style="display:flex;align-items:center;gap:10px"><input id="stSchedCliExec" type="checkbox" style="width:auto"' + (a.scheduled_cli_agent_execution_enabled ? " checked" : "") + '><span>' + esc(txt("Allow scheduled CLI execution for explicitly enabled routines", "Permitir ejecución CLI programada en rutinas habilitadas")) + '</span></label>' +
       '</div><div class="fu-actions">' +
         '<button type="button" class="btn accent" data-act="st-save-auto">' + esc(txt("Save automation settings", "Guardar automatización")) + '</button>' +
-        '<button type="button" class="btn ghost" data-act="st-sched-install">' + esc(txt("Enable OS daily schedule", "Activar programación diaria del SO")) + '</button>' +
-        '<button type="button" class="btn ghost" data-act="st-sched-remove">' + esc(txt("Disable OS schedule", "Desactivar programación del SO")) + '</button>' +
-      '</div></div></section>' + renderSchedulerCard();
+      '</div></div></section>' + (window.HireframeEngine ? window.HireframeEngine.scheduleCard() : "") + renderSchedulerCard();
   }
 
   function renderSchedulerCard() {
