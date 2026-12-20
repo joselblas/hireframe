@@ -222,24 +222,30 @@
     return !!(el && document.activeElement === el);
   }
 
+  // What the person reads. Internal states never reach the screen as-is.
   var PLAN_LABEL = {
-    ready: ["Ready", "Lista", "attn-decision"], proposed: ["Plan to review", "Plan por revisar", "attn-decision"],
-    running: ["Working", "Trabajando", "live"], waiting_user: ["Waiting for you", "Esperando por ti", "attn-decision"],
-    completed: ["Completed", "Completado", "calm"], partial_error: ["Partly done", "Hecho en parte", "attn-err"],
-    blocked: ["Blocked", "Bloqueado", "attn-err"], error: ["Failed", "Fallido", "attn-err"],
-    cancelled: ["Cancelled", "Cancelado", ""], clarification_needed: ["Needs one answer", "Necesita una respuesta", "attn-decision"]
+    ready: ["Starting", "Empezando", "live"], proposed: ["Plan ready to start", "Plan listo para empezar", "attn-decision"],
+    running: ["Working on it", "Trabajando en ello", "live"], waiting_user: ["Needs you", "Te necesita", "attn-decision"],
+    completed: ["Done", "Hecho", "calm"], partial_error: ["Done, with problems", "Hecho, con problemas", "attn-err"],
+    blocked: ["Could not finish", "No se pudo terminar", "attn-err"], error: ["Could not finish", "No se pudo terminar", "attn-err"],
+    cancelled: ["Cancelled", "Cancelado", ""], clarification_needed: ["One question", "Una pregunta", "attn-decision"]
   };
   var STEP_LABEL = {
     pending: ["Queued", "En cola", ""], running: ["Running", "En curso", "live"], completed: ["Done", "Hecho", "calm"],
-    waiting_approval: ["Waiting for you", "Esperando por ti", "attn-decision"], waiting_user: ["Waiting for you", "Esperando por ti", "attn-decision"],
-    blocked: ["Blocked", "Bloqueado", "attn-err"], error: ["Failed", "Fallido", "attn-err"], fact_check_failed: ["Failed", "Fallido", "attn-err"],
+    waiting_approval: ["Needs you", "Te necesita", "attn-decision"], waiting_user: ["Needs you", "Te necesita", "attn-decision"],
+    blocked: ["Not run", "No ejecutado", "attn-err"], error: ["Failed", "Fallido", "attn-err"], fact_check_failed: ["Failed", "Fallido", "attn-err"],
     unavailable: ["Unavailable", "No disponible", "attn-err"], skipped: ["Skipped", "Omitido", ""], cancelled: ["Cancelled", "Cancelado", ""],
     interrupted: ["Interrupted", "Interrumpido", "attn-err"]
+  };
+  var FORM_STAGE = {
+    filled: ["Form filled", "Formulario rellenado"], partially_filled: ["Form partly filled", "Formulario rellenado en parte"],
+    form_found: ["Form found, nothing filled", "Formulario encontrado, sin rellenar"], opened_no_form: ["Page opened, no form found", "Página abierta, sin formulario"],
+    needs_login: ["Needs you to sign in", "Necesita que inicies sesión"], not_opened: ["Page not opened", "Página sin abrir"], not_attempted: ["Not tried yet", "Sin intentar"]
   };
 
   function label(map, key) {
     var m = map[key];
-    if (!m) return { text: key || "", cls: "" };
+    if (!m) return { text: "", cls: "" };
     return { text: txt(m[0], m[1]), cls: m[2] };
   }
 
@@ -265,9 +271,13 @@
       out += '<div class="rec-reviews">' + r.review.map(function (x) {
         if (x.state === "excluded") return '<div class="rec-review"><strong>' + escHtml(x.company) + "</strong>, " + escHtml(x.role) + '<div class="muted small">' + escHtml(x.why) + "</div></div>";
         var f = x.form || {};
+        var stage = label(FORM_STAGE, f.stage).text;
+        var tag = x.state === "ready_for_review" ? txt("Ready for your review", "Lista para tu revisión")
+          : x.state === "needs_you" ? txt("Needs you", "Te necesita") : txt("Not prepared", "Sin preparar");
         return '<div class="rec-review"><strong>' + escHtml(x.company) + "</strong>, " + escHtml(x.role) +
-          ' <span class="tag ' + (x.state === "ready_for_review" ? "attn-decision" : "attn-err") + '">' + escHtml(x.state === "ready_for_review" ? txt("Ready for your review", "Lista para tu revisión") : txt("Not prepared", "Sin preparar")) + "</span>" +
+          ' <span class="tag ' + (x.state === "ready_for_review" ? "attn-decision" : "attn-err") + '">' + escHtml(tag) + "</span>" +
           '<div class="muted small">' + escHtml(txt("CV: ", "CV: ") + (x.cv && x.cv.path ? x.cv.path : txt("not built", "sin generar")) +
+            (stage ? " · " + stage : "") +
             " · " + txt("fields filled ", "campos rellenados ") + (f.filled || 0) + ", " + txt("need you ", "te necesitan ") + (f.needs_you || 0) + ", " + txt("left blank ", "en blanco ") + (f.left_blank || 0)) + "</div>" +
           (x.open_questions && x.open_questions.length ? "<div><span class=\"small\">" + escHtml(txt("Open questions", "Dudas pendientes")) + "</span>" + list(x.open_questions, "rec-sub") + "</div>" : "") +
           '<div class="muted small">' + escHtml(txt("Not submitted. Submitting is your action.", "No enviada. Enviar es cosa tuya.")) + "</div></div>";
@@ -283,13 +293,42 @@
     return out;
   }
 
+  // The one answer shown up front. Only text Nora built from confirmed results; raw errors stay in the details.
+  function outcomeText(pl) {
+    if (pl.headline) return pl.headline;
+    var steps = pl.steps || [];
+    if (pl.status === "running" || pl.status === "ready") {
+      var cur = steps.filter(function (s) { return s.status === "running"; })[0];
+      var t = cur && cur.title ? (cur.title[ctx.lang] || cur.title.en) : "";
+      return t ? txt("Working on it: ", "Trabajando en ello: ") + t : txt("Working on it.", "Trabajando en ello.");
+    }
+    if (pl.status === "proposed") return txt("I have a plan. Start it when you are ready; nothing runs until then.", "Tengo un plan. Empieza cuando quieras; no se ejecuta nada hasta entonces.");
+    if (pl.status === "cancelled") return txt("Cancelled. Nothing more will run.", "Cancelado. No se ejecutará nada más.");
+    if (pl.status === "error" || pl.status === "partial_error") {
+      return txt("I could not finish this one. Open the details to see where it stopped.", "No pude terminar esto. Abre los detalles para ver dónde se detuvo.");
+    }
+    return pl.consolidated_summary || "";
+  }
+
+  function renderDecision(d) {
+    var link = d.url ? ' <a class="small" href="' + escHtml(d.url) + '" target="_blank" rel="noopener noreferrer">' + escHtml(txt("Open page", "Abrir página")) + "</a>" : "";
+    if (d.type === "review_application") {
+      return '<li class="rec-decision"><span>' + escHtml(d.message) + link + '</span><span class="muted small">' +
+        escHtml(txt("Approve or request changes in Today, in the review queue.", "Aprueba o pide cambios en Hoy, en la cola de revisión.")) + "</span></li>";
+    }
+    if (d.type === "continue_by_hand") {
+      return '<li class="rec-decision"><span>' + escHtml(d.message) + link + "</span></li>";
+    }
+    var btn = d.task_id
+      ? '<button type="button" class="btn sm accent" data-act="ws-surf-draft" data-id="' + escHtml(d.task_id) + '">' + escHtml(txt("Review & Approve", "Revisar y aprobar")) + "</button>"
+      : '<button type="button" class="btn sm accent" data-act="ws-surf-open" data-mode="browser">' + escHtml(txt("Open Browser", "Abrir navegador")) + "</button>";
+    return '<li class="rec-decision"><span>' + escHtml(d.message) + "</span>" + btn + "</li>";
+  }
+
   function renderPlan(pl) {
     if (!pl) return "";
     var pls = label(PLAN_LABEL, pl.status);
     var clar = pl.status === "clarification_needed" || pl.clarification_needed;
-    var warnsHtml = (pl.warnings || []).map(function (w) {
-      return '<div class="callout caution" style="margin:8px 0"><div><p>' + escHtml(w) + "</p></div></div>";
-    }).join("");
 
     var intent = pl.intent || {};
     var how = intent.source === "model"
@@ -300,11 +339,7 @@
       : "";
 
     var stepsHtml = (pl.steps || []).map(function (s) {
-      var spPortrait = (root.HFAgents && root.HFAgents.portrait) ? root.HFAgents.portrait(s.agent_id === "reception" ? "nora" : s.agent_id, 2, s.status === "running" ? "working" : "idle") : "";
       var title = (s.title && (s.title[ctx.lang] || s.title.en)) || s.workflow_or_recipe;
-      var depTag = (s.depends_on && s.depends_on.length)
-        ? '<span class="tag">' + escHtml(txt("After ", "Tras ") + s.depends_on.join(", ")) + "</span>"
-        : '<span class="tag">' + escHtml(txt("Parallel", "Paralelo")) + "</span>";
       var routeTag = (s.execution_mode === "deterministic" || !s.provider_name || s.provider_name === "none")
         ? '<span class="tag">' + escHtml(txt("local rules", "reglas locales")) + "</span>"
         : '<span class="tag">' + escHtml(s.provider_name + (s.model ? " · " + s.model : "")) + "</span>";
@@ -321,11 +356,11 @@
       }
       var detail = renderResult(s);
       return '<div class="rec-step rec-step-' + escHtml(s.status) + '">' +
-        '<div class="rec-step-main">' + chk + spPortrait +
+        '<div class="rec-step-main">' + chk +
         '<div><strong>' + escHtml(s.agent_name) + '</strong> · <span>' + escHtml(title) + "</span>" +
-        '<div class="rec-step-meta"><span class="tag ' + escHtml(sl.cls) + '">' + escHtml(sl.text) + "</span>" + depTag + routeTag + "</div>" +
-        ((s.error || s.reason) && s.status !== "completed" ? '<p class="small" style="color:var(--red-ink);margin-top:4px">' + escHtml(s.error || s.reason) + "</p>" : "") +
-        (detail ? "<details" + (s.status === "waiting_approval" || s.status === "completed" ? " open" : "") + "><summary class=\"small\">" + escHtml(txt("What it found", "Qué encontró")) + "</summary>" + detail + "</details>" : "") +
+        '<div class="rec-step-meta"><span class="tag ' + escHtml(sl.cls) + '">' + escHtml(sl.text) + "</span>" + routeTag + "</div>" +
+        ((s.error || s.reason) && s.status !== "completed" ? '<p class="muted small" style="margin-top:4px">' + escHtml(s.error || s.reason) + "</p>" : "") +
+        (detail ? '<details><summary class="small">' + escHtml(txt("What it found", "Qué encontró")) + "</summary>" + detail + "</details>" : "") +
         "</div></div>" +
         (openBtn ? '<div>' + openBtn + "</div>" : "") +
         "</div>";
@@ -333,94 +368,76 @@
 
     var actionRow = "";
     if (pl.status === "proposed" || pl.status === "ready") {
-      actionRow = '<div class="fu-actions" style="margin-top:10px">' +
-        '<button type="button" class="btn sm accent" data-act="rec-execute">' + escHtml(txt("Run plan", "Ejecutar plan")) + "</button>" +
+      actionRow = '<div class="fu-actions">' +
+        '<button type="button" class="btn sm accent" data-act="rec-execute">' + escHtml(txt("Start", "Empezar")) + "</button>" +
         '<button type="button" class="btn sm ghost" data-act="rec-cancel">' + escHtml(txt("Cancel", "Cancelar")) + "</button>" +
         "</div>";
     } else if (pl.status === "running") {
-      actionRow = '<div class="fu-actions" style="margin-top:10px">' +
-        '<button type="button" class="btn sm caution" data-act="rec-cancel">' + escHtml(txt("Cancel plan", "Cancelar plan")) + "</button>" +
-        '<button type="button" class="btn sm ghost" data-act="ws-surf-open" data-mode="context">' + escHtml(txt("Open in Workspace", "Abrir en Espacio")) + "</button>" +
-        "</div>";
+      actionRow = '<div class="fu-actions"><button type="button" class="btn sm caution" data-act="rec-cancel">' + escHtml(txt("Cancel", "Cancelar")) + "</button></div>";
     }
 
-    // The summary and the clarification are the same sentence in a clarification plan: show it once.
-    var summaryHtml = (!clar && pl.consolidated_summary)
-      ? '<div class="rec-summary"><p>' + escHtml(pl.consolidated_summary) + "</p></div>"
+    var mainText = clar ? pl.clarification_question : outcomeText(pl);
+    var mainHtml = mainText ? '<p class="rec-outcome' + (clar ? " rec-clar" : "") + '">' + escHtml(mainText) + "</p>" : "";
+    var warnHtml = (pl.warnings || []).slice(0, 2).map(function (w) { return '<p class="muted small rec-warn">' + escHtml(w) + "</p>"; }).join("");
+    var decs = (pl.decisions_needed || []);
+    var decisionsHtml = decs.length
+      ? '<div class="rec-attn"><span class="small">' + escHtml(txt("Needs your attention", "Necesita tu atención")) + '</span><ul class="rec-decisions">' + decs.map(renderDecision).join("") + "</ul></div>"
       : "";
-    var clarHtml = clar
-      ? '<div class="rec-clar"><p>' + escHtml(pl.clarification_question) + '</p><p class="muted small">' + escHtml(txt("Answer below and I will carry on.", "Responde abajo y sigo.")) + "</p></div>"
+    var detailsHtml = (stepsHtml || understood)
+      ? '<details class="rec-more"><summary class="small">' + escHtml(txt("Details", "Detalles")) + " (" + (pl.steps || []).length + " " + escHtml(txt("steps", "pasos")) + ")</summary>" +
+        understood + (stepsHtml ? '<div class="rec-steps">' + stepsHtml + "</div>" : "") +
+        '<div class="fu-actions"><button type="button" class="btn sm ghost" data-act="ws-surf-open" data-mode="document">' + escHtml(txt("Open Documents", "Abrir documentos")) + "</button>" +
+        '<button type="button" class="btn sm ghost" data-act="ws-surf-open" data-mode="browser">' + escHtml(txt("Open Browser", "Abrir navegador")) + "</button></div></details>"
       : "";
-
-    var decisionsHtml = (pl.decisions_needed || []).map(function (d) {
-      if (d.type === "review_application") {
-        return '<div class="rec-decision"><div><span>' + escHtml(d.message) + "</span>" + list(d.open_questions, "rec-sub") +
-          '<span class="muted small">' + escHtml(txt("Approve or request changes in Today, under the daily engine review queue.", "Aprueba o pide cambios en Hoy, en la cola de revisión del motor diario.")) + "</span></div></div>";
-      }
-      var btn = d.task_id
-        ? '<button type="button" class="btn sm accent" data-act="ws-surf-draft" data-id="' + escHtml(d.task_id) + '">' + escHtml(txt("Review & Approve", "Revisar y aprobar")) + "</button>"
-        : '<button type="button" class="btn sm accent" data-act="ws-surf-open" data-mode="browser">' + escHtml(txt("Open Browser", "Abrir navegador")) + "</button>";
-      return '<div class="rec-decision"><span>' + escHtml(d.message) + "</span>" + btn + "</div>";
-    }).join("");
 
     return '<div class="rec-plan">' +
-      '<div class="rec-plan-head"><strong>' + escHtml(pl.request) + '</strong><span class="tag ' + escHtml(pls.cls) + '">' + escHtml(pls.text) + "</span></div>" +
-      understood + clarHtml + warnsHtml +
-      (stepsHtml ? '<div class="rec-steps">' + stepsHtml + "</div>" : "") +
-      actionRow + summaryHtml + decisionsHtml +
+      '<div class="rec-plan-head"><span class="rec-req">' + escHtml(pl.request) + '</span><span class="tag ' + escHtml(pls.cls) + '">' + escHtml(pls.text) + "</span></div>" +
+      mainHtml + warnHtml + decisionsHtml + actionRow + detailsHtml +
       "</div>";
   }
 
   function render() {
-    var portrait = (root.HFAgents && root.HFAgents.sprite) ? root.HFAgents.sprite("nora", 3, 0, 13, st.submitting ? "working" : "idle") : "";
+    var portrait = (root.HFAgents && root.HFAgents.sprite) ? root.HFAgents.sprite("nora", 2, 0, 13, st.submitting ? "working" : "idle") : "";
     var active = getActivePlan();
     var chips = [
       txt("Apply to the 3 top opportunities", "Prepara las 3 mejores candidaturas"),
       txt("Why am I not getting interviews?", "¿Por qué no consigo entrevistas?"),
-      txt("Find better-paid remote jobs and compare them", "Busca ofertas remotas mejor pagadas y compáralas"),
-      txt("Prepare everything that needs my attention today", "Prepara todo lo que necesita mi atención hoy")
+      txt("Find better-paid remote jobs and compare them", "Busca ofertas remotas mejor pagadas y compáralas")
     ];
-    var chipsHtml = '<div class="chips" style="margin-top:10px"><span class="muted small">' + escHtml(txt("Examples, not limits. Say it in your own words:", "Ejemplos, no límites. Dilo con tus palabras:")) + "</span>" +
+    // Examples only while there is nothing on screen; they are examples, not limits.
+    var chipsHtml = active ? "" : '<div class="chips rec-chips"><span class="muted small">' + escHtml(txt("Examples, not limits:", "Ejemplos, no límites:")) + "</span>" +
       chips.map(function (c) {
         return '<button type="button" class="chip" data-act="rec-chip" data-q="' + escHtml(c) + '">' + escHtml(c) + "</button>";
       }).join("") + "</div>";
 
+    var seen = {};
+    var recent = st.plans.filter(function (p) {
+      var k = String(p.request || "").trim().toLowerCase();
+      if (seen[k]) return false;
+      seen[k] = true;
+      return true;
+    }).slice(0, 6);
     var histHtml = "";
-    if (st.plans.length > 1) {
-      histHtml = '<div style="margin-top:10px"><button type="button" class="btn sm quiet" data-act="rec-hist-toggle">' +
-        escHtml(st.showHistory ? txt("Hide recent requests", "Ocultar peticiones recientes") : txt("Recent requests (" + st.plans.length + ")", "Peticiones recientes (" + st.plans.length + ")")) + "</button>";
+    if (recent.length > 1) {
+      histHtml = '<div class="rec-hist"><button type="button" class="btn sm quiet" data-act="rec-hist-toggle">' +
+        escHtml(st.showHistory ? txt("Hide recent", "Ocultar recientes") : txt("Recent (" + recent.length + ")", "Recientes (" + recent.length + ")")) + "</button>";
       if (st.showHistory) {
-        var seen = {};
-        histHtml += '<div class="rec-hist-list">' + st.plans.filter(function (p) {
-          var k = String(p.request || "").trim().toLowerCase();
-          if (seen[k]) return false;
-          seen[k] = true;
-          return true;
-        }).map(function (p) {
+        histHtml += '<div class="rec-hist-list">' + recent.map(function (p) {
           return '<button type="button" class="btn sm quiet" data-act="rec-pick-plan" data-id="' + escHtml(p.id) + '">' +
-            escHtml(p.request.slice(0, 60)) + ' <span class="tag">' + escHtml(p.status) + "</span></button>";
+            escHtml(String(p.request || "").slice(0, 60)) + ' <span class="tag">' + escHtml(label(PLAN_LABEL, p.status).text) + "</span></button>";
         }).join("") + "</div>";
       }
       histHtml += "</div>";
     }
 
     return '<section class="card c12 rec-desk">' +
-      '<div class="rec-head">' +
-        '<div class="rec-id">' + (portrait ? '<span class="agent-px">' + portrait + "</span>" : "") +
-          '<div><h2>' + escHtml(txt("Reception · Nora", "Recepción · Nora")) + '</h2>' +
-          '<p class="muted small">' + escHtml(txt("Ask in plain language. Nora coordinates Scout, Milo, Iris, Echo, Piper, and the Agent Browser.", "Pide lo que necesites. Nora coordina a Scout, Milo, Iris, Echo, Piper y el Navegador.")) + "</p></div>" +
-        "</div>" +
-        '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
-          '<button type="button" class="btn sm ghost" data-act="ws-surf-open" data-mode="document">' + escHtml(txt("Open Documents", "Abrir documentos")) + "</button>" +
-          '<button type="button" class="btn sm ghost" data-act="ws-surf-open" data-mode="browser">' + escHtml(txt("Open Browser", "Abrir navegador")) + "</button>" +
-        "</div>" +
-      "</div>" +
       '<div class="rec-form">' +
-        '<input type="text" id="recInput" value="' + escHtml(st.draftInput) + '" placeholder="' + escHtml(active ? txt("Refine, redirect or ask a follow-up...", "Afina, redirige o pregunta algo más...") : txt("Tell Nora what you want done, in English or Spanish...", "Dile a Nora qué quieres conseguir, en español o inglés...")) + '">' +
-        '<button type="button" class="btn accent" data-act="rec-submit"' + (st.submitting ? " disabled" : "") + '>' + escHtml(st.submitting ? txt("Coordinating...", "Coordinando...") : txt("Ask Nora", "Pedir a Nora")) + "</button>" +
+        (portrait ? '<span class="agent-px rec-sprite" title="Nora">' + portrait + "</span>" : "") +
+        '<input type="text" id="recInput" aria-label="' + escHtml(txt("Ask Nora", "Pedir a Nora")) + '" value="' + escHtml(st.draftInput) + '" placeholder="' + escHtml(active ? txt("Nora: refine, redirect or ask a follow-up...", "Nora: afina, redirige o pregunta algo más...") : txt("Nora: tell me what you want done, in English or Spanish...", "Nora: dime qué quieres conseguir, en español o inglés...")) + '">' +
+        '<button type="button" class="btn accent" data-act="rec-submit"' + (st.submitting ? " disabled" : "") + '>' + escHtml(st.submitting ? txt("Working...", "Trabajando...") : txt("Ask", "Pedir")) + "</button>" +
       "</div>" +
-      '<label class="small muted" style="display:flex;gap:6px;align-items:center;margin-top:6px"><input type="checkbox" data-act="rec-plan-first"' + (st.planFirst ? " checked" : "") + '> ' + escHtml(txt("Show me the plan first, do not start", "Mostrar el plan primero, sin empezar")) + "</label>" +
-      (st.error ? '<p class="muted small" style="color:var(--red-ink);margin-top:6px">' + escHtml(st.error) + "</p>" : "") +
+      '<label class="small muted rec-planfirst"><input type="checkbox" data-act="rec-plan-first"' + (st.planFirst ? " checked" : "") + '> ' + escHtml(txt("Show me the plan first, do not start", "Mostrar el plan primero, sin empezar")) + "</label>" +
+      (st.error ? '<p class="muted small rec-warn">' + escHtml(txt("That did not go through. Try again in a moment.", "No se pudo enviar. Inténtalo de nuevo en un momento.")) + "</p>" : "") +
       chipsHtml +
       (active ? renderPlan(active) : "") +
       histHtml +

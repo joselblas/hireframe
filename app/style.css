@@ -890,3 +890,15 @@ body.no-agents .office-inspector { grid-column: 1 / -1; }
 .rec-table th, .rec-table td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
 .rec-step-blocked, .rec-step-error, .rec-step-unavailable { border-color: var(--red-ink); }
 .rec-step details { margin-top: 6px; }
+.rec-desk { gap: var(--s-2); }
+.rec-sprite { flex: none; }
+.rec-form { align-items: center; flex-wrap: nowrap; }
+.rec-planfirst { display: flex; gap: 6px; align-items: center; margin: 0; }
+.rec-chips { margin: 0; }
+.rec-req { font-weight: 600; }
+.rec-outcome { margin: 0; }
+.rec-warn { margin: 0; }
+.rec-attn { display: grid; gap: 4px; }
+.rec-decisions { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.rec-more > summary { cursor: pointer; }
+.rec-hist { margin: 0; }
