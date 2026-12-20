@@ -2,6 +2,17 @@
 
 All notable changes to hireframe. Dates are when the release commit was made. A version is only "published" once its GitHub Release exists with desktop builds; until then it is tagged in Git only.
 
+## 0.13.0 - Nora Reception coordinates the agents (2026-12-20)
+
+- **Natural-language coordination.** Reception interprets a request through your configured Smart Router model, then validates the result in code (unknown goals dropped, counts clamped). Without a model it falls back to an offline English and Spanish interpreter and says so. No paid provider is required or used silently.
+- **Multi-step planning.** "Apply to the 3 top opportunities" becomes a plan: rank by your gates and score, verify the listing is open, tailor the CV, open and fill the application form, update the tracker, present the result. Thresholds are never relaxed to reach the count; shortfalls and failed steps are reported as they are.
+- **Specialist delegation.** Steps reuse Scout, Milo, Agent Browser, Iris and the daily engine code instead of new copies. Steps whose prerequisites failed are marked blocked, not completed. A plan with nothing eligible ends as blocked with the reason.
+- **Conversational continuity.** Follow-ups work on the previous result: "show me the second one", "skip that company", "continue with the other two", "why did you rank this one first?".
+- **Human approval before submission.** Forms are filled for review only and Submit is never clicked. Prepared items are tracked as `ready to review` and wait in the review queue; Nora cannot approve them, only you can.
+- **Panel.** The clarification question is shown once, plans show what Nora understood and the status of each step, results render as review cards or a comparison, and there is a plan-first option.
+- **Fix.** Drafting a follow-up through Reception always failed with "Select an application"; it now passes the application correctly.
+- **Known limitations.** Tested with a mock model, a recording mock browser worker and render tests. Not validated with a real model, real Chromium through Nora, a real job site, or by eye in the app. Code signing and notarization are still not configured.
+
 ## 0.12.0 - One daily engine: resume, OS schedule, form preparation with human review (2026-12-20)
 
 - **One daily workflow.** `hireframe daily --engine` is the single path. New: `--resume [ID]` continues an interrupted or failed run, `--status` reports state, last run and next run, `--scheduled` is what the OS scheduler calls, `--prepare-forms` opens application pages, `--json` for scripts. The in-app routine "Autonomous daily workflow" calls the same engine, and the older discovery routines skip their search while it is enabled.
