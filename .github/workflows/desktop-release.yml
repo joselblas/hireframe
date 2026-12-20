@@ -7,7 +7,37 @@ on:
       - "v*"
 
 jobs:
+  # v0.14.0: the three build jobs each tried to create the draft release for the tag at the same time and
+  # produced duplicate drafts. The draft is now created once here, and the builds only upload into it.
+  create-release:
+    permissions:
+      contents: write
+    runs-on: ubuntu-22.04
+    outputs:
+      release_id: ${{ steps.draft.outputs.release_id }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Create the draft release once, or reuse the existing one
+        id: draft
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION="$(python3 -c 'import json; print(json.load(open("desktop/src-tauri/tauri.conf.json"))["version"])')"
+          TAG="v$VERSION"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ] && [ "${GITHUB_REF_NAME}" != "$TAG" ]; then
+            echo "Tag ${GITHUB_REF_NAME} does not match the app version $VERSION" >&2
+            exit 1
+          fi
+          ID="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq "[.[] | select(.tag_name==\"$TAG\")][0].id // empty")"
+          if [ -z "$ID" ]; then
+            ID="$(gh api "repos/$GITHUB_REPOSITORY/releases" -X POST -f tag_name="$TAG" -f name="Hireframe $TAG" \
+              -f body="Desktop builds for macOS, Windows, and Linux." -F draft=true -F prerelease=false --jq .id)"
+          fi
+          echo "release_id=$ID" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: create-release
     permissions:
       contents: write
     strategy:
@@ -59,11 +89,8 @@ jobs:
           # APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         with:
           projectPath: desktop
-          tagName: v__VERSION__
-          releaseName: "Hireframe v__VERSION__"
-          releaseBody: "Desktop builds for macOS, Windows, and Linux."
-          # Draft until the updater manifest job has assembled and validated latest.json.
-          releaseDraft: true
+          # Upload into the draft made by create-release. The builds never create a release themselves.
+          releaseId: ${{ needs.create-release.outputs.release_id }}
           # latest.json is built once by the updater-manifest job. Letting each matrix job
           # merge and upload it raced and dropped the Windows entry in v0.11.0.
           includeUpdaterJson: false
