@@ -23,6 +23,8 @@ jobs:
             args: ""
 
     runs-on: ${{ matrix.platform }}
+    # v0.11.1: the macOS job was cancelled after 15 minutes and left an incomplete draft. Fail loudly instead of hanging.
+    timeout-minutes: 60
 
     steps:
       - uses: actions/checkout@v4
