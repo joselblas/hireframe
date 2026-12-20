@@ -6,6 +6,7 @@ fn main() {
                 "check_for_updates",
                 "install_available_update",
                 "open_external_url",
+                "show_notification",
             ]),
         ),
     )

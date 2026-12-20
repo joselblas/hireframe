@@ -3,7 +3,7 @@
   "use strict";
 
   var st = {
-    tab: "routing", // routing | general | profile | providers | browser | automation | usage | privacy
+    tab: "routing", // routing | general | profile | providers | browser | automation | notifications | usage | privacy
     loaded: false,
     loading: false,
     status: null,
@@ -16,6 +16,7 @@
     privacy: null,
     controlCentre: null,
     scheduler: null,
+    notifications: null,
     simResult: null,
     simOpen: false,
     browserTestResult: null,
@@ -82,6 +83,7 @@
       fetchSection("privacy", "privacy"),
       fetchSection("controlCentre", "control-centre"),
       fetchSection("scheduler", "scheduler"),
+      fetchSection("notifications", "notifications/prefs"),
     ]).then(function (res) {
       if (res[0] !== null) st.status = res[0];
       if (res[1] !== null) st.profile = res[1];
@@ -93,6 +95,7 @@
       if (res[7] !== null) st.privacy = res[7];
       if (res[8] !== null) st.controlCentre = res[8];
       if (res[9] !== null) st.scheduler = res[9];
+      if (res[10] !== null) st.notifications = res[10];
       st.loaded = true;
       st.loading = false;
       var invR = tauriInvoke();
@@ -105,6 +108,32 @@
     });
   }
 
+  function renderNotifications() {
+    var n = st.notifications || { enabled: true, run_completed: true, new_opportunity: true, failure: true, action_required: true, background_banners: "important" };
+    function row(id, on, title, hint, dis) {
+      return '<label class="st-notif-row" style="display:flex;align-items:flex-start;gap:10px;margin:10px 0"><input id="' + id + '" type="checkbox" style="width:auto;margin-top:3px"' + (on ? " checked" : "") + (dis ? " disabled" : "") + '>' +
+        '<span><strong>' + esc(title) + '</strong><span class="muted small" style="display:block">' + esc(hint) + '</span></span></label>';
+    }
+    var off = !n.enabled;
+    var banner = n.background_banners || "important";
+    return '<section class="card"><div class="card-head"><h2>' + esc(txt("Notifications", "Notificaciones")) + '</h2>' +
+      '<p>' + esc(txt("At most one notification per daily run, with counts only: no company names, roles or CV content.", "Como máximo una notificación por ejecución diaria, solo con cifras: sin empresas, puestos ni contenido del CV.")) + '</p></div>' +
+      '<div class="st-body">' +
+      row("stNotifEnabled", n.enabled, txt("Notifications", "Notificaciones"), txt("Master switch. Off means Hireframe never notifies you.", "Interruptor general. Apagado, Hireframe nunca te notifica."), false) +
+      row("stNotifCompleted", n.run_completed, txt("Daily search finished", "Búsqueda diaria terminada"), txt("A short summary when the daily run completes.", "Un resumen breve cuando termina la ejecución diaria."), off) +
+      row("stNotifOpp", n.new_opportunity, txt("New opportunities", "Nuevas oportunidades"), txt("Only listings that meet your criteria. Used when the daily summary is off.", "Solo ofertas que cumplen tus criterios. Se usa cuando el resumen diario está apagado."), off) +
+      row("stNotifFail", n.failure, txt("Daily run failed", "Ejecución diaria fallida"), txt("What stopped and where to look.", "Qué se detuvo y dónde mirar."), off) +
+      row("stNotifAction", n.action_required, txt("Action required", "Acción necesaria"), txt("Only when a sign-in or check needs you.", "Solo cuando algo necesita que inicies sesión o pases una comprobación."), off) +
+      '<label style="display:grid;gap:4px;margin:14px 0"><span><strong>' + esc(txt("When Hireframe is closed", "Cuando Hireframe está cerrado")) + '</strong></span>' +
+      '<select id="stNotifBanner"' + (off ? " disabled" : "") + '>' +
+        '<option value="important"' + (banner === "important" ? " selected" : "") + '>' + esc(txt("System banner only for failures and actions needed", "Aviso del sistema solo para fallos y acciones necesarias")) + '</option>' +
+        '<option value="all"' + (banner === "all" ? " selected" : "") + '>' + esc(txt("System banner for every enabled notification", "Aviso del sistema para todas las notificaciones activas")) + '</option>' +
+        '<option value="off"' + (banner === "off" ? " selected" : "") + '>' + esc(txt("No system banners; show them when I open the app", "Sin avisos del sistema; mostrarlas al abrir la app")) + '</option>' +
+      '</select><span class="muted small">' + esc(txt("Scheduled runs follow these choices even when the window is closed. A run never opens a dialog.", "Las ejecuciones programadas siguen estas opciones aunque la ventana esté cerrada. Una ejecución nunca abre un diálogo.")) + '</span></label>' +
+      '<div class="fu-actions"><button type="button" class="btn sm accent" data-act="st-save-notifs">' + esc(txt("Save notifications", "Guardar notificaciones")) + '</button></div>' +
+      '</div></section>';
+  }
+
   function renderTabs() {
     var tabs = [
       ["routing", txt("Smart Routing", "Enrutado inteligente")],
@@ -113,6 +142,7 @@
       ["providers", txt("AI Providers", "Proveedores IA")],
       ["browser", txt("Browser & Agents", "Navegador y Agentes")],
       ["automation", txt("Automation", "Automatización")],
+      ["notifications", txt("Notifications", "Notificaciones")],
       ["usage", txt("Usage & Efficiency", "Uso y Eficiencia")],
       ["privacy", txt("Privacy & Security", "Privacidad y Seguridad")],
     ];
@@ -786,6 +816,7 @@
                st.tab === "providers" ? renderProviders() :
                st.tab === "browser" ? renderBrowserAgents() :
                st.tab === "automation" ? renderAutomation() :
+               st.tab === "notifications" ? renderNotifications() :
                st.tab === "usage" ? renderUsage() : renderPrivacy();
     return renderTabs() + errBanner + '<div class="st-body">' + body + '</div>';
   }
@@ -1060,6 +1091,19 @@
       }).then(function () {
         window.HireframeCtx.toast(txt("Automation settings saved.", "Ajustes de automatización guardados."));
         refreshAll();
+      });
+      return true;
+    }
+    if (act === "st-save-notifs") {
+      function chk(id) { var e = document.getElementById(id); return !!(e && e.checked); }
+      var bn = document.getElementById("stNotifBanner");
+      jsonPut("notifications/prefs", {
+        enabled: chk("stNotifEnabled"), run_completed: chk("stNotifCompleted"), new_opportunity: chk("stNotifOpp"),
+        failure: chk("stNotifFail"), action_required: chk("stNotifAction"), background_banners: bn ? bn.value : "important"
+      }).then(function (p) {
+        st.notifications = p;
+        window.HireframeCtx.toast(txt("Notification settings saved.", "Ajustes de notificaciones guardados."));
+        window.HireframeCtx.render();
       });
       return true;
     }

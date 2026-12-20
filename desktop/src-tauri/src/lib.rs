@@ -10,6 +10,7 @@ use tauri::menu::SubmenuBuilder;
 use tauri::menu::{Menu, MenuItem};
 use tauri::{webview::NewWindowResponse, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
+use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
 use tauri_plugin_updater::UpdaterExt;
 use url::Url;
@@ -473,6 +474,27 @@ fn open_external_url(window: tauri::WebviewWindow, app: tauri::AppHandle, url: S
         .map_err(|e| format!("Could not open link: {e}"))
 }
 
+/// Shows one native, non-modal notification attributed to Hireframe. The text comes from the local
+/// notifier (counts only). Length is capped so a page cannot use this as a general messaging channel.
+#[tauri::command]
+fn show_notification(window: tauri::WebviewWindow, app: tauri::AppHandle, title: String, body: String) -> Result<(), String> {
+    verify_command_origin(&window, &app)?;
+    let title: String = title.chars().take(80).collect();
+    let body: String = body.chars().take(200).collect();
+    let n = app.notification();
+    if n.permission_state().map_err(|e| e.to_string())? != tauri_plugin_notification::PermissionState::Granted {
+        let st = n.request_permission().map_err(|e| e.to_string())?;
+        if st != tauri_plugin_notification::PermissionState::Granted {
+            return Err("Notification permission was not granted.".to_string());
+        }
+    }
+    n.builder()
+        .title(title)
+        .body(body)
+        .show()
+        .map_err(|e| format!("Could not show notification: {e}"))
+}
+
 #[tauri::command]
 fn get_update_status(window: tauri::WebviewWindow, app: tauri::AppHandle) -> Result<UpdateStatusPayload, String> {
     verify_command_origin(&window, &app)?;
@@ -529,6 +551,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
         .manage(BackendState(Mutex::new(None)))
         .manage(BackendPort(AtomicU16::new(0)))
         .manage(UpdaterState::new(env!("CARGO_PKG_VERSION").to_string()))
@@ -536,7 +559,8 @@ pub fn run() {
             get_update_status,
             check_for_updates,
             install_available_update,
-            open_external_url
+            open_external_url,
+            show_notification
         ])
         .setup(|app| {
             let menu = Menu::default(app.handle())?;
@@ -801,7 +825,7 @@ mod tests {
     }
 
     #[test]
-    fn capability_allows_four_commands_on_loopback_origin_without_path() {
+    fn capability_allows_app_commands_on_loopback_origin_without_path() {
         let raw = include_str!("../capabilities/default.json");
         let cap: serde_json::Value = serde_json::from_str(raw).expect("valid default.json");
         let urls = cap["remote"]["urls"].as_array().expect("remote.urls array");
@@ -818,6 +842,7 @@ mod tests {
             "allow-check-for-updates",
             "allow-install-available-update",
             "allow-open-external-url",
+            "allow-show-notification",
         ] {
             assert!(perms.contains(&req), "missing permission {req}");
         }
