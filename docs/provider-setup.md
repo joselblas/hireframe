@@ -35,4 +35,4 @@ Rules it follows: no paid API model is selected, a subscription only counts afte
 
 ## Known debt
 
-- The release workflow's three matrix jobs race and can create duplicate draft releases (seen in v0.14.0). Not fixed here; tracked as separate work.
+- None recorded here. The release-workflow race seen in v0.14.0 was fixed in v0.15.0 (see `docs/release-process.md`).

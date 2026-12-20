@@ -67,7 +67,8 @@ The local build does not produce the published DMG or the updater artifacts. The
 
 The matrix builds no longer write `latest.json` (`includeUpdaterJson: false`), because concurrent uploads dropped the Windows entry in v0.11.0. The flow is:
 
-1. Tag `vX.Y.Z`. The three platform builds attach installers and `.sig` files to a **draft** release.
+0. A `create-release` job makes the draft release once (or reuses the existing one for the tag) and passes its id to the builds. Before v0.15.0 each build created it and they raced into duplicate drafts.
+1. Tag `vX.Y.Z`. The three platform builds attach installers and `.sig` files to that **draft** release by id.
 2. The `updater-manifest` job lists the release assets, builds `latest.json` from the real `.sig` files (`scripts/build_updater_manifest.py`) and validates it (`scripts/validate_updater_manifest.py --version X.Y.Z --assets assets.txt`): macOS Apple Silicon (both aliases), Windows x64 and Linux x86_64 must be present, URLs must point at release assets, signatures must be for that version.
 3. Only if validation passes does the job upload `latest.json` and publish the release as latest.
 
