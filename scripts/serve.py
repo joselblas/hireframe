@@ -348,7 +348,7 @@ class Handler(BaseHTTPRequestHandler):
                 "automation_level": auto["level"],
                 "paused": auto["paused"],
                 "active_tasks_count": automation.TASKS.active_count(),
-                "scheduler_status": hireframe.schedule_status(),
+                "scheduler_status": hireframe.schedule_status(data),
                 "secret_storage": secrets_store.storage_info(),
                 "browsers": hireframe.browsers(),
                 "default_provider": dp,
@@ -418,7 +418,7 @@ class Handler(BaseHTTPRequestHandler):
                 out["levels"] = automation.AUTOMATION_LEVELS
                 out["configurable_actions"] = list(automation.CONFIGURABLE_ACTIONS)
                 out["locked_actions"] = list(automation.LOCKED_APPROVAL_ACTIONS)
-                out["scheduler_status"] = hireframe.schedule_status()
+                out["scheduler_status"] = hireframe.schedule_status(data)
                 return self.send_json(200, out)
             if method == "PUT":
                 body = self.read_json()
@@ -433,8 +433,8 @@ class Handler(BaseHTTPRequestHandler):
                     if body["schedule_action"] == "install":
                         out["schedule_result"] = hireframe.schedule_install(cfg, data)
                     elif body["schedule_action"] == "remove":
-                        out["schedule_result"] = hireframe.schedule_remove()
-                out["scheduler_status"] = hireframe.schedule_status()
+                        out["schedule_result"] = hireframe.schedule_remove(data)
+                out["scheduler_status"] = hireframe.schedule_status(data)
                 return self.send_json(200, out)
             return self.send(405, "Method not allowed")
 

@@ -199,7 +199,7 @@ def get_workspace_state(data_dir):
             "explicitly_configured": auto_explicit,
             "level": auto.get("level", 2),
             "paused": bool(auto.get("paused", False)),
-            "scheduler": hireframe.schedule_status(),
+            "scheduler": hireframe.schedule_status(data_dir),
         },
         "telemetry": {
             "status": tel_status,

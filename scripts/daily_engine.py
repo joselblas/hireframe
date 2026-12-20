@@ -18,6 +18,7 @@ import contextlib
 import io
 import json
 import os
+import socket
 import tempfile
 import threading
 import uuid
@@ -48,8 +49,18 @@ STAGES = (
     "record_and_notify",
 )
 
+
+class EngineBusy(RuntimeError):
+    """Another daily engine run already holds this workspace."""
+
+
 _RUN_LOCK = threading.Lock()
 _ACTIVE_DATA_DIRS = set()
+
+
+# Tracker statuses the engine may move to "shortlisted". Anything else was set by a
+# person (applied, interview, offer, closed...) and is never overwritten.
+_ENGINE_MAY_OVERWRITE = {"", "new", "found", "low-fit", "shortlisted", "ready to review"}
 
 
 def _tracker_cmd(data_dir, action, company, role, **fields):
@@ -159,10 +170,14 @@ def _new_run(run_id, trigger, options):
             "generated_cvs": [],
             "prepared_forms": [],
             "report_path": "",
+            "rejected": [],
             "tracker_added": 0,
             "notification_sent": False,
         },
         "error": "",
+        "warnings": [],
+        "outcome": "",
+        "pid": os.getpid(),
     }
 
 
@@ -220,7 +235,16 @@ def _stage_discover(data_dir, run_obj, mock_sources=None, mock_candidates=None):
     # dedup, gates, scoring, usage accounting, tracker writes and candidates.csv with the
     # legacy daily run instead of maintaining a competing fetch pipeline.
     cfg = hfcore.settings(data_dir, hfcore.read_config())
+    before = {(hfcore.norm(r.get("company") or ""), hfcore.norm(r.get("role") or "")) for r in hfcore.read_csv(data_dir / "tracker.csv")}
     res = scout_feeds.run(data_dir, cfg)
+    # Listings scout stopped at a gate are already in the tracker; surface them (with the
+    # quoted reason) in this run's rejected list so the report and dashboard show them.
+    run_obj["artifacts"]["scout_gated"] = [
+        {"company": r.get("company") or "", "role": r.get("role") or "", "url": r.get("url") or "", "source": r.get("source") or "",
+         "reason": r.get("gate_result") or "", "stage": "discover", "tracker_status": "gated"}
+        for r in hfcore.read_csv(data_dir / "tracker.csv")
+        if (r.get("status") or "") == "gated" and (hfcore.norm(r.get("company") or ""), hfcore.norm(r.get("role") or "")) not in before
+    ]
     if res.get("error"):
         run_obj["artifacts"]["sources_checked"] = []
         run_obj["artifacts"]["candidates_raw"] = []
@@ -242,8 +266,17 @@ def _stage_verify_filter(data_dir, run_obj):
     batch_pairs = set()
 
     verified = []
+    rejected = []
     skipped_dups = 0
     gated_out = 0
+
+    def _reject(job, reason, stage="verify_filter"):
+        rejected.append({
+            "company": (job.get("company") or "").strip(), "role": (job.get("role") or "").strip(),
+            "url": job.get("url") or "", "source": job.get("source") or "",
+            "reason": reason, "stage": stage, "tracker_status": "gated",
+        })
+
     for j in raw_jobs:
         co = (j.get("company") or "").strip()
         ro = (j.get("role") or "").strip()
@@ -251,6 +284,7 @@ def _stage_verify_filter(data_dir, run_obj):
         pair = (hfcore.norm(co), hfcore.norm(ro))
         if hfcore.norm(co) in never_apply:
             gated_out += 1
+            _reject(j, "company is on the never-apply list")
             continue
         if (url_norm and url_norm in batch_urls) or (pair[0] and pair in batch_pairs):
             skipped_dups += 1
@@ -267,6 +301,7 @@ def _stage_verify_filter(data_dir, run_obj):
             gate_res = scout_feeds.gate(j, prof)
         if str(gate_res).startswith("fail"):
             gated_out += 1
+            _reject(j, str(gate_res))
             continue
         item = dict(j)
         item["gate_result"] = gate_res
@@ -278,7 +313,21 @@ def _stage_verify_filter(data_dir, run_obj):
         }
         verified.append(item)
     run_obj["artifacts"]["verified_candidates"] = verified
+    run_obj["artifacts"]["rejected"] = list(run_obj["artifacts"].get("scout_gated") or []) + rejected
     return "%d verified (%d duplicate(s) skipped, %d gated)" % (len(verified), skipped_dups, gated_out)
+
+
+def _uncertainties(job):
+    """What the posting did not settle. Shown next to the recommendation, never hidden."""
+    out = []
+    gate = str(job.get("gate_result") or "")
+    if gate.startswith("unclear"):
+        out.append(gate)
+    if not (job.get("location") or "").strip():
+        out.append("location not stated in the listing")
+    if not (job.get("salary") or "").strip() and "salary" not in (job.get("text") or "").lower():
+        out.append("salary not stated")
+    return out
 
 
 def _stage_fit_assessment(data_dir, run_obj):
@@ -289,6 +338,7 @@ def _stage_fit_assessment(data_dir, run_obj):
     max_apps = int(cons.get("max_daily_applications") or 5)
 
     qualified = []
+    run_obj["artifacts"]["rejected"] = [r for r in run_obj["artifacts"].get("rejected") or [] if r.get("stage") != "fit_assessment"]
     for j in verified:
         # Scores were already produced (and usage-accounted) by scout_feeds during
         # discovery; reuse them instead of re-scoring through the model here.
@@ -305,10 +355,25 @@ def _stage_fit_assessment(data_dir, run_obj):
             "gap": j.get("gap") or "",
             "skills_missing": j.get("skills_missing") or "",
             "hooks_matched": [h["id"] for h in hooks],
+            "uncertainties": _uncertainties(j),
         }
         if s >= min_score:
             qualified.append(entry)
+        else:
+            run_obj["artifacts"].setdefault("rejected", []).append({
+                "company": (j.get("company") or "").strip(), "role": (j.get("role") or "").strip(),
+                "url": j.get("url") or "", "source": j.get("source") or "",
+                "reason": "score %.1f below threshold %.1f" % (s, min_score), "stage": "fit_assessment",
+                "tracker_status": "low-fit",
+            })
     qualified.sort(key=lambda x: -float(x.get("score") or 0))
+    for j in qualified[max_apps:]:
+        run_obj["artifacts"].setdefault("rejected", []).append({
+            "company": (j.get("company") or "").strip(), "role": (j.get("role") or "").strip(),
+            "url": j.get("url") or "", "source": j.get("source") or "",
+            "reason": "over the daily limit of %d (score %.1f)" % (max_apps, float(j.get("score") or 0)),
+            "stage": "fit_assessment", "tracker_status": "new",
+        })
     qualified = qualified[:max_apps]
     run_obj["artifacts"]["qualified_jobs"] = qualified
     return "%d qualified job(s) (threshold %.1f)" % (len(qualified), min_score)
@@ -453,10 +518,19 @@ def _stage_record_and_notify(data_dir, run_obj, opts):
     # duplicate handling). Never write tracker.csv rows directly here.
     added = 0
     updated = 0
+    protected = 0
+    tracker_rows = hfcore.read_csv(data_dir / "tracker.csv")
+    row_status = {(hfcore.norm(r.get("company") or ""), hfcore.norm(r.get("role") or "")): (r.get("status") or "").strip().lower()
+                  for r in tracker_rows}
     for idx, j in enumerate(qualified):
         company = (j.get("company") or "").strip()
         role = (j.get("role") or "").strip()
         if not company or not role:
+            continue
+        cur = row_status.get((hfcore.norm(company), hfcore.norm(role)))
+        if cur is not None and cur not in _ENGINE_MAY_OVERWRITE:
+            # The person already moved this listing on (applied, interview, closed...).
+            protected += 1
             continue
         cv_e = cvs[idx] if idx < len(cvs) else {}
         cv_rel = cv_e.get("docx_path") or cv_e.get("md_path") or ""
@@ -478,6 +552,27 @@ def _stage_record_and_notify(data_dir, run_obj, opts):
                                 date_found=date.today().isoformat(), **fields)
             if res2.get("ok"):
                 added += 1
+
+    # Rejected / unshortlisted listings must not vanish: make sure each one has a row
+    # (with its reason) in the canonical tracker. Rows scout already wrote are left alone.
+    rej_logged = 0
+    existing = hfcore.read_csv(data_dir / "tracker.csv")
+    known_urls = {cache_store.normalize_url(r.get("url") or "") for r in existing if r.get("url")}
+    known_pairs = {(hfcore.norm(r.get("company") or ""), hfcore.norm(r.get("role") or "")) for r in existing}
+    for r in run_obj["artifacts"].get("rejected") or []:
+        co, ro = r.get("company") or "", r.get("role") or ""
+        if not co or not ro:
+            continue
+        if (hfcore.norm(co), hfcore.norm(ro)) in known_pairs or (r.get("url") and cache_store.normalize_url(r["url"]) in known_urls):
+            continue
+        res = _tracker_cmd(data_dir, "add", co, ro, status=r.get("tracker_status") or "gated",
+                           source=r.get("source") or "daily-engine", url=r.get("url") or "",
+                           date_found=date.today().isoformat(), gate_result=r.get("reason") or "",
+                           notes="rejected at %s: %s" % (r.get("stage"), r.get("reason")))
+        if res.get("ok"):
+            rej_logged += 1
+            known_pairs.add((hfcore.norm(co), hfcore.norm(ro)))
+    run_obj["artifacts"]["rejected_logged"] = rej_logged
 
     # shortlist.csv is a derived output; write it directly with CV paths.
     sl_rows = []
@@ -556,6 +651,7 @@ def _stage_record_and_notify(data_dir, run_obj, opts):
         notified = True
 
     run_obj["artifacts"]["report_path"] = rep_rel
+    run_obj["artifacts"]["tracker_protected"] = protected
     run_obj["artifacts"]["tracker_added"] = added
     run_obj["artifacts"]["tracker_updated"] = updated
     run_obj["artifacts"]["notification_sent"] = notified
@@ -564,12 +660,36 @@ def _stage_record_and_notify(data_dir, run_obj, opts):
     return "Recorded %d tracker row(s) (%d updated, %d added) and wrote %s" % (updated + added, updated, added, rep_rel)
 
 
+def _collect_warnings(run_obj):
+    """Partial-success reporting: things that did not fail the run but need attention."""
+    a = run_obj["artifacts"]
+    out = []
+    for src in a.get("sources_checked") or []:
+        if src.get("status") not in (None, "ok"):
+            why = "login wall" if src.get("login_wall") else ("rate limited" if src.get("rate_limited") else (src.get("error") or src.get("status")))
+            out.append("source %s: %s" % (src.get("name"), why))
+    for e in a.get("scout_errors") or []:
+        out.append("discovery: %s" % e)
+    for g in a.get("generated_cvs") or []:
+        if not g.get("ok"):
+            out.append("CV for %s / %s not generated: %s" % (g.get("company"), g.get("role"), g.get("error") or "; ".join(g.get("fact_errors") or []) or "failed"))
+    fp = (run_obj["stages"].get("form_preparation") or {}).get("summary") or ""
+    if fp.startswith("Blocked"):
+        out.append("form preparation: " + fp)
+    for f in a.get("prepared_forms") or []:
+        if f.get("fields_needing_user"):
+            out.append("%s: %d field(s) need you" % (f.get("company"), len(f["fields_needing_user"])))
+    return out
+
+
 def _execute_from_stage(data_dir, run_obj, mock_sources=None, mock_candidates=None, stop_after_stage=None):
     opts = run_obj.get("options") or {}
+    run_obj["pid"] = os.getpid()
     for st_name in STAGES:
         if run_obj["stages"][st_name]["status"] == "completed":
             continue
         run_obj["stages"][st_name]["status"] = "running"
+        run_obj["stages"][st_name]["started_at"] = _now()
         _save_run(data_dir, run_obj)
         try:
             if st_name == "preflight":
@@ -590,6 +710,7 @@ def _execute_from_stage(data_dir, run_obj, mock_sources=None, mock_candidates=No
                 summary = "Done"
             run_obj["stages"][st_name]["status"] = "completed"
             run_obj["stages"][st_name]["summary"] = summary
+            run_obj["stages"][st_name]["finished_at"] = _now()
             _save_run(data_dir, run_obj)
             if stop_after_stage == st_name:
                 run_obj["status"] = "interrupted"
@@ -600,36 +721,46 @@ def _execute_from_stage(data_dir, run_obj, mock_sources=None, mock_candidates=No
             run_obj["stages"][st_name]["error"] = str(e)[:240]
             run_obj["status"] = "failed"
             run_obj["error"] = str(e)[:240]
+            run_obj["outcome"] = "failed"
+            browser_runtime.BROWSER.stop_all()
             return _save_run(data_dir, run_obj)
 
     run_obj["status"] = "completed"
     run_obj["completed_at"] = _now()
+    run_obj["warnings"] = _collect_warnings(run_obj)
+    run_obj["outcome"] = "completed_with_warnings" if run_obj["warnings"] else "completed"
     return _save_run(data_dir, run_obj)
 
 
-def run_daily(data_dir, trigger="user", options=None, mock_sources=None, mock_candidates=None, stop_after_stage=None, run_id=None):
+@contextlib.contextmanager
+def _exclusive(data_dir):
+    """Hold the workspace's engine slot (thread guard + cross-process lock) or raise
+    EngineBusy at once. Never waits, so a scheduled run cannot pile up behind a manual one."""
     data_dir = Path(data_dir)
     key = str(data_dir.resolve())
     with _RUN_LOCK:
         if key in _ACTIVE_DATA_DIRS:
-            raise RuntimeError("A daily engine run is already active for this workspace.")
+            raise EngineBusy("A daily engine run is already active for this workspace.")
         _ACTIVE_DATA_DIRS.add(key)
     try:
-        # Cross-process serialization: a second process on the same workspace blocks
-        # here until the first finishes, so two runs never execute at once.
-        with hfcore.locked_file(_engine_lock(data_dir)):
-            run_obj = _new_run(run_id, trigger, options)
-            _save_run(data_dir, run_obj)
-            return _execute_from_stage(
-                data_dir,
-                run_obj,
-                mock_sources=mock_sources,
-                mock_candidates=mock_candidates,
-                stop_after_stage=stop_after_stage,
-            )
+        with hfcore.try_locked_file(_engine_lock(data_dir)) as got:
+            if not got:
+                raise EngineBusy("A daily engine run is already active for this workspace (another process).")
+            yield
     finally:
         with _RUN_LOCK:
             _ACTIVE_DATA_DIRS.discard(key)
+
+
+def run_daily(data_dir, trigger="user", options=None, mock_sources=None, mock_candidates=None, stop_after_stage=None, run_id=None):
+    data_dir = Path(data_dir)
+    with _exclusive(data_dir):
+        _recover_stale_unlocked(data_dir)
+        run_obj = _new_run(run_id, trigger, options)
+        _save_run(data_dir, run_obj)
+        return _execute_from_stage(
+            data_dir, run_obj, mock_sources=mock_sources, mock_candidates=mock_candidates, stop_after_stage=stop_after_stage,
+        )
 
 
 def resume_run(data_dir, run_id, mock_sources=None, mock_candidates=None):
@@ -637,17 +768,184 @@ def resume_run(data_dir, run_id, mock_sources=None, mock_candidates=None):
     run_obj = get_run(data_dir, run_id)
     if not run_obj:
         raise LookupError("Daily run not found: %s" % run_id)
-    key = str(data_dir.resolve())
-    with _RUN_LOCK:
-        if key in _ACTIVE_DATA_DIRS:
-            raise RuntimeError("A daily engine run is already active for this workspace.")
-        _ACTIVE_DATA_DIRS.add(key)
+    if run_obj.get("status") == "completed":
+        raise ValueError("Daily run %s is already completed; nothing to resume." % run_id)
+    with _exclusive(data_dir):
+        run_obj["status"] = "running"
+        run_obj["error"] = ""
+        run_obj["outcome"] = ""
+        run_obj.setdefault("resumed", []).append(_now())
+        _save_run(data_dir, run_obj)
+        return _execute_from_stage(data_dir, run_obj, mock_sources=mock_sources, mock_candidates=mock_candidates)
+
+
+# ---------------------------------------------------------------- recovery and status
+def _recover_stale_unlocked(data_dir):
+    """Call only while holding the engine slot: any run still marked running/stage running
+    belongs to a process that died. Mark it interrupted so it can be resumed."""
+    fixed = []
+    for r in list_runs(data_dir, limit=50):
+        if r.get("status") != "running":
+            continue
+        r["status"] = "interrupted"
+        r["error"] = "Process ended before the run finished (crash, power loss or kill)."
+        r["outcome"] = "interrupted"
+        for st in r["stages"].values():
+            if st.get("status") == "running":
+                st["status"] = "pending"
+        _save_run(data_dir, r)
+        fixed.append(r["id"])
+    return fixed
+
+
+def recover_stale(data_dir):
+    """Public: repair crashed runs when nobody is running; no-op when a run is live."""
     try:
-        with hfcore.locked_file(_engine_lock(data_dir)):
-            run_obj["status"] = "running"
-            run_obj["error"] = ""
-            _save_run(data_dir, run_obj)
-            return _execute_from_stage(data_dir, run_obj, mock_sources=mock_sources, mock_candidates=mock_candidates)
-    finally:
-        with _RUN_LOCK:
-            _ACTIVE_DATA_DIRS.discard(key)
+        with _exclusive(data_dir):
+            return _recover_stale_unlocked(data_dir)
+    except EngineBusy:
+        return []
+
+
+def latest_resumable(data_dir, today_only=False):
+    for r in list_runs(data_dir, limit=50):
+        if r.get("status") in ("interrupted", "failed"):
+            if today_only and not (r.get("created_at") or "").startswith(date.today().isoformat()):
+                continue
+            return r
+        if r.get("status") == "completed":
+            # Newer completed run supersedes older interrupted ones.
+            return None
+    return None
+
+
+def _funnel(run_obj):
+    a = run_obj.get("artifacts") or {}
+    cvs = [c for c in (a.get("generated_cvs") or []) if c.get("ok")]
+    return {
+        "discovered": len(a.get("candidates_raw") or []) + len(a.get("scout_gated") or []),
+        "evaluated": len(a.get("verified_candidates") or []),
+        "shortlisted": len(a.get("qualified_jobs") or []),
+        "prepared": len(cvs),
+        "ready_for_review": len([f for f in (a.get("prepared_forms") or []) if f.get("status") == "ready_for_user_review"]),
+        "rejected": len(a.get("rejected") or []),
+        # The engine never reviews or submits. These are owned by the person.
+        "reviewed": 0,
+        "submitted": 0,
+    }
+
+
+def summarize_run(run_obj):
+    if not run_obj:
+        return None
+    stages = run_obj.get("stages") or {}
+    done = [n for n in STAGES if (stages.get(n) or {}).get("status") == "completed"]
+    cur = next((n for n in STAGES if (stages.get(n) or {}).get("status") in ("running", "failed")), "")
+    a = run_obj.get("artifacts") or {}
+    return {
+        "id": run_obj.get("id"), "trigger": run_obj.get("trigger"), "status": run_obj.get("status"),
+        "outcome": run_obj.get("outcome") or run_obj.get("status"),
+        "created_at": run_obj.get("created_at"), "updated_at": run_obj.get("updated_at"),
+        "completed_at": run_obj.get("completed_at"), "error": run_obj.get("error") or "",
+        "warnings": run_obj.get("warnings") or [],
+        "progress": {"done": len(done), "total": len(STAGES), "current": cur, "stages": {
+            n: {"status": (stages.get(n) or {}).get("status"), "summary": (stages.get(n) or {}).get("summary") or "",
+                "error": (stages.get(n) or {}).get("error") or ""} for n in STAGES}},
+        "funnel": _funnel(run_obj),
+        "sources": a.get("sources_checked") or [],
+        "shortlist": [{"company": j.get("company"), "role": j.get("role"), "score": j.get("score"), "url": j.get("url"),
+                       "source": j.get("source"), "gate_result": j.get("gate_result"),
+                       "evidence": (j.get("assessment") or {}).get("match") or ""} for j in (a.get("qualified_jobs") or [])],
+        "rejected": a.get("rejected") or [],
+        "cvs": [{"company": c.get("company"), "role": c.get("role"), "ok": bool(c.get("ok")),
+                 "path": c.get("docx_path") or c.get("md_path") or "", "pdf": c.get("pdf_path") or "",
+                 "error": c.get("error") or "; ".join(c.get("fact_errors") or [])} for c in (a.get("generated_cvs") or [])],
+        "prepared_forms": a.get("prepared_forms") or [],
+        "report_path": a.get("report_path") or "",
+        "resumable": run_obj.get("status") in ("interrupted", "failed"),
+        "resumed": run_obj.get("resumed") or [],
+    }
+
+
+def engine_status(data_dir, next_run=None, history=10):
+    """Everything the dashboard and `hireframe daily --status` need, in one honest payload."""
+    data_dir = Path(data_dir)
+    recover_stale(data_dir)
+    runs = list_runs(data_dir, limit=max(history, 20))
+    busy = False
+    try:
+        with _exclusive(data_dir):
+            pass
+    except EngineBusy:
+        busy = True
+    live = next((r for r in runs if r.get("status") == "running"), None) if busy else None
+    last = next((r for r in runs if r.get("status") in ("completed", "failed", "interrupted")), None)
+    resumable = latest_resumable(data_dir)
+    state = "running" if busy else ("needs_attention" if resumable else "idle")
+    return {
+        "state": state,
+        "current": summarize_run(live),
+        "last_run": summarize_run(last),
+        "resumable_run_id": resumable["id"] if resumable else "",
+        "next_run": next_run or "",
+        "history": [{"id": r["id"], "trigger": r.get("trigger"), "status": r.get("status"), "outcome": r.get("outcome") or r.get("status"),
+                     "created_at": r.get("created_at"), "completed_at": r.get("completed_at"),
+                     "funnel": _funnel(r), "error": r.get("error") or ""} for r in runs[:history]],
+        "boundaries": {
+            "autonomous": ["discover", "filter", "score", "prepare CVs", "organise tracker", "prepare forms"],
+            "needs_your_approval": ["submit any application", "accept legal declarations", "answer judgement questions",
+                                    "send messages", "create accounts"],
+        },
+    }
+
+
+# ---------------------------------------------------------------- scheduled entry point
+def network_available(timeout=3.0):
+    forced = os.environ.get("HIREFRAME_ASSUME_ONLINE")  # test hook: "1" online, "0" offline
+    if forced in ("0", "1"):
+        return forced == "1"
+    for host in (("1.1.1.1", 53), ("8.8.8.8", 53)):
+        try:
+            with socket.create_connection(host, timeout=timeout):
+                return True
+        except OSError:
+            continue
+    return False
+
+
+def _event(data_dir, kind, detail):
+    p = _runs_dir(data_dir) / "schedule-events.jsonl"
+    p.parent.mkdir(parents=True, exist_ok=True)
+    with hfcore.locked_file(p):
+        with open(p, "a", encoding="utf-8") as f:
+            f.write(json.dumps({"at": _now(), "event": kind, "detail": detail}, ensure_ascii=False) + "\n")
+    hfcore.log(data_dir, "scheduler", "scheduled daily run: " + kind, detail[:200])
+
+
+def run_scheduled(data_dir, options=None, online_check=None):
+    """What the OS scheduler calls. Same engine as a manual run, plus the rules a
+    unattended job needs: no overlap, no repeat after a good run today, resume
+    today's interrupted run, and wait for the network instead of failing."""
+    data_dir = Path(data_dir)
+    online_check = online_check or network_available
+    today = date.today().isoformat()
+    for r in list_runs(data_dir, limit=20):
+        if r.get("status") == "completed" and (r.get("created_at") or "").startswith(today):
+            _event(data_dir, "skipped", "run %s already completed today" % r["id"])
+            return {"status": "skipped", "reason": "already_done_today", "run_id": r["id"]}
+    recover_stale(data_dir)
+    if not online_check():
+        _event(data_dir, "deferred", "no network connection; will run at the next trigger")
+        return {"status": "deferred", "reason": "offline"}
+    try:
+        res_run = latest_resumable(data_dir, today_only=True)
+        if res_run:
+            _event(data_dir, "resuming", res_run["id"])
+            res = resume_run(data_dir, res_run["id"])
+        else:
+            res = run_daily(data_dir, trigger="scheduled", options=options)
+    except EngineBusy as e:
+        _event(data_dir, "skipped", "overlap: " + str(e))
+        return {"status": "skipped", "reason": "already_running"}
+    _event(data_dir, res.get("outcome") or res.get("status"), "run %s" % res.get("id"))
+    return res

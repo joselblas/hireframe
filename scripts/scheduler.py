@@ -17,6 +17,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 import automation
+import daily_engine
 import hfcore
 import hireframe
 import recipes
@@ -100,6 +101,24 @@ def compute_next_run(schedule, time_str, now=None):
 
 def _default_routines(now=None):
     return [
+        {
+            "id": "autonomous-daily",
+            "name": {"en": "Autonomous daily workflow", "es": "Flujo diario autónomo"},
+            "description": {
+                "en": "Run the full 7-stage daily workflow (preflight, discover, verify, fit, CV generation, form prep, report).",
+                "es": "Ejecuta el flujo diario de 7 etapas (verificación, búsqueda, filtros, encaje, CV, formularios e informe).",
+            },
+            "enabled": False,
+            "schedule": "daily",
+            "time": "08:00",
+            "steps": ["autonomous_daily"],
+            "allow_cli_agents": False,
+            "allow_browser": True,
+            "next_run_at": "",
+            "last_run_at": "",
+            "last_status": "never",
+            "last_error": "",
+        },
         {
             "id": "daily-discovery",
             "name": {"en": "Daily discovery", "es": "Búsqueda diaria"},
@@ -214,6 +233,27 @@ def save_routine(data_dir, payload):
 
 def _execute_step(data_dir, routine, step, trigger, auto):
     perms = auto.get("permissions") or {}
+    if step in ("daily_scout", "prepare_top_drafts") and routine.get("id") != "autonomous-daily":
+        # One daily workflow: when the canonical engine routine is on, the older
+        # discovery steps must not run a second, competing search.
+        eng = next((x for x in load_scheduler(data_dir)["routines"] if x.get("id") == "autonomous-daily"), None)
+        if eng and eng.get("enabled"):
+            return {"step": step, "status": "skipped", "error": "superseded by the autonomous-daily routine"}
+    if step == "autonomous_daily":
+        opts = {"prepare_forms": bool(routine.get("allow_browser"))}
+        try:
+            # Same canonical engine as `hireframe daily --engine`. Unattended triggers go through
+            # run_scheduled so the in-app timer and the OS scheduler can never double-run a day.
+            res = daily_engine.run_scheduled(data_dir, options=opts) if trigger == "scheduled" else daily_engine.run_daily(data_dir, trigger=trigger, options=opts)
+        except daily_engine.EngineBusy as e:
+            return {"step": step, "status": "skipped", "error": str(e)}
+        if res.get("status") in ("skipped", "deferred"):
+            return {"step": step, "status": "skipped", "error": res.get("reason") or res["status"], "run_id": res.get("run_id", "")}
+        if res.get("status") != "completed":
+            return {"step": step, "status": "error", "error": res.get("error") or res.get("status"), "run_id": res.get("id")}
+        return {"step": step, "status": "completed", "run_id": res.get("id"), "outcome": res.get("outcome"),
+                "summary": res["stages"]["record_and_notify"].get("summary", "")}
+
     if step == "daily_scout":
         perm = perms.get("search_jobs", "ask")
         if perm == "disabled":
@@ -486,11 +526,12 @@ def get_status(data_dir):
     auto = automation.load_automation(data_dir)
     return {
         "in_app_scheduler": "running" if DAEMON.is_running() else "stopped",
+        "timezone": time.tzname[0] if time.tzname else "UTC",
         "in_app_note": (
             "Runs enabled routines automatically while Hireframe is open. "
             "When Hireframe is closed, unattended runs require the OS scheduler."
         ),
-        "os_scheduler": hireframe.schedule_status(),
+        "os_scheduler": hireframe.schedule_status(data_dir),
         "paused": bool(auto.get("paused", False)),
         "routines": data.get("routines") or [],
         "history": (data.get("history") or [])[:40],

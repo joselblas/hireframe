@@ -231,6 +231,53 @@ def locked_file(path):
 
 
 @contextlib.contextmanager
+def try_locked_file(path):
+    """Non-blocking variant of locked_file: yields True when the lock was taken,
+    False when another process or thread already holds it. Never waits."""
+    lp = _lock_path(path)
+    lp.parent.mkdir(parents=True, exist_ok=True)
+    key, tlock = _thread_lock_for(lp)
+    if not tlock.acquire(blocking=False):
+        yield False
+        return
+    f = None
+    got = False
+    try:
+        if _THREAD_LOCK_DEPTHS.get(key, 0) > 0:
+            # Re-entrant use from the thread that already holds it.
+            yield True
+            return
+        f = open(lp, "a+b")
+        try:
+            if fcntl is not None:
+                fcntl.flock(f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                got = True
+            elif msvcrt is not None:
+                f.seek(0, os.SEEK_END)
+                if f.tell() == 0:
+                    f.write(b"0")
+                    f.flush()
+                f.seek(0)
+                msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+                got = True
+        except OSError:
+            got = False
+        if not got:
+            yield False
+            return
+        _THREAD_LOCK_DEPTHS[key] = 1
+        try:
+            yield True
+        finally:
+            _THREAD_LOCK_DEPTHS[key] = 0
+            _release_os_lock(f)
+    finally:
+        if f is not None:
+            f.close()
+        tlock.release()
+
+
+@contextlib.contextmanager
 def locked_files(paths):
     """Acquire locks for multiple files in deterministic sorted path order."""
     seen = {}

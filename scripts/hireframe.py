@@ -32,6 +32,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import cache_store  # noqa: E402
+import os_scheduler  # noqa: E402
 import hfcore  # noqa: E402
 import llm  # noqa: E402
 import perspective  # noqa: E402
@@ -289,84 +290,39 @@ def _hm(cfg):
         return 8, 30
 
 
-def schedule_install(cfg, data):
-    h, m = _hm(cfg)
-    script = str(REPO / "scripts" / "hireframe.py")
-    logf = str(data / "logs" / "daily.log")
-    if SYSTEM == "Darwin":
-        p = Path.home() / "Library" / "LaunchAgents" / (LABEL + ".plist")
-        p.parent.mkdir(parents=True, exist_ok=True)
-        path_env = os.pathsep.join([str(Path.home() / ".local" / "bin"), "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"])
-        p.write_text("""<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0"><dict>
-  <key>Label</key><string>%s</string>
-  <key>ProgramArguments</key><array><string>%s</string><string>%s</string><string>daily</string></array>
-  <key>StartCalendarInterval</key><dict><key>Hour</key><integer>%d</integer><key>Minute</key><integer>%d</integer></dict>
-  <key>EnvironmentVariables</key><dict><key>PATH</key><string>%s</string></dict>
-  <key>StandardOutPath</key><string>%s</string><key>StandardErrorPath</key><string>%s</string>
-</dict></plist>
-""" % (LABEL, PY, script, h, m, path_env, logf, logf), encoding="utf-8")
-        uid = str(os.getuid())
-        subprocess.run(["launchctl", "bootout", "gui/" + uid, str(p)], capture_output=True)
-        r = subprocess.run(["launchctl", "bootstrap", "gui/" + uid, str(p)], capture_output=True)
-        if r.returncode != 0:
-            subprocess.run(["launchctl", "load", "-w", str(p)], capture_output=True)
-        return "launchd, every day at %02d:%02d (runs at wake if the Mac was asleep)" % (h, m)
-    if SYSTEM == "Windows":
-        tr = '"%s" "%s" daily' % (PY, script)
-        r = subprocess.run(["schtasks", "/Create", "/SC", "DAILY", "/TN", "hireframe-daily", "/TR", tr, "/ST", "%02d:%02d" % (h, m), "/F"], capture_output=True, text=True)
-        return "Task Scheduler, every day at %02d:%02d" % (h, m) if r.returncode == 0 else "not installed: " + (r.stderr or r.stdout).strip()[:120]
-    if shutil.which("systemctl") and subprocess.run(["systemctl", "--user", "show-environment"], capture_output=True).returncode == 0:
-        d = Path.home() / ".config" / "systemd" / "user"
-        d.mkdir(parents=True, exist_ok=True)
-        (d / "hireframe-daily.service").write_text("[Unit]\nDescription=hireframe daily job search run\n\n[Service]\nType=oneshot\nExecStart=%s %s daily\n" % (PY, script), encoding="utf-8")
-        (d / "hireframe-daily.timer").write_text("[Unit]\nDescription=hireframe daily run\n\n[Timer]\nOnCalendar=*-*-* %02d:%02d:00\nPersistent=true\n\n[Install]\nWantedBy=timers.target\n" % (h, m), encoding="utf-8")
-        subprocess.run(["systemctl", "--user", "daemon-reload"], capture_output=True)
-        subprocess.run(["systemctl", "--user", "enable", "--now", "hireframe-daily.timer"], capture_output=True)
-        return "systemd user timer, every day at %02d:%02d" % (h, m)
-    if shutil.which("crontab"):
-        cur = subprocess.run(["crontab", "-l"], capture_output=True, text=True).stdout
-        lines = [l for l in cur.splitlines() if "# hireframe-daily" not in l]
-        lines.append('%d %d * * * "%s" "%s" daily >> "%s" 2>&1 # hireframe-daily' % (m, h, PY, script, logf))
-        subprocess.run(["crontab", "-"], input="\n".join(lines) + "\n", text=True, capture_output=True)
-        return "cron, every day at %02d:%02d" % (h, m)
-    return "not installed: no scheduler found. Run `hireframe daily` yourself."
+def _os_sched(data=None, cfg=None):
+    import os_scheduler
+    cfg = cfg or hfcore.read_config()
+    return os_scheduler.OSScheduler(data or hfcore.data_dir(None, cfg))
 
 
-def schedule_status():
-    if SYSTEM == "Darwin":
-        return "on (launchd)" if (Path.home() / "Library" / "LaunchAgents" / (LABEL + ".plist")).exists() else "off"
-    if SYSTEM == "Windows":
-        return "on" if subprocess.run(["schtasks", "/Query", "/TN", "hireframe-daily"], capture_output=True).returncode == 0 else "off"
-    if (Path.home() / ".config" / "systemd" / "user" / "hireframe-daily.timer").exists():
-        return "on (systemd)"
-    if shutil.which("crontab") and "# hireframe-daily" in subprocess.run(["crontab", "-l"], capture_output=True, text=True).stdout:
-        return "on (cron)"
+def schedule_install(cfg, data, time_str=None, frequency=None):
+    """Install the OS schedule for this workspace. It runs the canonical daily engine.
+    Returns a one-line result that says plainly whether the OS confirmed it."""
+    import os_scheduler
+    sch = _os_sched(data, cfg)
+    t = time_str or cfg.get("DAILY_TIME") or "08:30"
+    try:
+        st = sch.install(t, frequency or os_scheduler.load_config(data).get("frequency") or "daily")
+    except os_scheduler.SchedulerError as e:
+        return "not installed: %s" % e
+    if st["active"]:
+        return "%s confirmed by %s: daily engine at %s (%s). Next run %s" % (st["backend"], st["confirmed_by"], st["time"], st["frequency"], st["next_run"] or "unknown")
+    return "NOT active (%s). %s" % (st["backend"], " ".join(st["diagnostics"]) or "The operating system did not confirm the schedule.")
+
+
+def schedule_status(data=None):
+    st = _os_sched(data).status()
+    if st["active"]:
+        return "on (%s, confirmed)" % st["backend"]
+    if st["installed"] or st["enabled"]:
+        return "NOT active (%s: not confirmed by the system)" % st["backend"]
     return "off"
 
 
-def schedule_remove():
-    if SYSTEM == "Darwin":
-        p = Path.home() / "Library" / "LaunchAgents" / (LABEL + ".plist")
-        subprocess.run(["launchctl", "bootout", "gui/%d" % os.getuid(), str(p)], capture_output=True)
-        if p.exists():
-            p.unlink()
-    elif SYSTEM == "Windows":
-        subprocess.run(["schtasks", "/Delete", "/TN", "hireframe-daily", "/F"], capture_output=True)
-    else:
-        d = Path.home() / ".config" / "systemd" / "user"
-        if (d / "hireframe-daily.timer").exists():
-            subprocess.run(["systemctl", "--user", "disable", "--now", "hireframe-daily.timer"], capture_output=True)
-            for f in ("hireframe-daily.timer", "hireframe-daily.service"):
-                if (d / f).exists():
-                    (d / f).unlink()
-        if shutil.which("crontab"):
-            cur = subprocess.run(["crontab", "-l"], capture_output=True, text=True).stdout
-            if "# hireframe-daily" in cur:
-                keep = [l for l in cur.splitlines() if "# hireframe-daily" not in l]
-                subprocess.run(["crontab", "-"], input="\n".join(keep) + "\n", text=True, capture_output=True)
-    return "off"
+def schedule_remove(data=None):
+    st = _os_sched(data).remove()
+    return "off" if not st["active"] else "still active: %s" % " ".join(st["diagnostics"])
 
 
 # ---------------- daily ----------------
@@ -525,6 +481,53 @@ def run_agent(cfg, data, prompt, attended=False, timeout=2400):
         return 127
 
 
+def daily_engine_cli(args, data, cfg):
+    """`hireframe daily --engine [--resume [ID]] [--status] [--scheduled]`: the one canonical daily workflow."""
+    import daily_engine
+    as_json = bool(getattr(args, "json", False))
+
+    def out(obj, text):
+        if as_json:
+            print(json.dumps(obj, indent=2, ensure_ascii=False))
+        else:
+            hfcore.say(text)
+
+    if getattr(args, "status", False):
+        st = daily_engine.engine_status(data, next_run=os_scheduler.next_run_hint(data))
+        last = st.get("last_run") or {}
+        out(st, "Engine %s. Last run: %s (%s). Resumable: %s. Next run: %s" % (
+            st["state"], last.get("id") or "none", last.get("outcome") or "-", st["resumable_run_id"] or "no", st["next_run"] or "not scheduled"))
+        return 0
+    opts = {"prepare_forms": bool(getattr(args, "prepare_forms", False))}
+    hfcore.log(data, "hireframe", "daily engine run started", "agent %s, model %s" % (cfg.get("AGENT"), cfg.get("MODEL_PROVIDER")))
+    try:
+        resume = getattr(args, "resume", None)
+        if getattr(args, "scheduled", False):
+            res = daily_engine.run_scheduled(data, options=opts)
+            if res.get("status") in ("skipped", "deferred"):
+                out(res, "Scheduled run %s: %s" % (res["status"], res.get("reason")))
+                return 0
+        elif resume is not None:
+            run_id = resume if resume != "latest" else ""
+            if not run_id:
+                cand = daily_engine.latest_resumable(data)
+                if not cand:
+                    out({"status": "nothing_to_resume"}, "Nothing to resume: no interrupted or failed run.")
+                    return 1
+                run_id = cand["id"]
+            res = daily_engine.resume_run(data, run_id)
+        else:
+            res = daily_engine.run_daily(data, trigger="cli", options=opts)
+    except (RuntimeError, LookupError, ValueError) as e:
+        out({"status": "error", "error": str(e)}, str(e))
+        return 1
+    stage = (res.get("stages") or {}).get("record_and_notify") or {}
+    out(daily_engine.summarize_run(res), "Engine run %s (%s): %s%s" % (
+        res.get("id"), res.get("outcome") or res.get("status"), stage.get("summary") or res.get("error") or "",
+        ("  Warnings: " + "; ".join(res.get("warnings") or [])) if res.get("warnings") else ""))
+    return 0 if res.get("status") == "completed" else 1
+
+
 def daily(args):
     cfg = hfcore.read_config()
     data = hfcore.data_dir(args.data, cfg)
@@ -533,16 +536,7 @@ def daily(args):
         return 1
     cfg = hfcore.settings(data, cfg)
     if getattr(args, "engine", False) is True:
-        import daily_engine
-        hfcore.log(data, "hireframe", "daily engine run started", "agent %s, model %s" % (cfg.get("AGENT"), cfg.get("MODEL_PROVIDER")))
-        try:
-            res = daily_engine.run_daily(data, trigger="cli", options={"prepare_forms": False})
-        except RuntimeError as e:
-            hfcore.say(str(e))
-            return 1
-        stage = (res.get("stages") or {}).get("record_and_notify") or {}
-        hfcore.say("Engine run %s: %s" % (res.get("status"), stage.get("summary") or res.get("error") or ""))
-        return 0 if res.get("status") == "completed" else 1
+        return daily_engine_cli(args, data, cfg)
     hfcore.log(data, "hireframe", "daily run started", "agent %s, model %s" % (cfg.get("AGENT"), cfg.get("MODEL_PROVIDER")))
     has_facts = (data / "career-context.md").exists() and (data / "profile.yml").exists()
     scout = {"new": 0, "candidates": [], "errors": [], "scorer": "-"}
@@ -862,14 +856,22 @@ def cmd_serve(a):
 
 def cmd_schedule(a):
     cfg = hfcore.read_config()
-    data = hfcore.data_dir(None, cfg)
+    data = hfcore.data_dir(getattr(a, "data", None), cfg)
     if a.action == "install":
-        hfcore.say(schedule_install(cfg, data))
+        msg = schedule_install(cfg, data, getattr(a, "time", None), getattr(a, "frequency", None))
+        ok = not msg.startswith(("NOT", "not"))
     elif a.action == "remove":
-        hfcore.say("Daily run: " + schedule_remove())
+        msg = "Daily run: " + schedule_remove(data)
+        ok = True
     else:
-        hfcore.say("Daily run: %s at %s" % (schedule_status(), cfg.get("DAILY_TIME")))
-    return 0
+        st = _os_sched(data, cfg).status()
+        if getattr(a, "json", False):
+            print(json.dumps(st, indent=2, ensure_ascii=False))
+            return 0
+        msg = "Daily run: %s at %s. Next: %s. Log: %s" % (schedule_status(data), st["time"] or cfg.get("DAILY_TIME"), st["next_run"] or "-", st["log_path"])
+        ok = True
+    hfcore.say(msg)
+    return 0 if ok else 1
 
 
 def cmd_model(a):
@@ -921,6 +923,11 @@ def main(argv=None):
     p.add_argument("--quick", action="store_true", help="reminders and perspective only, no scouting")
     p.add_argument("--lite", action="store_true", help="do not call the agent")
     p.add_argument("--engine", action="store_true", help="run the autonomous 7-stage engine (checkpointed, resumable) instead of the legacy scout+agent path")
+    p.add_argument("--resume", nargs="?", const="latest", help="with --engine: resume an interrupted or failed run (latest, or a run id)")
+    p.add_argument("--status", action="store_true", help="with --engine: show engine state, last run and next run")
+    p.add_argument("--scheduled", action="store_true", help="with --engine: unattended mode used by the OS scheduler (no overlap, resumes today's run, waits for network)")
+    p.add_argument("--prepare-forms", action="store_true", help="with --engine: open application pages and fill supported fields. Never submits")
+    p.add_argument("--json", action="store_true", help="with --engine: machine-readable output")
     p = sub.add_parser("chat", help="use any chat by copy and paste: start, or job N")
     p.add_argument("what", choices=["start", "job"])
     p.add_argument("n", nargs="?", type=int, help="job number on today's list (for job)")
@@ -934,6 +941,10 @@ def main(argv=None):
     p.add_argument("--no-open", action="store_true")
     p = sub.add_parser("schedule")
     p.add_argument("action", nargs="?", default="status", choices=["install", "status", "remove"])
+    p.add_argument("--data")
+    p.add_argument("--time", help="HH:MM, 24 hour (default: DAILY_TIME)")
+    p.add_argument("--frequency", choices=["daily", "weekdays"])
+    p.add_argument("--json", action="store_true")
     p = sub.add_parser("model")
     p.add_argument("--test", action="store_true")
     p = sub.add_parser("log")
