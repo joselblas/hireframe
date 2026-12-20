@@ -512,6 +512,11 @@
   }
 
   function renderProviders() {
+    var adv = renderProvidersAdvanced();
+    return window.HireframeProviders ? window.HireframeProviders.render(st.providers || {}, adv) : adv;
+  }
+
+  function renderProvidersAdvanced() {
     var reg = st.providers || { providers: [], workflow_routing: {} };
     var list = reg.providers || [];
     var locals = list.filter(function (p) { return p.type === "local" || p.type === "local_llm"; });
@@ -985,6 +990,7 @@
       });
       return true;
     }
+    if (act.indexOf("st-pv-") === 0 && window.HireframeProviders) return window.HireframeProviders.handleAction(act, el);
     if (act === "st-prov-quick-add") {
       jsonPut("providers", { template: el.dataset.tpl, model: el.dataset.model || "", type: el.dataset.type || "local", enabled: true }).then(function () {
         window.HireframeCtx.toast(txt("Integration enabled.", "Integración activada."));

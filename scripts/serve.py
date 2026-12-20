@@ -52,8 +52,10 @@ import cache_store  # noqa: E402
 import chatpack  # noqa: E402
 import cli_agent_runner  # noqa: E402
 import daily_engine  # noqa: E402
+import free_starter  # noqa: E402
 import notifier  # noqa: E402
 import os_scheduler  # noqa: E402
+import provider_setup  # noqa: E402
 import review_queue  # noqa: E402
 import hfcore  # noqa: E402
 import hireframe  # noqa: E402
@@ -1070,6 +1072,56 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(200, {"ok": True})
         return None
 
+    def provider_setup_api(self, method, rest):
+        """AI provider catalogue, guided setup, Free Starter and usage estimate. Returns None when `rest` is not ours."""
+        data = self.data_dir
+        if rest == "provider-setup/catalog" and method == "GET":
+            return self.send_json(200, provider_setup.catalog_status())
+        if method in ("POST", "PUT") and rest.startswith(("provider-setup/", "free-starter", "usage/quota")):
+            body = self.read_json()
+            if body is None or not isinstance(body, dict):
+                return self.send(400, "Bad body")
+            pid = str(body.get("provider") or "")
+            if rest.startswith("provider-setup/") and rest != "provider-setup/remove" and pid not in provider_setup.CATALOG:
+                return self.send_json(404, {"ok": False, "error": "Unknown provider."})
+            if rest == "provider-setup/install":
+                res = provider_setup.install(pid, body.get("consent") is True)
+                if res.get("ok"):
+                    hfcore.log(data, "dashboard", "provider install started", pid)
+                return self.send_json(200 if res.get("ok") else 400, res)
+            if rest == "provider-setup/auth":
+                res = provider_setup.open_auth(pid)
+                return self.send_json(200 if res.get("ok") else 400, res)
+            if rest == "provider-setup/verify":
+                return self.send_json(200, dict(provider_setup.verify(pid), state=provider_setup.provider_state(pid)))
+            if rest == "provider-setup/configure":
+                rec = provider_setup.configure(pid)
+                return self.send_json(200, {"ok": True, "provider": rec, "state": provider_setup.provider_state(pid)})
+            if rest == "provider-setup/remove":
+                rid = str(body.get("id") or "")
+                reg = providers.delete_provider(rid)
+                hfcore.log(data, "dashboard", "provider removed from Hireframe", rid)
+                return self.send_json(200, {"ok": True, "registry": reg, "note": "Only Hireframe's entry was removed. The program itself is still installed."})
+            if rest == "free-starter/plan":
+                return self.send_json(200, free_starter.plan(str(body.get("profile") or "free_starter"),
+                                                             allow_cloud=body.get("allow_cloud"), revalidate=bool(body.get("revalidate", False))))
+            if rest == "free-starter/apply":
+                if body.get("confirm") is not True:
+                    return self.send_json(400, {"ok": False, "error": "Applying Free Starter needs your confirmation."})
+                cb = body.get("confirm_billing") if isinstance(body.get("confirm_billing"), dict) else {}
+                return self.send_json(200, free_starter.apply(data, str(body.get("profile") or "free_starter"), allow_cloud=body.get("allow_cloud") is True, confirm_billing=cb))
+            if rest == "usage/quota":
+                try:
+                    q = free_starter.set_quota(str(body.get("provider_id") or ""), body.get("amount"), str(body.get("unit") or ""), str(body.get("period") or ""))
+                except (ValueError, TypeError) as e:
+                    return self.send_json(400, {"ok": False, "error": str(e)})
+                except LookupError as e:
+                    return self.send_json(404, {"ok": False, "error": str(e)})
+                return self.send_json(200, {"ok": True, "quota": q})
+        if rest == "usage/plan" and method == "GET":
+            return self.send_json(200, free_starter.estimate(data))
+        return None
+
     def _engine_start(self, fn):
         """Run the engine on a background thread; answer at once so the dashboard can poll progress."""
         data = self.data_dir
@@ -1087,6 +1139,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def api(self, method, rest):
         head = method == "HEAD"
+        if rest.startswith(("provider-setup/", "free-starter", "usage/plan", "usage/quota")):
+            res = self.provider_setup_api(method, rest)
+            if res is not None:
+                return res
         if rest.startswith(("engine/", "review", "schedule", "notifications/")):
             res = self.engine_api(method, rest)
             if res is not None:
