@@ -335,6 +335,170 @@ def _migrate_from_config(reg):
     return reg
 
 
+
+# ---------------------------------------------------------------- installation identity
+HISTORY_KEEP = 30
+
+
+def _norm(v):
+    return str(v or "").strip().lower()
+
+
+def _exe_path(entry):
+    """Where this CLI lives right now (resolved live), or the last known path."""
+    exe = entry.get("executable") or ""
+    live = cli_agent_runner._resolve_executable(exe) if exe else None
+    return live or (entry.get("install_path") or "")
+
+
+def installation_identity(entry):
+    """Stable identity of one installation or configured account.
+
+    CLI agents: provider plus the executable path. API and local: provider, endpoint, key name and model,
+    so two accounts or two models stay distinguishable. Repeated discovery and tests map to the same record."""
+    ptype = _norm(entry.get("type"))
+    prov = _norm(entry.get("provider") or entry.get("template"))
+    if ptype == "cli_agent":
+        return "cli:%s:%s" % (prov, _exe_path(entry))
+    return "%s:%s:%s:%s:%s" % (ptype or "local", prov, _norm(entry.get("url")).rstrip("/"), _norm(entry.get("secret_name")), _norm(entry.get("model")))
+
+
+def push_history(p, kind, status, error="", at=None):
+    """Diagnostic history kept apart from the current state. A repeat of the last entry is counted, not listed again."""
+    at = at or datetime.now().strftime("%Y-%m-%d %H:%M")
+    hist = p.setdefault("history", [])
+    err = str(error or "")[:240]
+    if hist and hist[-1].get("kind") == kind and hist[-1].get("status") == status and hist[-1].get("error") == err:
+        hist[-1]["count"] = int(hist[-1].get("count") or 1) + 1
+        hist[-1]["last_at"] = at
+    else:
+        hist.append({"at": at, "last_at": at, "kind": kind, "status": status, "error": err, "count": 1})
+    del hist[:-HISTORY_KEEP]
+
+
+def _find_existing(reg, entry):
+    """The one record this entry describes, or None. Never matches across providers or accounts."""
+    pid = (entry.get("id") or "").strip()
+    if pid:
+        return next((x for x in reg["providers"] if x["id"] == pid), None)
+    ident = installation_identity(entry)
+    same = [x for x in reg["providers"] if installation_identity(x) == ident]
+    if same:
+        return same[0]
+    if _norm(entry.get("type")) == "cli_agent":
+        prov = _norm(entry.get("provider"))
+        cands = [x for x in reg["providers"] if x.get("type") == "cli_agent" and _norm(x.get("provider")) == prov]
+        # A record whose installation vanished, or that never knew its path, is the same agent re-found.
+        for x in cands:
+            path = x.get("install_path") or ""
+            if not path or not os.path.exists(path):
+                return x
+    return None
+
+
+def _unique_id(reg, base):
+    taken = {x["id"] for x in reg["providers"]}
+    if base not in taken:
+        return base
+    n = 2
+    while "%s-%d" % (base, n) in taken:
+        n += 1
+    return "%s-%d" % (base, n)
+
+
+def _score(reg, p):
+    refs = {reg.get("default_provider_id"), reg.get("default_agent_id")} | set((reg.get("workflow_routing") or {}).values())
+    return (
+        p["id"] in refs,
+        bool(p.get("enabled", True)),
+        p.get("last_status") == "ok",
+        bool(p.get("last_tested")),
+        not str(p["id"]).rsplit("-", 1)[-1].isdigit(),
+        str(p.get("last_tested") or ""),
+    )
+
+
+def _merge_group(reg, group):
+    """Fold duplicate records into the best one. Keeps its id, model, endpoint and key name; the most recent
+    test decides the current state; every member's last result moves into the history. Nothing is lost."""
+    best = max(group, key=lambda x: _score(reg, x))
+    latest = max(group, key=lambda x: str(x.get("last_tested") or ""))
+    merged = dict(best)
+    for g in group:
+        for k, v in g.items():
+            if k not in merged or merged[k] in ("", None, [], {}):
+                merged[k] = v
+    merged["enabled"] = bool(best.get("enabled", True))
+    for k in ("last_tested", "last_status", "last_error"):
+        merged[k] = latest.get(k, "")
+    if "auth_verified" in latest:
+        merged["auth_verified"] = latest["auth_verified"]
+    hist = []
+    for g in group:
+        hist.extend(g.get("history") or [])
+        if g.get("last_tested"):
+            hist.append({"at": g["last_tested"], "last_at": g["last_tested"], "kind": "migrated", "status": g.get("last_status") or "unknown",
+                         "error": str(g.get("last_error") or "")[:240], "count": 1, "from": g["id"]})
+    hist.sort(key=lambda h: str(h.get("at") or ""))
+    merged["history"] = hist[-HISTORY_KEEP:]
+    merged["merged_from"] = sorted(set((best.get("merged_from") or []) + [g["id"] for g in group if g["id"] != best["id"]]))
+    return merged
+
+
+def dedupe_registry(reg):
+    """Collapse duplicate installation records. Returns (registry, changed). Never touches secrets: only
+    registry records are merged, and the surviving record keeps the key name it already had."""
+    groups = {}
+    order = []
+    cli_by_provider = {}
+    for p in reg.get("providers", []):
+        if p.get("type") == "cli_agent":
+            prov = _norm(p.get("provider"))
+            path = p.get("install_path") or ""
+            if path and os.path.exists(path):
+                key = "cli:%s:%s" % (prov, path)
+            else:
+                key = "cli:%s:*" % prov   # legacy or vanished installs: one per agent
+            cli_by_provider.setdefault(prov, []).append(key)
+        else:
+            key = installation_identity(p)
+        if key not in groups:
+            groups[key] = []
+            order.append(key)
+        groups[key].append(p)
+    if all(len(g) == 1 for g in groups.values()):
+        return reg, False
+    remap = {}
+    out = []
+    for key in order:
+        g = groups[key]
+        if len(g) == 1:
+            out.append(g[0])
+            continue
+        m = _merge_group(reg, g)
+        for x in g:
+            remap[x["id"]] = m["id"]
+        out.append(m)
+    reg["providers"] = out
+    for k in ("default_provider_id", "default_agent_id"):
+        if reg.get(k) in remap:
+            reg[k] = remap[reg[k]]
+    wr = reg.get("workflow_routing") or {}
+    for w, v in list(wr.items()):
+        if v in remap:
+            wr[w] = remap[v]
+    return reg, True
+
+
+def _backup_once(path):
+    bak = Path(str(path) + ".pre-dedupe.bak")
+    try:
+        if Path(path).exists() and not bak.exists():
+            shutil.copy2(str(path), str(bak))
+    except OSError:
+        pass
+
+
 def _load_registry_unlocked():
     p = _registry_path()
     if p.exists():
@@ -342,6 +506,10 @@ def _load_registry_unlocked():
             reg = json.loads(p.read_text(encoding="utf-8"))
             if isinstance(reg, dict) and "providers" in reg:
                 reg.setdefault("workflow_routing", {w: "default" for w in WORKFLOWS})
+                reg, changed = dedupe_registry(reg)
+                if changed:
+                    _backup_once(p)
+                    _write_atomic(p, reg)
                 return reg
         except (OSError, ValueError):
             pass
@@ -482,6 +650,9 @@ def _public_provider(p, privacy="local-only", local_rt=None):
     sname = out.get("secret_name") or ""
     sec_st = secrets_store.secret_status(sname) if sname else {"configured": False, "source": "none", "hint": ""}
     out["secret_status"] = sec_st
+    out["history"] = list(out.get("history") or [])[-10:]
+    if out.get("type") == "cli_agent":
+        out["install_path_live"] = _exe_path(out)
     st = compute_provider_status(out, privacy=privacy, local_rt=local_rt, configured=True)
     out["installed"] = st["installed"]
     out["status_honest"] = st
@@ -542,10 +713,13 @@ def upsert_provider(entry, sync_config=True):
         tpl = _resolve_template(entry) or {}
         ptype = tpl.get("type") or entry.get("type") or "local"
         eff_provider = (tpl.get("provider") or entry.get("provider") or "local_openai").strip()
-        pid = (entry.get("id") or "").strip()
+        existing_probe = _find_existing(reg, dict(entry, type=ptype, provider=eff_provider,
+                                                  executable=entry.get("executable") or tpl.get("executable", ""),
+                                                  url=entry.get("url") if entry.get("url") is not None else tpl.get("url", ""),
+                                                  secret_name=entry.get("secret_name") if entry.get("secret_name") is not None else tpl.get("secret_name", "")))
+        pid = (entry.get("id") or "").strip() or (existing_probe["id"] if existing_probe else "")
         if not pid:
-            base = (eff_provider or "provider").lower()
-            pid = "%s-%d" % (base, len(reg["providers"]) + 1)
+            pid = _unique_id(reg, (eff_provider or "provider").lower())
         eff_url = (entry.get("url") if entry.get("url") is not None else tpl.get("url", "")).strip()
         is_local = is_trusted_local({"template": entry.get("template"), "provider": eff_provider, "type": ptype, "url": eff_url})
         is_paid = bool(tpl["is_paid"]) if "is_paid" in tpl else (bool(entry["is_paid"]) if "is_paid" in entry else (ptype == "api"))
@@ -567,11 +741,19 @@ def upsert_provider(entry, sync_config=True):
             "last_error": entry.get("last_error", ""),
             "auth_note": entry.get("auth_note") or tpl.get("auth_note", ""),
         }
+        if ptype == "cli_agent":
+            obj["install_path"] = _exe_path(obj)
         idx = next((i for i, x in enumerate(reg["providers"]) if x["id"] == pid), None)
         if idx is not None:
+            prev = reg["providers"][idx]
             for k in ("last_tested", "last_status", "last_error"):
-                if not obj[k] and reg["providers"][idx].get(k):
-                    obj[k] = reg["providers"][idx][k]
+                if not obj[k] and prev.get(k):
+                    obj[k] = prev[k]
+            merged = dict(prev)          # keep what this call does not own: history, auth state, billing, notes
+            merged.update(obj)
+            if not obj.get("install_path") and prev.get("install_path"):
+                merged["install_path"] = prev["install_path"]
+            obj = merged
             reg["providers"][idx] = obj
         else:
             reg["providers"].append(obj)
@@ -680,6 +862,7 @@ def test_provider(pid):
     status = "error"
     err = ""
     models = []
+    text_tested = False
     try:
         if p["type"] == "cli_agent":
             exe = p.get("executable") or p.get("provider")
@@ -697,6 +880,14 @@ def test_provider(pid):
             ver = (r.stdout or r.stderr or "").strip().splitlines()[0] if (r.stdout or r.stderr) else "installed"
             status = "ok"
             models = [ver[:80]]
+            # Installed is not the same as signed in and working. A supported agent proves itself with one real,
+            # harmless text request; an unsupported one is reported as installed only.
+            _, contract = cli_agent_runner.get_agent_contract(p.get("provider") or "")
+            if contract and contract.get("supported") and contract.get("restrictions_enforceable"):
+                res = cli_agent_runner.run_agent_prompt(p.get("provider"), "Reply with the single word: ok", timeout=90)
+                if not res.get("ok"):
+                    raise RuntimeError(res.get("error") or res.get("error_code") or "The agent did not answer.")
+                text_tested = True
         elif p["type"] == "local":
             privacy = (hfcore.read_config().get("PRIVACY") or "local-only").lower()
             if privacy == "local-only" and not is_trusted_local(p):
@@ -739,7 +930,11 @@ def test_provider(pid):
         p2["last_tested"] = now
         p2["last_status"] = status
         p2["last_error"] = err
-        if status == "ok" and p2.get("type") in ("api", "local", "local_llm"):
+        push_history(p2, "test", status, err, now)
+        p2["tested_text_generation"] = bool(text_tested and status == "ok")
+        if p2.get("type") == "cli_agent":
+            p2["install_path"] = _exe_path(p2)
+        if status == "ok" and (p2.get("type") in ("api", "local", "local_llm") or text_tested):
             p2["auth_verified"] = True
         elif status == "error" and _is_auth_error(err):
             p2["auth_verified"] = False
@@ -762,6 +957,7 @@ def record_execution_outcome(pid, ok, error="", auth_verified=None):
         p["last_tested"] = now
         p["last_status"] = status
         p["last_error"] = err
+        push_history(p, "run", status, err, now)
         if auth_verified is not None:
             p["auth_verified"] = bool(auth_verified)
         elif ok:

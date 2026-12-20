@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import automation
+import hfcore
 import providers
 
 
@@ -44,9 +45,11 @@ class SetupReliabilityTests(unittest.TestCase):
 
     def test_claude_cli_upsert_does_not_inherit_ollama_fields(self):
         with tempfile.TemporaryDirectory() as td:
-            with mock.patch.dict(os.environ, {"HOME": td}):
-                cfg_dir = Path(td) / ".config" / "hireframe"
-                cfg_dir.mkdir(parents=True)
+            cfg_dir = Path(td) / ".config" / "hireframe"
+            cfg_dir.mkdir(parents=True)
+            # hfcore.CONFIG_DIR is fixed at import, so HOME alone would write to the real registry.
+            with mock.patch.dict(os.environ, {"HOME": td}), mock.patch.object(hfcore, "CONFIG_DIR", cfg_dir), \
+                    mock.patch.object(hfcore, "CONFIG", cfg_dir / "config"):
                 p = providers.upsert_provider({"template": "claude", "enabled": True})
                 self.assertEqual(p["type"], "cli_agent")
                 self.assertEqual(p["provider"], "claude")
@@ -55,9 +58,11 @@ class SetupReliabilityTests(unittest.TestCase):
 
     def test_cli_agent_version_nonzero_fails_test_provider(self):
         with tempfile.TemporaryDirectory() as td:
-            with mock.patch.dict(os.environ, {"HOME": td}):
-                cfg_dir = Path(td) / ".config" / "hireframe"
-                cfg_dir.mkdir(parents=True)
+            cfg_dir = Path(td) / ".config" / "hireframe"
+            cfg_dir.mkdir(parents=True)
+            # hfcore.CONFIG_DIR is fixed at import, so HOME alone would write to the real registry.
+            with mock.patch.dict(os.environ, {"HOME": td}), mock.patch.object(hfcore, "CONFIG_DIR", cfg_dir), \
+                    mock.patch.object(hfcore, "CONFIG", cfg_dir / "config"):
                 p = providers.upsert_provider({"template": "claude", "enabled": True})
                 fake_proc = mock.Mock(returncode=1, stdout="", stderr="claude: not authenticated")
                 with mock.patch("providers.cli_agent_runner._resolve_executable", return_value="/usr/bin/claude"), \

@@ -233,7 +233,8 @@ class ExecutionRecoveryTests(unittest.TestCase):
         providers.upsert_provider({"id": "agent-codex", "template": "codex", "provider": "codex", "type": "cli_agent", "enabled": True}, sync_config=False)
         fake_proc = mock.Mock(returncode=0, stdout="codex 0.177.4\n", stderr="")
         with mock.patch.object(cli_agent_runner, "_resolve_executable", return_value="/usr/local/bin/codex"), \
-             mock.patch("subprocess.run", return_value=fake_proc):
+             mock.patch("subprocess.run", return_value=fake_proc), \
+             mock.patch.object(cli_agent_runner, "run_agent_prompt", return_value={"ok": True, "output": "ok", "usage": {}}):
             tp = providers.test_provider("agent-codex")
         self.assertTrue(tp["ok"])
         self.assertEqual(tp["status"], "ok")
