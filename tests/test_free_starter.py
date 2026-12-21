@@ -170,14 +170,12 @@ class MultiProviderTests(Base):
         self.assertEqual(pl["eligible"], [])
         self.assertEqual([e for e in pl["excluded"] if e["id"] == "claude-1"][0]["action"], "sign_in")
 
-    def test_antigravity_counts_only_while_its_own_report_shows_gemini_allowance(self):
+    def test_antigravity_is_never_given_work_even_with_quota_because_it_cannot_run_text_only(self):
         self.cli("agy", 'if [ "$1" = "usage" ]; then printf "Gemini Models\\tWeekly Limit Remaining\\t60%%\\t-\\n"; fi')
         self.write_reg([self.signed("agy-1", "antigravity")])
-        self.assertEqual([c["kind"] for c in self.plan()["eligible"]], ["subscription"])
-        self.cli("agy", 'if [ "$1" = "usage" ]; then printf "Gemini Models\\tWeekly Limit Remaining\\t0%%\\t-\\n"; fi')
         pl = self.plan()
         self.assertEqual(pl["eligible"], [])
-        self.assertEqual([e for e in pl["excluded"] if e["id"] == "agy-1"][0].get("needs_confirmation"), "billing")
+        self.assertIn("no verified text-only mode", [e for e in pl["excluded"] if e["id"] == "agy-1"][0]["reason"])
 
     def remote_setup(self, tier_profile):
         self.cli("opencode", 'if [ "$1 $2" = "auth list" ]; then echo "Lemonade Qwen  API key  stored"; fi')

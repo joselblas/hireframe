@@ -96,7 +96,7 @@ CATALOG = {
     },
     "antigravity": {
         "template": "antigravity", "name": "Antigravity CLI", "vendor": "Google",
-        "does": "Google's Antigravity command-line agent. Hireframe runs it in plan mode, sandboxed. It reports its own quota.",
+        "does": "Google's Antigravity command-line agent. Hireframe reads its quota report but does not run tasks on it: it has no verified text-only mode.",
         "cost_model": "unknown",
         "cost_note": "Check the Antigravity plan you use.",
         "docs": "https://antigravity.google/",
@@ -518,6 +518,7 @@ ERROR_EXPLANATIONS = (
     ("not logged in", "The sign-in was missing or rejected.", "sign_in"),
     ("unauthorized", "The sign-in was missing or rejected.", "sign_in"),
     ("401", "The sign-in was missing or rejected.", "sign_in"),
+    ("google_cloud_project", "This Google account type needs a Cloud project set (GOOGLE_CLOUD_PROJECT), or a personal Google account.", "none"),
     ("busy", "The model server was busy and refused the request.", "test"),
     ("429", "The provider said it was over its rate or quota limit.", "test"),
     ("timed out", "The request took longer than the time allowed.", "test"),

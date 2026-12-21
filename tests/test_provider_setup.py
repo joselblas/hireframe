@@ -169,6 +169,21 @@ class InstallAndAuthTests(Base):
         self.assertEqual(c["status_line"], "Ready.")
         self.assertEqual(len(self.reg()["providers"]), 1, "verifying never adds a second record")
 
+    def test_an_answer_that_ignores_the_instruction_does_not_pass_the_test(self):
+        self.fake_cli("codex")
+        with mock.patch.object(cli_agent_runner, "run_agent_prompt", return_value={"ok": True, "output": "I have created the implementation plan.", "usage": {}}):
+            res = provider_setup.verify("codex")
+        self.assertFalse(res["ok"])
+        self.assertIn("not with the word it was asked for", res["error"])
+        self.assertFalse({p["id"]: p for p in provider_setup.catalog_status()["providers"]}["codex"]["states"]["tested"])
+
+    def test_a_google_account_that_needs_a_cloud_project_is_explained(self):
+        self.fake_cli("gemini")
+        with mock.patch.object(cli_agent_runner, "run_agent_prompt", return_value={"ok": False, "error": "ensure the GOOGLE_CLOUD_PROJECT or GOOGLE_CLOUD_PROJECT_ID is set", "error_code": "nonzero_exit"}):
+            provider_setup.verify("gemini_cli")
+        d = {p["id"]: p for p in provider_setup.catalog_status()["providers"]}["gemini_cli"]["diagnostics"]
+        self.assertIn("Cloud project", d[-1]["explanation"])
+
     def test_an_agent_without_a_verified_mode_is_never_reported_ready(self):
         self.fake_cli("aider")
         res = provider_setup.verify("aider")

@@ -144,8 +144,10 @@ class RecipeSystemTests(unittest.TestCase):
     def test_provider_honesty_and_unverified_cli_fail_closed(self):
         key, contract = cli_agent_runner.get_agent_contract("antigravity")
         self.assertEqual(key, "antigravity")
-        self.assertTrue(contract["supported"])
-        self.assertTrue(contract["restrictions_enforceable"])
+        # Checked for real: in plan mode it wrote an implementation plan file instead of answering and has no tools-off flag.
+        self.assertFalse(contract["supported"])
+        self.assertFalse(contract["restrictions_enforceable"])
+        self.assertIn("no verified text-only mode", contract["unsupported_reason"])
 
         vkey, vcontract = cli_agent_runner.get_agent_contract("mistral_vibe")
         self.assertEqual(vkey, "mistral_vibe")

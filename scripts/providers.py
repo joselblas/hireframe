@@ -10,6 +10,7 @@ Separates:
 Registry is stored at ~/.config/hireframe/providers.json without any raw secrets.
 """
 import json
+import re
 import os
 import platform
 import shutil
@@ -893,6 +894,9 @@ def test_provider(pid):
                          "output_tokens": (res.get("usage") or {}).get("output_tokens"), "model": p.get("model") or ""}
                 if not res.get("ok"):
                     raise RuntimeError(res.get("error") or res.get("error_code") or "The agent did not answer.")
+                if not re.search(r"\bok\b", res.get("output") or "", re.I):
+                    probe["ok"] = False
+                    raise RuntimeError("It answered, but not with the word it was asked for, so it is not following simple instructions: %r" % (res.get("output") or "")[:80])
                 text_tested = True
         elif p["type"] == "local":
             privacy = (hfcore.read_config().get("PRIVACY") or "local-only").lower()
