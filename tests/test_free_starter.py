@@ -1,4 +1,6 @@
 """Free Starter routing and the usage estimator. Temp config only; no real provider is called."""
+import json
+import os
 import sys
 import unittest
 from pathlib import Path
@@ -120,6 +122,109 @@ class FreeStarterTests(Base):
         self.assertEqual(out["routing"]["job_classification"]["provider_id"], "ollama-1")
         self.assertEqual(self.reg()["workflow_routing"]["job_classification"], "default", "left to the router's local-first policy")
         self.rt.start()
+
+class MultiProviderTests(Base):
+    """Free Starter uses what is really signed in, spreads the work, and never relies on one provider by default."""
+
+    def setUp(self):
+        super().setUp()
+        self.rt = mock.patch.object(llm, "local_runtime_status", return_value={"ollama": {"installed": True, "reachable": False, "models": []}, "lmstudio": {}, "llamacpp": {}})
+        self.rt.start()
+        self.addCleanup(self.rt.stop)
+        self.tp = mock.patch.object(providers, "test_provider", return_value={"ok": True, "status": "ok", "error": "", "models": [], "provider": {}})
+        self.tp.start()
+        self.addCleanup(self.tp.stop)
+
+    def cli(self, name, script):
+        p = self.tools / "bin" / name
+        p.write_text("#!/bin/sh\ncase \"$1\" in --version) echo '%s 1.2.3';; esac\n%s\n" % (name, script))
+        p.chmod(0o755)
+
+    def signed(self, pid, provider, **kw):
+        return rec(pid, provider, auth_verified=True, last_status="ok", tested_text_generation=True, name=pid, **kw)
+
+    def plan(self, **kw):
+        return free_starter.build_plan(self.reg(), "cloud-ok", kw.pop("cloud", True), revalidate=False)
+
+    def test_proven_subscriptions_need_no_questions_and_share_the_strong_work(self):
+        self.cli("claude", 'if [ "$1 $2" = "auth status" ]; then echo \'{"loggedIn": true, "authMethod": "claude.ai"}\'; fi')
+        self.cli("codex", 'echo "Logged in using ChatGPT"')
+        self.write_reg([self.signed("claude-1", "claude"), self.signed("codex-1", "codex")])
+        pl = self.plan()
+        self.assertEqual({c["id"] for c in pl["eligible"]}, {"claude-1", "codex-1"})
+        self.assertFalse([e for e in pl["excluded"] if e.get("needs_confirmation")], "nothing left to confirm: both logins prove a subscription")
+        strong = {r["provider_id"] for r in pl["routing"].values() if r["bucket"] == "strong"}
+        self.assertEqual(strong, {"claude-1", "codex-1"}, "not everything on one provider")
+
+    def test_an_api_key_login_is_excluded_even_when_the_provider_has_a_free_name(self):
+        self.cli("codex", 'echo "Logged in using an API key"')
+        self.write_reg([self.signed("codex-1", "codex")])
+        pl = self.plan()
+        self.assertEqual(pl["eligible"], [])
+        self.assertIn("API key", [e for e in pl["excluded"] if e["id"] == "codex-1"][0]["reason"])
+
+    def test_signed_out_or_expired_providers_are_not_given_work(self):
+        self.cli("claude", 'if [ "$1 $2" = "auth status" ]; then echo \'{"loggedIn": false}\'; fi')
+        self.write_reg([rec("claude-1", "claude", last_status="error", name="Claude")])
+        pl = self.plan()
+        self.assertEqual(pl["eligible"], [])
+        self.assertEqual([e for e in pl["excluded"] if e["id"] == "claude-1"][0]["action"], "sign_in")
+
+    def test_antigravity_counts_only_while_its_own_report_shows_gemini_allowance(self):
+        self.cli("agy", 'if [ "$1" = "usage" ]; then printf "Gemini Models\\tWeekly Limit Remaining\\t60%%\\t-\\n"; fi')
+        self.write_reg([self.signed("agy-1", "antigravity")])
+        self.assertEqual([c["kind"] for c in self.plan()["eligible"]], ["subscription"])
+        self.cli("agy", 'if [ "$1" = "usage" ]; then printf "Gemini Models\\tWeekly Limit Remaining\\t0%%\\t-\\n"; fi')
+        pl = self.plan()
+        self.assertEqual(pl["eligible"], [])
+        self.assertEqual([e for e in pl["excluded"] if e["id"] == "agy-1"][0].get("needs_confirmation"), "billing")
+
+    def remote_setup(self, tier_profile):
+        self.cli("opencode", 'if [ "$1 $2" = "auth list" ]; then echo "Lemonade Qwen  API key  stored"; fi')
+        cfg = Path(os.environ["OPENCODE_CONFIG_DIR"])
+        cfg.mkdir(parents=True)
+        (cfg / "opencode.json").write_text(json.dumps({"provider": {"lemonade": {"name": "Lemonade", "options": {"baseURL": "http://lemonade-share.x.ts.net/v1", "apiKey": "k"}, "models": {"Q": {}}}}}))
+        r = self.signed("opencode-1", "opencode", model="lemonade/Q")
+        if tier_profile is not None:
+            r["remote_profile"] = tier_profile
+        self.write_reg([r])
+
+    GOOD = {"ok": True, "latency_ms": 9000, "retries": 0, "complete": True}
+    SLOW = {"ok": True, "latency_ms": 90000, "retries": 2, "complete": True}
+
+    def test_a_measured_remote_model_takes_light_work_only_and_never_cv_tailoring(self):
+        self.remote_setup(self.GOOD)
+        pl = self.plan(cloud=False)          # a model on your own tailnet needs no cloud consent
+        self.assertEqual([c["kind"] for c in pl["eligible"]], ["remote"])
+        used = {t for t, r in pl["routing"].items() if r["provider_id"] == "opencode-1"}
+        self.assertIn("job_classification", used)
+        self.assertNotIn("cv_tailoring", used)
+        self.assertNotIn("career_strategy", used)
+
+    def test_a_slow_remote_model_is_kept_to_the_simplest_tasks(self):
+        self.remote_setup(self.SLOW)
+        pl = self.plan(cloud=False)
+        used = {r["bucket"] for r in pl["routing"].values() if r["provider_id"] == "opencode-1"}
+        self.assertEqual(used, {"cheapest"})
+
+    def test_an_unmeasured_remote_model_is_not_assigned_anything(self):
+        self.remote_setup(None)
+        pl = self.plan(cloud=False)
+        self.assertEqual(pl["eligible"], [])
+        self.assertEqual([e for e in pl["excluded"] if e["id"] == "opencode-1"][0]["action"], "test_remote")
+
+    def test_when_the_remote_model_goes_away_work_moves_to_another_authorised_provider_or_to_rules_never_to_paid(self):
+        self.remote_setup(self.GOOD)
+        reg = self.reg()
+        reg["providers"].append(rec("openai-1", "openai", "api", model="gpt", secret_name="OPENAI_API_KEY", name="OpenAI"))
+        providers.save_registry(reg, sync_config=False)
+        self.tp.stop()
+        with mock.patch.object(providers, "test_provider", return_value={"ok": False, "status": "error", "error": "network", "models": [], "provider": {}}):
+            pl = free_starter.build_plan(self.reg(), "cloud-ok", False, revalidate=True)
+        self.addCleanup(self.tp.start)
+        self.assertTrue(all(r["kind"] == "deterministic" for r in pl["routing"].values()))
+        self.assertNotIn("openai-1", [r["provider_id"] for r in pl["routing"].values()])
+
 
 class EstimatorTests(Base):
     def setUp(self):

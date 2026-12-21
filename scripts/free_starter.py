@@ -27,6 +27,7 @@ import automation  # noqa: E402
 import hfcore  # noqa: E402
 import llm  # noqa: E402
 import provider_setup  # noqa: E402
+import remote_ai  # noqa: E402
 import providers  # noqa: E402
 import router  # noqa: E402
 import usage  # noqa: E402
@@ -35,15 +36,15 @@ PROFILES = {
     "free_starter": {
         "label": "Free Starter",
         "summary": "Free tiers, local models and subscription quota you already have. No paid API calls.",
-        "order": {"cheapest": ("local", "free_tier", "subscription"),
-                  "efficient": ("free_tier", "local", "subscription"),
+        "order": {"cheapest": ("local", "remote", "free_tier", "subscription"),
+                  "efficient": ("free_tier", "local", "remote", "subscription"),
                   "strong": ("subscription", "free_tier", "local")},
     },
     "free_starter_lean": {
         "label": "Free Starter (lean)",
         "summary": "Same rules, but nothing goes to subscription quota unless no free or local option exists. For when quota runs short.",
-        "order": {"cheapest": ("local", "free_tier", "subscription"),
-                  "efficient": ("local", "free_tier", "subscription"),
+        "order": {"cheapest": ("local", "remote", "free_tier", "subscription"),
+                  "efficient": ("local", "remote", "free_tier", "subscription"),
                   "strong": ("free_tier", "local", "subscription")},
     },
 }
@@ -63,34 +64,26 @@ DETERMINISTIC_NOTE = "Discovery filters, dedupe, browser and form steps use Hire
 
 
 # ------------------------------------------------------------------ candidates
-def detect_billing(provider_id, runner=None):
-    """How this CLI is signed in, when its own status command says so. Reads status text only, never credentials."""
-    if provider_id != "codex":
-        return None
-    _, path = provider_setup.resolve("codex")
-    if not path:
-        return None
-    import subprocess
-    try:
-        r = (runner or subprocess.run)([path, "login", "status"], capture_output=True, text=True, timeout=10, env=provider_setup.cli_agent_runner.sanitized_env())
-        text = ((r.stdout or "") + (r.stderr or "")).lower()
-    except (OSError, subprocess.SubprocessError):
-        return None
-    if "chatgpt" in text:
-        return "subscription"
-    if "api key" in text or "api-key" in text:
-        return "api"
-    return None
+def _template_key(p):
+    return next((k for k, t in providers.PROVIDER_TEMPLATES.items() if t.get("type") == "cli_agent" and t.get("provider") == p.get("provider")), None)
+
+
+def _antigravity_included(sess):
+    """Antigravity reports its own limits. Gemini models with allowance left count as included quota."""
+    rows = [q for q in (sess.get("quota") or []) if "gemini" in q.get("group", "").lower()]
+    return any(q.get("remaining", "").strip().rstrip("%").replace(".", "").isdigit() and float(q["remaining"].strip().rstrip("%")) > 0 for q in rows)
 
 
 def collect_candidates(reg, privacy, allow_cloud, revalidate=True, runner=None):
-    """Return (eligible, excluded). Each eligible: {id, name, kind(local|free_tier|subscription), type, tested}."""
+    """Return (eligible, excluded). Each eligible: {id, name, kind, type, evidence}. kind is
+    local | remote | free_tier | subscription. Every decision uses provider_setup.provider_state, so this screen
+    and the routing can never disagree about what is signed in or usable."""
     eligible, excluded = [], []
     local_rt = llm.local_runtime_status()
     for p in reg.get("providers", []):
         name = p.get("name") or p.get("id")
         if not p.get("enabled", True):
-            excluded.append({"id": p["id"], "name": name, "reason": "Disabled."})
+            excluded.append({"id": p["id"], "name": name, "reason": "Turned off."})
             continue
         ptype = p.get("type")
         if ptype == "api":
@@ -102,21 +95,28 @@ def collect_candidates(reg, privacy, allow_cloud, revalidate=True, runner=None):
             elif not providers.is_trusted_local(p):
                 excluded.append({"id": p["id"], "name": name, "reason": "Not a local endpoint."})
             else:
-                eligible.append({"id": p["id"], "name": name, "kind": "local", "type": "local"})
+                eligible.append({"id": p["id"], "name": name, "kind": "local", "type": "local", "evidence": "Runs on this computer."})
         elif ptype == "cli_agent":
-            tpl_key = next((k for k, t in providers.PROVIDER_TEMPLATES.items() if t.get("type") == "cli_agent" and t.get("provider") == p.get("provider")), None)
-            cat = provider_setup.CATALOG.get(tpl_key or "")
+            key = _template_key(p)
+            cat = provider_setup.CATALOG.get(key or "")
             if not cat:
                 excluded.append({"id": p["id"], "name": name, "reason": "Not in the supported list."})
                 continue
-            st = provider_setup.provider_state(tpl_key, reg=reg)
-            if not st["installed"]:
+            st = provider_setup.provider_state(key, reg=reg)
+            if not st["states"]["installed"]:
                 excluded.append({"id": p["id"], "name": name, "reason": "Not installed."})
                 continue
-            if not st["supported"]:
+            if not st["states"]["usable"]:
                 excluded.append({"id": p["id"], "name": name, "reason": st["unsupported_reason"] or "No verified text-only mode."})
                 continue
-            if not allow_cloud:
+            if not st["states"]["authenticated"] and st["session"]["state"] in ("none", "expired"):
+                excluded.append({"id": p["id"], "name": name, "reason": st["status_line"], "action": "sign_in"})
+                continue
+            remote = key == "opencode" and bool((p.get("model") or "").count("/"))
+            if remote:
+                pid_, _, _ = (p.get("model") or "").partition("/")
+                is_tailnet = any(x["id"] == pid_ and x["tailnet"] for x in remote_ai.opencode_providers())
+            if not allow_cloud and not (remote and is_tailnet):
                 excluded.append({"id": p["id"], "name": name, "reason": "Cloud-backed: needs your OK to send task text to its provider."})
                 continue
             if revalidate:
@@ -124,25 +124,50 @@ def collect_candidates(reg, privacy, allow_cloud, revalidate=True, runner=None):
                 if not res.get("ok"):
                     excluded.append({"id": p["id"], "name": name, "reason": "Failed its check just now: %s" % (res.get("error") or "no answer")[:140]})
                     continue
+                p = next((x for x in providers.load_registry()["providers"] if x["id"] == p["id"]), p)
             elif not (p.get("last_status") == "ok" and p.get("auth_verified")):
                 excluded.append({"id": p["id"], "name": name, "reason": "Not tested and signed in yet."})
                 continue
-            kind = cat["cost_model"]
-            if kind == "subscription":
-                mode = (p.get("billing_mode") or detect_billing(tpl_key, runner) or "")
-                if mode == "api":
-                    excluded.append({"id": p["id"], "name": name, "reason": "Signed in with an API key, so every request is billed."})
+            if remote:
+                prof = p.get("remote_profile")
+                tier = remote_ai.tier_of(prof)
+                if tier == "unavailable" or not prof:
+                    excluded.append({"id": p["id"], "name": name, "reason": "The remote model has not been measured yet or its last measurement failed. Run its test first.", "action": "test_remote"})
                     continue
-                if mode != "subscription":
+                eligible.append({"id": p["id"], "name": name, "kind": "remote", "type": "cli_agent", "tier": tier,
+                                 "evidence": "Your own model server; measured %.0fs, %s." % ((prof.get("latency_ms") or 0) / 1000.0, "complete" if prof.get("complete") else "incomplete answer")})
+                continue
+            billing = st["billing"]
+            kind = cat["cost_model"]
+            if key == "antigravity" and _antigravity_included(st["session"]):
+                kind, billing = "subscription", "subscription"
+            if billing == "api":
+                excluded.append({"id": p["id"], "name": name, "reason": "Signed in with an API key, so every request is billed."})
+                continue
+            if kind == "subscription":
+                if billing != "subscription":
                     excluded.append({"id": p["id"], "name": name, "reason": "Confirm you use your subscription's included quota, not an API key.", "needs_confirmation": "billing"})
                     continue
-            elif kind != "free_tier":
-                if (p.get("billing_mode") or "") not in ("free", "subscription"):
+                evidence = "Signed in with a subscription (%s)." % (st["session"]["method"])
+            elif kind == "free_tier":
+                evidence = "Free tier with limits; the provider does not report what is left."
+            else:
+                if billing not in ("free", "subscription"):
                     excluded.append({"id": p["id"], "name": name, "reason": "Cost depends on your account: confirm it is free or included.", "needs_confirmation": "billing"})
                     continue
-                kind = "free_tier" if p.get("billing_mode") == "free" else "subscription"
-            eligible.append({"id": p["id"], "name": name, "kind": kind, "type": "cli_agent"})
+                kind = "free_tier" if billing == "free" else "subscription"
+                evidence = "You confirmed it is %s." % ("free" if billing == "free" else "included in your plan")
+            eligible.append({"id": p["id"], "name": name, "kind": kind, "type": "cli_agent", "evidence": evidence})
     return eligible, excluded
+
+
+def _pick(eligible, bucket_order, bucket, i):
+    """First kind in order that has candidates; tasks rotate over equals so no one provider takes everything."""
+    for kind in bucket_order:
+        pool = [c for c in eligible if c["kind"] == kind and not (kind == "remote" and (bucket == "strong" or (bucket == "efficient" and c.get("tier") != "standard")))]
+        if pool:
+            return pool[i % len(pool)]
+    return None
 
 
 def build_plan(reg, privacy, allow_cloud, profile="free_starter", revalidate=True, runner=None):
@@ -150,17 +175,13 @@ def build_plan(reg, privacy, allow_cloud, profile="free_starter", revalidate=Tru
     eligible, excluded = collect_candidates(reg, privacy, allow_cloud, revalidate=revalidate, runner=runner)
     routing = {}
     for bucket, tasks in BUCKETS.items():
-        pick = None
-        for kind in prof["order"][bucket]:
-            pick = next((c for c in eligible if c["kind"] == kind), None)
-            if pick:
-                break
-        for t in tasks:
+        for i, t in enumerate(tasks):
+            pick = _pick(eligible, prof["order"][bucket], bucket, i)
             routing[t] = {"bucket": bucket, "provider_id": pick["id"] if pick else "", "provider": pick["name"] if pick else "Hireframe's own rules",
-                          "kind": pick["kind"] if pick else "deterministic", "why": BUCKET_TEXT[bucket]}
+                          "kind": pick["kind"] if pick else "deterministic", "why": BUCKET_TEXT[bucket], "evidence": pick["evidence"] if pick else ""}
     return {"profile": profile, "label": prof["label"], "summary": prof["summary"], "routing": routing, "eligible": eligible, "excluded": excluded,
             "deterministic": DETERMINISTIC_NOTE, "cloud_allowed": bool(allow_cloud), "privacy": privacy,
-            "needs_cloud": any(c["type"] == "cli_agent" for c in eligible)}
+            "needs_cloud": any(c["type"] == "cli_agent" and c["kind"] != "remote" for c in eligible)}
 
 
 def plan(profile="free_starter", allow_cloud=None, revalidate=True):
