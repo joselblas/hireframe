@@ -67,5 +67,29 @@ class HttpTests(Base):
         self.assertEqual(code, 404)
 
 
+    def test_remote_status_and_its_guards(self):
+        code, st = self.call("remote-ai/status")
+        self.assertEqual(code, 200)
+        self.assertIn("tailscale", st)
+        self.assertEqual(st["cards"], [], "no OpenCode remote model in the temp config")
+        code, r = self.call("remote-ai/test", {"provider_id": "nope", "model": "m", "confirm": True})
+        self.assertEqual(code, 404)
+
+    def test_uninstall_and_signin_are_safe_by_default(self):
+        code, r = self.call("provider-setup/uninstall", {"provider": "codex"})
+        self.assertEqual(code, 400)
+        self.assertIn("consent", r["error"])
+        code, r = self.call("provider-setup/auth", {"provider": "codex"})
+        self.assertEqual(code, 400, "nothing to sign in to when it is not installed")
+
+    def test_catalog_carries_the_state_ladder_for_every_provider(self):
+        code, cat = self.call("provider-setup/catalog")
+        self.assertEqual(code, 200)
+        for p in cat["providers"]:
+            self.assertEqual(list(p["states"]), ["available", "found", "installed", "authenticated", "usable", "tested", "ready"], p["id"])
+            self.assertTrue(p["status_line"])
+        self.assertEqual({"goose", "aider"} <= {p["id"] for p in cat["providers"]}, True)
+
+
 if __name__ == "__main__":
     unittest.main()

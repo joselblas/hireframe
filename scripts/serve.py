@@ -56,6 +56,7 @@ import free_starter  # noqa: E402
 import notifier  # noqa: E402
 import os_scheduler  # noqa: E402
 import provider_setup  # noqa: E402
+import remote_ai  # noqa: E402
 import review_queue  # noqa: E402
 import hfcore  # noqa: E402
 import hireframe  # noqa: E402
@@ -1075,6 +1076,19 @@ class Handler(BaseHTTPRequestHandler):
     def provider_setup_api(self, method, rest):
         """AI provider catalogue, guided setup, Free Starter and usage estimate. Returns None when `rest` is not ours."""
         data = self.data_dir
+        if rest == "remote-ai/status" and method == "GET":
+            card = remote_ai.card()
+            card["jobs"] = {c["provider_id"]: remote_ai.job(c["provider_id"]) for c in card["cards"]}
+            return self.send_json(200, card)
+        if rest == "remote-ai/test" and method == "POST":
+            body = self.read_json() or {}
+            pid, model = str(body.get("provider_id") or ""), str(body.get("model") or "")
+            if pid not in [p["id"] for p in remote_ai.opencode_providers()] or not model:
+                return self.send_json(404, {"ok": False, "error": "That provider is not in your OpenCode config."})
+            if body.get("confirm") is not True:
+                return self.send_json(400, {"ok": False, "error": "Measuring sends one short request to the remote model. Confirm to continue."})
+            hfcore.log(data, "dashboard", "remote model test started", "%s/%s" % (pid, model))
+            return self.send_json(200, remote_ai.start_test(pid, model))
         if rest == "provider-setup/catalog" and method == "GET":
             return self.send_json(200, provider_setup.catalog_status())
         if method in ("POST", "PUT") and rest.startswith(("provider-setup/", "free-starter", "usage/quota")):
@@ -1088,6 +1102,11 @@ class Handler(BaseHTTPRequestHandler):
                 res = provider_setup.install(pid, body.get("consent") is True)
                 if res.get("ok"):
                     hfcore.log(data, "dashboard", "provider install started", pid)
+                return self.send_json(200 if res.get("ok") else 400, res)
+            if rest == "provider-setup/uninstall":
+                res = provider_setup.uninstall(pid, body.get("consent") is True)
+                if res.get("ok"):
+                    hfcore.log(data, "dashboard", "provider uninstalled", pid)
                 return self.send_json(200 if res.get("ok") else 400, res)
             if rest == "provider-setup/auth":
                 res = provider_setup.open_auth(pid)
@@ -1139,7 +1158,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def api(self, method, rest):
         head = method == "HEAD"
-        if rest.startswith(("provider-setup/", "free-starter", "usage/plan", "usage/quota")):
+        if rest.startswith(("provider-setup/", "free-starter", "usage/plan", "usage/quota", "remote-ai/")):
             res = self.provider_setup_api(method, rest)
             if res is not None:
                 return res
