@@ -1,12 +1,13 @@
-/* AI Providers, beginner view: your setup, installed providers, available to install, routing and costs.
-   All facts come from the local server (/api/provider-setup, /api/free-starter, /api/usage/plan); nothing is
-   decided here. Advanced registry editing stays in Settings, under "Advanced". */
+/* AI Providers: one guided setup from nothing to running Hireframe tasks.
+   Order: your setup, available to install, installed providers, existing sessions, remote AI, free starter, usage.
+   Every fact comes from the local server (/api/provider-setup, /api/remote-ai, /api/free-starter, /api/usage/plan).
+   Nothing is decided here, so this screen cannot disagree with what the routing really does. */
 (function (root) {
   "use strict";
 
   var st = {
-    loaded: false, loading: false, catalog: null, plan: null, usage: null, error: "",
-    busy: {}, msg: {}, consentFor: "", allowCloud: false, billing: {}, profile: "free_starter", quotaOpen: ""
+    loaded: false, loading: false, catalog: null, plan: null, usage: null, remote: null, error: "",
+    busy: {}, msg: {}, consentFor: "", uninstallFor: "", remoteConfirm: "", allowCloud: false, billing: {}, profile: "free_starter", quotaOpen: ""
   };
   var pollTimer = null;
 
@@ -26,47 +27,35 @@
     });
   }
 
-  function anyInstalling() {
-    return !!(st.catalog && st.catalog.providers.some(function (p) { return p.install_state === "running"; }));
+  function anyBusy() {
+    var c = st.catalog;
+    var inst = !!(c && c.providers.some(function (p) { return p.install_state === "running"; }));
+    var rem = !!(st.remote && Object.keys(st.remote.jobs || {}).some(function (k) { return (st.remote.jobs[k] || {}).status === "running"; }));
+    return inst || rem;
   }
   function schedulePoll() {
     if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; }
-    if (!anyInstalling()) return;
-    pollTimer = setTimeout(function () { pollTimer = null; loadCatalog().then(function () { redraw(); schedulePoll(); }); }, 2500);
+    if (!anyBusy()) return;
+    pollTimer = setTimeout(function () { pollTimer = null; Promise.all([loadCatalog(), loadRemote()]).then(function () { redraw(); schedulePoll(); }); }, 2500);
   }
-  function loadCatalog() {
-    return api("provider-setup/catalog").then(function (d) { st.catalog = d; }).catch(function () { st.error = "catalog"; });
-  }
+  function loadCatalog() { return api("provider-setup/catalog").then(function (d) { st.catalog = d; }).catch(function () { st.error = "catalog"; }); }
+  function loadRemote() { return api("remote-ai/status").then(function (d) { st.remote = d; }).catch(function () {}); }
   function loadPlan(revalidate) {
     return api("free-starter/plan", { profile: st.profile, allow_cloud: st.allowCloud || undefined, revalidate: !!revalidate }).then(function (d) { st.plan = d; }).catch(function () {});
   }
-  function loadUsage() {
-    return api("usage/plan").then(function (d) { st.usage = d; }).catch(function () {});
-  }
+  function loadUsage() { return api("usage/plan").then(function (d) { st.usage = d; }).catch(function () {}); }
   function load() {
     if (st.loading || !ctx() || !ctx().hasToken()) return;
     st.loading = true;
-    Promise.all([loadCatalog(), loadPlan(false), loadUsage()]).then(function () {
+    Promise.all([loadCatalog(), loadRemote(), loadPlan(false), loadUsage()]).then(function () {
       st.loading = false; st.loaded = true; redraw(); schedulePoll();
     });
   }
   function reloadAll() {
-    return Promise.all([loadCatalog(), loadPlan(false), loadUsage()]).then(function () { redraw(); schedulePoll(); });
+    return Promise.all([loadCatalog(), loadRemote(), loadPlan(false), loadUsage()]).then(function () { redraw(); schedulePoll(); });
   }
 
   // ---- small pieces
-  var STEP_NAMES = {
-    discover: ["Found", "Encontrado"], install: ["Installed", "Instalado"], authenticate: ["Signed in", "Sesión iniciada"],
-    test: ["Tested", "Probado"], configure: ["Configured", "Configurado"], ready: ["Ready", "Listo"]
-  };
-  function stepStrip(p) {
-    return '<ol class="pv-steps" aria-label="' + esc(txt("Setup progress", "Progreso")) + '">' + ["discover", "install", "authenticate", "test", "configure", "ready"].map(function (k) {
-      var done = !!p.steps[k];
-      var cur = !done && p.next_step === k;
-      return '<li class="pv-step' + (done ? " done" : cur ? " cur" : "") + '"><span class="pv-mark" aria-hidden="true">' + (done ? "✓" : cur ? "›" : "·") + "</span> " +
-        esc(txt(STEP_NAMES[k][0], STEP_NAMES[k][1])) + "</li>";
-    }).join("") + "</ol>";
-  }
   function tag(text, cls) { return '<span class="tag ' + (cls || "") + '">' + esc(text) + "</span>"; }
   function basisTag(b) {
     var map = { measured: ["Measured", "Medido", "calm"], estimated: ["Estimated", "Estimado", ""], mixed: ["Measured + estimated", "Medido + estimado", ""], "not reported": ["Not reported", "No informado", "attn-decision"], "you entered": ["Entered by you", "Indicado por ti", ""] };
@@ -75,51 +64,69 @@
   }
   function fmt(n) { return Number(n || 0).toLocaleString(lang() === "es" ? "es-ES" : "en-US"); }
 
-  function statusChips(p) {
-    return [
-      tag(p.installed ? txt("Installed", "Instalado") : txt("Not installed", "No instalado"), p.installed ? "calm" : ""),
-      tag(p.supported ? txt("Usable by Hireframe", "Usable por Hireframe") : txt("Not usable by Hireframe yet", "Aún no usable por Hireframe"), p.supported ? "calm" : "attn-err"),
-      tag(p.authenticated === true ? txt("Signed in", "Sesión iniciada") : p.authenticated === false ? txt("Sign-in failed", "Error de sesión") : txt("Sign-in not checked", "Sesión sin comprobar"), p.authenticated === true ? "calm" : p.authenticated === false ? "attn-err" : ""),
-      tag(p.tested ? txt("Tested", "Probado") : txt("Not tested", "Sin probar"), p.tested ? "calm" : "")
-    ].join(" ");
+  var LADDER = [
+    ["available", "Available", "Disponible"], ["found", "Found", "Encontrado"], ["installed", "Installed", "Instalado"], ["authenticated", "Authenticated", "Con sesión"],
+    ["usable", "Usable", "Utilizable"], ["tested", "Tested", "Probado"], ["ready", "Ready", "Listo"]
+  ];
+  function ladder(p) {
+    return '<ol class="pv-steps" aria-label="' + esc(txt("Provider state", "Estado del proveedor")) + '">' + LADDER.map(function (l) {
+      var on = !!p.states[l[0]];
+      return '<li class="pv-step' + (on ? " done" : "") + '"><span class="pv-mark" aria-hidden="true">' + (on ? "✓" : "·") + "</span> " + esc(txt(l[1], l[2])) + "</li>";
+    }).join("") + "</ol>";
   }
 
-  function usageRow(pid) {
-    var u = st.usage && st.usage.providers ? st.usage.providers.filter(function (x) { return x.provider_id === pid; })[0] : null;
-    if (!u) return '<p class="muted small">' + esc(txt("Not used by any routed task yet.", "Aún no lo usa ninguna tarea.")) + "</p>";
-    var q = u.quota || {};
-    var quota = q.status === "you entered"
-      ? esc(txt("Your limit: ", "Tu límite: ") + q.amount + " " + q.unit + "/" + q.period + ". " + txt("About ", "Unos ") + q.estimated_days_of_capacity + txt(" days of capacity at this pace.", " días de capacidad a este ritmo."))
-      : esc(txt("Remaining quota: not reported by this provider.", "Cuota restante: este proveedor no la informa."));
-    return '<p class="small">' + esc(txt("Expected per month: ", "Previsto al mes: ")) + esc(fmt(u.requests_month) + " " + txt("requests", "peticiones") + ", ~" + fmt(u.tokens_month) + " tokens") + " " + basisTag(u.basis) + " " + basisTag(q.status) +
-      '</p><p class="muted small">' + quota + (u.last_30_days && u.last_30_days.requests ? " " + esc(txt("Last 30 days: ", "Últimos 30 días: ") + u.last_30_days.requests + " " + txt("requests recorded", "peticiones registradas")) : "") + "</p>";
+  var ACTION_LABELS = {
+    install: ["Install", "Instalar"], sign_in: ["Sign in", "Iniciar sesión"], test: ["Test", "Probar"], configure: ["Configure", "Configurar"],
+    disable: ["Disable", "Desactivar"], enable: ["Enable", "Activar"], uninstall: ["Uninstall", "Desinstalar"]
+  };
+  function actionButtons(p) {
+    return (p.actions || []).map(function (a) {
+      var lab = ACTION_LABELS[a.id] ? txt(ACTION_LABELS[a.id][0], ACTION_LABELS[a.id][1]) : a.label;
+      var busy = a.id === "test" && st.busy[p.id];
+      return '<button type="button" class="btn sm ' + (a.primary ? "accent" : "ghost") + '" data-act="st-pv-' + esc(a.id) + '" data-id="' + esc(p.id) + '"' + (a.enabled && !busy ? "" : " disabled") + ">" + esc(busy ? txt("Testing...", "Probando...") : lab) + "</button>";
+    }).join("");
   }
-
-  function historyHtml(h) {
-    if (!h || !h.length) return "";
-    return '<details class="pv-hist"><summary class="small">' + esc(txt("Diagnostics", "Diagnóstico")) + " (" + h.length + ")</summary><ul class=\"rec-sub\">" + h.map(function (x) {
-      return "<li>" + esc(x.at + " · " + x.kind + " · " + x.status + (x.count > 1 ? " ×" + x.count : "") + (x.error ? " · " + x.error : "")) + "</li>";
+  function diagHtml(p) {
+    var d = p.diagnostics || [];
+    if (!d.length) return "";
+    return '<details class="pv-hist"><summary class="small">' + esc(txt("Diagnostics", "Diagnóstico")) + " (" + d.length + ")</summary><ul class=\"rec-sub\">" + d.map(function (g) {
+      return "<li>" + esc(g.summary) + (g.explanation ? "<br><span class=\"muted\">" + esc(g.explanation) + "</span>" : "") + "</li>";
     }).join("") + "</ul></details>";
   }
+  function probeLine(p) {
+    var pr = (p.probes || []).slice(-1)[0];
+    if (!pr) return "";
+    return '<p class="muted small">' + esc(txt("Last test: ", "Última prueba: ") + pr.at + " · " + (pr.duration_ms != null ? (pr.duration_ms / 1000).toFixed(1) + " s" : "") + (pr.retries ? " · " + pr.retries + " " + txt("retries", "reintentos") : "") + (pr.truncated ? " · " + txt("answer cut off", "respuesta cortada") : "")) + " " + basisTag("measured") + "</p>";
+  }
 
-  // ---- sections
-  function readiness() {
+  // ---- 1. Your AI setup
+  function yourSetup() {
     var cat = st.catalog;
     if (!cat) return "";
     var ps = cat.providers;
     var ready = ps.filter(function (p) { return p.ready; });
+    var anyFound = ps.filter(function (p) { return p.states.installed && p.states.usable; });
     var profileOn = st.plan && st.plan.active;
-    var label = st.plan ? st.plan.label : "Free Starter";
+    var rc = st.remote && st.remote.cards ? st.remote.cards : [];
+    var remoteUsable = rc.filter(function (c) { return c.in_use && c.tier !== "unavailable"; });
+    var steps = [
+      [txt("Install what is missing", "Instalar lo que falta"), anyFound.length > 0],
+      [txt("Reuse your existing sessions", "Reutilizar tus sesiones"), ps.some(function (p) { return p.session && p.session.state === "valid"; })],
+      [txt("Sign in only where needed", "Iniciar sesión solo donde haga falta"), anyFound.length > 0 && anyFound.every(function (p) { return p.states.authenticated; })],
+      [txt("Test with a real request", "Probar con una petición real"), ready.length > 0],
+      [txt("Choose Free Starter", "Elegir Free Starter"), !!profileOn]
+    ];
     var next = "", act = "";
-    var installedSupported = ps.filter(function (p) { return p.installed && p.supported; });
-    if (!installedSupported.length) {
-      var first = ps.filter(function (p) { return p.cost_model === "free_tier" && p.install_plan && p.install_plan.available && p.supported; })[0];
-      next = first ? txt("Install " + first.name + ": it has a free tier.", "Instala " + first.name + ": tiene nivel gratuito.") : txt("Install an AI tool below, or start a local model.", "Instala una herramienta de IA abajo, o arranca un modelo local.");
-      if (first) act = '<button type="button" class="btn sm accent" data-act="st-pv-consent" data-id="' + esc(first.id) + '">' + esc(txt("Install " + first.name, "Instalar " + first.name)) + "</button>";
-    } else if (!ready.length) {
-      var p0 = installedSupported[0];
-      next = p0.authenticated ? txt("Test " + p0.name + " to finish its setup.", "Prueba " + p0.name + " para terminar su configuración.") : txt("Sign in to " + p0.name + ", then test it.", "Inicia sesión en " + p0.name + " y pruébalo.");
-      act = '<button type="button" class="btn sm accent" data-act="' + (p0.authenticated ? "st-pv-verify" : "st-pv-auth") + '" data-id="' + esc(p0.id) + '">' + esc(p0.authenticated ? txt("Test", "Probar") : txt("Sign in", "Iniciar sesión")) + "</button>";
+    var todo = anyFound.filter(function (p) { return !p.ready; })[0];
+    if (!anyFound.length) {
+      var first = ps.filter(function (p) { return p.supported && p.install_plan && p.install_plan.available && !p.states.found; })[0];
+      next = first ? txt("Install " + first.name + ".", "Instala " + first.name + ".") : txt("Install an AI tool below, or start a local model.", "Instala una herramienta de IA abajo, o arranca un modelo local.");
+      if (first) act = '<button type="button" class="btn sm accent" data-act="st-pv-install" data-id="' + esc(first.id) + '">' + esc(txt("Install ", "Instalar ") + first.name) + "</button>";
+    } else if (todo && todo.next_action && todo.next_action !== "none") {
+      next = { sign_in: txt("Sign in to " + todo.name + ".", "Inicia sesión en " + todo.name + "."), test: txt("Test " + todo.name + " to finish its setup.", "Prueba " + todo.name + " para terminar su configuración."),
+               install: txt("Install " + todo.name + ".", "Instala " + todo.name + "."), enable: txt("Turn " + todo.name + " on.", "Activa " + todo.name + ".") }[todo.next_action] || todo.name;
+      var lab = { sign_in: txt("Sign in", "Iniciar sesión"), test: txt("Test", "Probar"), install: txt("Install", "Instalar"), enable: txt("Enable", "Activar") }[todo.next_action];
+      if (lab) act = '<button type="button" class="btn sm accent" data-act="st-pv-' + esc(todo.next_action) + '" data-id="' + esc(todo.id) + '">' + esc(lab) + "</button>";
     } else if (!profileOn) {
       next = txt("Choose Free Starter so routine work uses free quota first.", "Elige Free Starter para que el trabajo rutinario use primero cuota gratuita.");
       act = '<a class="btn sm accent" href="#pv-routing" data-act="st-pv-goto">' + esc(txt("See Free Starter", "Ver Free Starter")) + "</a>";
@@ -127,58 +134,19 @@
       next = txt("You are set. Check usage below from time to time.", "Todo listo. Revisa el uso de vez en cuando.");
     }
     return '<section class="card"><div class="card-head"><h2>' + esc(txt("Your AI setup", "Tu configuración de IA")) + "</h2></div>" +
-      '<div class="st-kv"><span>' + esc(txt("Readiness", "Estado")) + "</span><span>" + esc(ready.length ? ready.length + " " + txt("provider(s) ready", "proveedor(es) listo(s)") : txt("No provider is ready yet", "Ningún proveedor listo aún")) + "</span></div>" +
-      '<div class="st-kv"><span>' + esc(txt("Active profile", "Perfil activo")) + "</span><span>" + esc(profileOn ? label : txt("None (Hireframe's own rules and what you set by hand)", "Ninguno (reglas propias y lo que configures a mano)")) + "</span></div>" +
+      '<div class="st-kv"><span>' + esc(txt("Ready to run tasks", "Listos para tareas")) + "</span><span>" + esc(ready.length ? ready.map(function (p) { return p.name; }).concat(remoteUsable.map(function (c) { return c.remote_inference.name + " (remote)"; })).join(", ") : txt("Nothing yet", "Nada todavía")) + "</span></div>" +
+      '<div class="st-kv"><span>' + esc(txt("Active profile", "Perfil activo")) + "</span><span>" + esc(profileOn ? st.plan.label : txt("None", "Ninguno")) + "</span></div>" +
+      '<ol class="pv-steps">' + steps.map(function (x) { return '<li class="pv-step' + (x[1] ? " done" : "") + '"><span class="pv-mark" aria-hidden="true">' + (x[1] ? "✓" : "·") + "</span> " + esc(x[0]) + "</li>"; }).join("") + "</ol>" +
       '<div class="st-kv"><span>' + esc(txt("Next", "Siguiente")) + "</span><span>" + esc(next) + "</span></div>" +
       (act ? '<div class="fu-actions">' + act + "</div>" : "") + "</section>";
   }
 
-  function installedCard(p) {
-    var busy = !!st.busy[p.id];
-    var msg = st.msg[p.id] ? '<p class="small">' + esc(st.msg[p.id]) + "</p>" : "";
-    var actions = "";
-    if (p.supported) {
-      actions += '<button type="button" class="btn sm ' + (p.authenticated ? "ghost" : "accent") + '" data-act="st-pv-auth" data-id="' + esc(p.id) + '">' + esc(txt("Sign in", "Iniciar sesión")) + "</button>";
-      actions += '<button type="button" class="btn sm ' + (p.authenticated ? "accent" : "ghost") + '" data-act="st-pv-verify" data-id="' + esc(p.id) + '"' + (busy ? " disabled" : "") + ">" + esc(busy ? txt("Testing...", "Probando...") : txt("Test", "Probar")) + "</button>";
-    } else {
-      actions += '<button type="button" class="btn sm ghost" data-act="st-pv-verify" data-id="' + esc(p.id) + '"' + (busy ? " disabled" : "") + ">" + esc(txt("Check", "Comprobar")) + "</button>";
-    }
-    if (p.record_id) {
-      actions += '<button type="button" class="btn sm ghost" data-act="st-pv-toggle" data-id="' + esc(p.record_id) + '" data-on="' + (p.enabled ? "1" : "0") + '">' + esc(p.enabled ? txt("Disable", "Desactivar") : txt("Enable", "Activar")) + "</button>";
-      actions += '<button type="button" class="btn sm ghost" data-act="st-pv-remove" data-id="' + esc(p.record_id) + '">' + esc(txt("Remove", "Quitar")) + "</button>";
-    }
-    return '<div class="st-prov-item"><div class="st-prov-head"><div><strong>' + esc(p.name) + "</strong> " + tag(p.cost_text) + "<p class=\"muted small\">" + esc(p.does) + "</p></div>" +
-      '<div class="fu-actions">' + actions + "</div></div>" +
-      '<div class="st-caps">' + statusChips(p) + "</div>" + stepStrip(p) +
-      (p.can_use.length ? '<p class="small">' + esc(txt("Hireframe can use: ", "Hireframe puede usar: ") + p.can_use.join(", ")) + "</p>" : '<p class="small muted">' + esc(txt("Hireframe cannot use it yet: ", "Hireframe aún no puede usarlo: ") + (p.cannot_use[0] || "")) + "</p>") +
-      (p.last_error ? '<p class="small muted">' + esc(p.last_error) + "</p>" : "") + msg + usageRow(p.record_id) + historyHtml(p.history) + "</div>";
-  }
-
-  function otherRecordCard(r) {
-    var tagTxt = r.type === "api" ? txt("Paid API: never used automatically", "API de pago: nunca se usa automáticamente") : txt("Local model", "Modelo local");
-    var stText = r.last_status === "ok" ? txt("Connected", "Conectado") : r.last_status === "error" ? txt("Error", "Error") : txt("Not tested", "Sin probar");
-    return '<div class="st-prov-item"><div class="st-prov-head"><div><strong>' + esc(r.name) + "</strong> " + tag(tagTxt) + " " + tag(stText, r.last_status === "ok" ? "calm" : "") +
-      '<p class="muted small">' + esc(r.model || r.url || "") + "</p></div>" +
-      '<div class="fu-actions"><button type="button" class="btn sm ghost" data-act="st-prov-test" data-id="' + esc(r.id) + '">' + esc(txt("Test", "Probar")) + "</button>" +
-      '<button type="button" class="btn sm ghost" data-act="st-pv-toggle" data-id="' + esc(r.id) + '" data-on="' + (r.enabled === false ? "0" : "1") + '">' + esc(r.enabled === false ? txt("Enable", "Activar") : txt("Disable", "Desactivar")) + "</button>" +
-      '<button type="button" class="btn sm ghost" data-act="st-pv-remove" data-id="' + esc(r.id) + '">' + esc(txt("Remove", "Quitar")) + "</button></div></div>" + historyHtml(r.history) + "</div>";
-  }
-
-  function installed(registry) {
-    var cat = st.catalog;
-    if (!cat) return "";
-    var cards = cat.providers.filter(function (p) { return p.installed || p.record_id; }).map(installedCard);
-    ((registry && registry.providers) || []).filter(function (r) { return r.type !== "cli_agent"; }).forEach(function (r) { cards.push(otherRecordCard(r)); });
-    return '<section class="card"><div class="card-head"><h2>' + esc(txt("Installed providers", "Proveedores instalados")) + "</h2><p>" +
-      esc(txt("One card per provider. Installed, signed in, usable and tested are four separate facts.", "Una tarjeta por proveedor. Instalado, con sesión, usable y probado son cuatro cosas distintas.")) + "</p></div>" +
-      (cards.length ? '<div class="st-prov-list">' + cards.join("") + "</div>" : '<p class="muted">' + esc(txt("Nothing installed yet.", "Nada instalado aún.")) + "</p>") + "</section>";
-  }
-
+  // ---- 2. Available to install
   function available() {
     var cat = st.catalog;
     if (!cat) return "";
     var env = cat.environment || {};
-    var items = cat.providers.filter(function (p) { return !p.installed; });
+    var items = cat.providers.filter(function (p) { return !p.states.found; });
     if (!items.length) return "";
     var cards = items.map(function (p) {
       var plan = p.install_plan || {};
@@ -186,21 +154,99 @@
       var consent = st.consentFor === p.id && plan.available
         ? '<div class="rec-decision"><span>' + esc(txt("This will run: ", "Esto ejecutará: ")) + "<code>" + esc(plan.preview) + "</code><br>" +
           esc(txt("It writes only to ", "Escribe solo en ") + plan.writes_to + txt(". No administrator rights, no changes to your shell.", ". Sin permisos de administrador ni cambios en tu terminal.")) + "</span>" +
-          '<button type="button" class="btn sm accent" data-act="st-pv-install" data-id="' + esc(p.id) + '">' + esc(txt("Install now", "Instalar ahora")) + '</button> <button type="button" class="btn sm ghost" data-act="st-pv-consent" data-id="">' + esc(txt("Cancel", "Cancelar")) + "</button></div>"
+          '<button type="button" class="btn sm accent" data-act="st-pv-install-go" data-id="' + esc(p.id) + '">' + esc(txt("Install now", "Instalar ahora")) + '</button> <button type="button" class="btn sm ghost" data-act="st-pv-install" data-id="">' + esc(txt("Cancel", "Cancelar")) + "</button></div>"
         : "";
       var action = plan.available
-        ? '<button type="button" class="btn sm accent" data-act="st-pv-consent" data-id="' + esc(p.id) + '"' + (running ? " disabled" : "") + ">" + esc(running ? txt("Installing...", "Instalando...") : txt("Install", "Instalar")) + "</button>"
-        : '<button type="button" class="btn sm ghost" data-act="st-pv-verify" data-id="' + esc(p.id) + '">' + esc(txt("Check again", "Comprobar de nuevo")) + "</button>";
-      return '<div class="st-prov-item"><div class="st-prov-head"><div><strong>' + esc(p.name) + "</strong> " + tag(p.cost_text) + " " + (p.supported ? tag(txt("Usable by Hireframe", "Usable por Hireframe"), "calm") : tag(txt("Detected only: no verified text-only mode", "Solo detectable: sin modo de texto verificado"), "attn-err")) +
+        ? '<button type="button" class="btn sm accent" data-act="st-pv-install" data-id="' + esc(p.id) + '"' + (running ? " disabled" : "") + ">" + esc(running ? txt("Installing...", "Instalando...") : (p.install_state === "interrupted" || p.install_state === "failed" ? txt("Try again", "Reintentar") : txt("Install", "Instalar"))) + "</button>"
+        : '<button type="button" class="btn sm ghost" data-act="st-pv-recheck-one" data-id="' + esc(p.id) + '">' + esc(txt("Check again", "Comprobar de nuevo")) + "</button>";
+      return '<div class="st-prov-item"><div class="st-prov-head"><div><strong>' + esc(p.name) + "</strong> " + tag(p.cost_text) + " " +
+        (p.supported ? tag(txt("Hireframe can run it", "Hireframe puede ejecutarlo"), "calm") : tag(txt("Detected only", "Solo detectable"), "attn-err")) +
         '<p class="muted small">' + esc(p.does) + '</p><p class="muted small">' + esc(p.cost_note) + "</p>" +
         (plan.available ? "" : '<p class="small">' + esc(plan.reason || plan.manual || "") + (plan.docs ? ' <a href="' + esc(plan.docs) + '" target="_blank" rel="noopener noreferrer">' + esc(txt("Official page", "Página oficial")) + "</a>" : "") + "</p>") +
-        (p.install_state === "failed" ? '<p class="small" style="color:var(--red-ink)">' + esc(p.install_error) + "</p>" : "") +
+        (p.install_state === "failed" || p.install_state === "interrupted" ? '<p class="small">' + esc(p.install_state === "interrupted" ? p.status_line : p.install_error) + "</p>" : "") +
         (running || p.install_state === "failed" ? '<pre class="small pv-log">' + esc((p.install_log || []).join("\n")) + "</pre>" : "") +
         "</div><div class=\"fu-actions\">" + action + "</div></div>" + consent + "</div>";
     }).join("");
     return '<section class="card"><div class="card-head"><h2>' + esc(txt("Available to install", "Disponibles para instalar")) + "</h2><p>" +
-      esc(txt("This computer: ", "Este equipo: ") + (env.os || "") + " " + (env.arch || "") + ". " + txt("Installs use the official package and need your OK. You sign in afterwards in the provider's own window.", "Las instalaciones usan el paquete oficial y necesitan tu OK. Después inicias sesión en la ventana del propio proveedor.")) + "</p></div>" +
+      esc(txt("This computer: ", "Este equipo: ") + (env.os || "") + " " + (env.arch || "") + ". " + txt("Installs use the official package and need your OK. Anything you already have installed is detected below, not installed again.", "Las instalaciones usan el paquete oficial y necesitan tu OK. Lo que ya tengas instalado se detecta abajo, no se vuelve a instalar.")) + "</p></div>" +
       '<div class="st-prov-list">' + cards + "</div></section>";
+  }
+
+  // ---- 3. Installed providers
+  function installedCard(p) {
+    var msg = st.msg[p.id] ? '<p class="small">' + esc(st.msg[p.id]) + "</p>" : "";
+    var uninst = st.uninstallFor === p.id
+      ? '<div class="rec-decision"><span>' + esc(txt("Remove the copy Hireframe installed. Your sign-in and settings are not touched.", "Quitar la copia que instaló Hireframe. Tu sesión y ajustes no se tocan.")) + '</span><button type="button" class="btn sm caution" data-act="st-pv-uninstall-go" data-id="' + esc(p.id) + '">' + esc(txt("Uninstall", "Desinstalar")) + '</button> <button type="button" class="btn sm ghost" data-act="st-pv-uninstall-cancel">' + esc(txt("Cancel", "Cancelar")) + "</button></div>" : "";
+    return '<div class="st-prov-item"><div class="st-prov-head"><div><strong>' + esc(p.name) + "</strong> " + tag(p.cost_text) + (p.version ? " " + tag(p.version) : "") +
+      '<p class="muted small">' + esc(p.does) + "</p></div><div class=\"fu-actions\">" + actionButtons(p) + "</div></div>" +
+      ladder(p) + '<p class="pv-line"><strong>' + esc(p.status_line) + "</strong></p>" + msg +
+      (p.cannot_use.length ? '<p class="small muted">' + esc(txt("Hireframe cannot run it yet: ", "Hireframe aún no puede ejecutarlo: ") + p.cannot_use[0]) + "</p>" : "") +
+      probeLine(p) + uninst + diagHtml(p) + "</div>";
+  }
+  function otherRecordCard(r) {
+    var tagTxt = r.type === "api" ? txt("Paid API: never used automatically", "API de pago: nunca se usa automáticamente") : txt("Local model", "Modelo local");
+    var stText = r.last_status === "ok" ? txt("Connected", "Conectado") : r.last_status === "error" ? txt("Error", "Error") : txt("Not tested", "Sin probar");
+    return '<div class="st-prov-item"><div class="st-prov-head"><div><strong>' + esc(r.name) + "</strong> " + tag(tagTxt) + " " + tag(stText, r.last_status === "ok" ? "calm" : "") +
+      '<p class="muted small">' + esc(r.model || r.url || "") + "</p></div>" +
+      '<div class="fu-actions"><button type="button" class="btn sm ghost" data-act="st-prov-test" data-id="' + esc(r.id) + '">' + esc(txt("Test", "Probar")) + "</button>" +
+      '<button type="button" class="btn sm ghost" data-act="st-pv-toggle" data-id="' + esc(r.id) + '" data-on="' + (r.enabled === false ? "0" : "1") + '">' + esc(r.enabled === false ? txt("Enable", "Activar") : txt("Disable", "Desactivar")) + "</button>" +
+      '<button type="button" class="btn sm ghost" data-act="st-pv-remove" data-id="' + esc(r.id) + '">' + esc(txt("Remove", "Quitar")) + "</button></div></div></div>";
+  }
+  function installed(registry) {
+    var cat = st.catalog;
+    if (!cat) return "";
+    var cards = cat.providers.filter(function (p) { return p.states.found; }).map(installedCard);
+    ((registry && registry.providers) || []).filter(function (r) { return r.type !== "cli_agent"; }).forEach(function (r) { cards.push(otherRecordCard(r)); });
+    return '<section class="card"><div class="card-head"><h2>' + esc(txt("Installed providers", "Proveedores instalados")) + "</h2><p>" +
+      esc(txt("One card each. Available, found, installed, authenticated, usable, tested and ready are seven separate facts, checked just now.", "Una tarjeta cada uno. Disponible, encontrado, instalado, con sesión, utilizable, probado y listo son siete hechos distintos, comprobados ahora.")) + "</p></div>" +
+      (cards.length ? '<div class="st-prov-list">' + cards.join("") + "</div>" : '<p class="muted">' + esc(txt("Nothing installed yet.", "Nada instalado aún.")) + "</p>") + "</section>";
+  }
+
+  // ---- 4. Existing sessions
+  function sessions() {
+    var cat = st.catalog;
+    if (!cat) return "";
+    var rows = cat.providers.filter(function (p) { return p.states.installed && p.supported; }).map(function (p) {
+      var s = p.session || {};
+      var cls = s.state === "valid" ? "calm" : (s.state === "expired" || s.state === "none") ? "attn-err" : "attn-decision";
+      var q = (s.quota || []).map(function (r) { return esc(r.group + " · " + r.limit + ": " + r.remaining); }).join("<br>");
+      return "<tr><td>" + esc(p.name) + "</td><td>" + tag(s.label || "", cls) + '</td><td class="small">' + esc(s.detail || "") + (s.missing_check ? "<br><span class=\"muted\">" + esc(s.missing_check) + "</span>" : "") + (q ? "<br>" + q + " " + basisTag("measured") : "") +
+        '</td><td class="muted small">' + esc(txt("Checked with: ", "Comprobado con: ") + (s.method || "")) + "</td></tr>";
+    }).join("");
+    if (!rows) return "";
+    return '<section class="card"><div class="card-head"><h2>' + esc(txt("Existing sessions", "Sesiones existentes")) + "</h2><p>" +
+      esc(txt("Hireframe asks each tool whether it is already signed in and reuses it. It never reads or copies a token, and it asks you to sign in only when there is no valid session.", "Hireframe pregunta a cada herramienta si ya tiene sesión y la reutiliza. Nunca lee ni copia un token, y solo te pide iniciar sesión si no hay una sesión válida.")) + "</p></div>" +
+      '<div class="table-wrap"><table class="craft-table"><thead><tr><th>' + esc(txt("Tool", "Herramienta")) + "</th><th>" + esc(txt("Session", "Sesión")) + "</th><th>" + esc(txt("Detail", "Detalle")) + "</th><th></th></tr></thead><tbody>" + rows + "</tbody></table></div></section>";
+  }
+
+  // ---- 5. Remote AI
+  var CAUSES = { dns: ["The name could not be found", "No se encontró el nombre"], network: ["The machine did not answer", "La máquina no responde"], tailscale_off: ["Tailscale is off", "Tailscale está apagado"],
+    tailscale_missing: ["Tailscale is not installed", "Tailscale no está instalado"], auth: ["The server rejected the key", "El servidor rechazó la clave"], auth_needed: ["The server wants an API key", "El servidor pide una clave"],
+    server: ["The server returned an error", "El servidor devolvió un error"], ok: ["Reachable", "Alcanzable"] };
+  function remote() {
+    var r = st.remote;
+    if (!r) return "";
+    var cards = (r.cards || []).map(function (c) {
+      var job = (r.jobs || {})[c.provider_id] || {};
+      var running = job.status === "running";
+      var cause = CAUSES[c.cause] ? txt(CAUSES[c.cause][0], CAUSES[c.cause][1]) : c.cause;
+      var prof = c.profile;
+      var conf = st.remoteConfirm === c.provider_id
+        ? '<div class="rec-decision"><span>' + esc(txt("This sends one short request to " + c.remote_inference.host + " and measures speed, retries and whether the answer is complete. Hireframe runs OpenCode here with every tool denied.", "Esto envía una petición corta a " + c.remote_inference.host + " y mide velocidad, reintentos y si la respuesta llega completa. Hireframe ejecuta OpenCode aquí con todas las herramientas denegadas.")) + '</span><button type="button" class="btn sm accent" data-act="st-pv-remote-go" data-id="' + esc(c.provider_id) + '" data-model="' + esc(c.model) + '">' + esc(txt("Measure now", "Medir ahora")) + '</button> <button type="button" class="btn sm ghost" data-act="st-pv-remote-ask" data-id="">' + esc(txt("Cancel", "Cancelar")) + "</button></div>" : "";
+      return '<div class="st-prov-item"><div class="st-prov-head"><div><strong>' + esc(c.name) + "</strong> " + tag(txt(c.status, c.status === "Connected" ? "Conectado" : c.status === "Disconnected" ? "Desconectado" : "Requiere atención"), c.status === "Connected" ? "calm" : "attn-err") + "</div>" +
+        '<div class="fu-actions"><button type="button" class="btn sm accent" data-act="st-pv-remote-ask" data-id="' + esc(c.provider_id) + '"' + (running ? " disabled" : "") + ">" + esc(running ? txt("Measuring...", "Midiendo...") : (prof ? txt("Measure again", "Medir de nuevo") : txt("Use and measure", "Usar y medir"))) + "</button></div></div>" +
+        '<div class="st-kv"><span>' + esc(txt("Local agent", "Agente local")) + "</span><span>" + esc(c.local_agent.name + " · " + txt("on this computer, tools denied", "en este equipo, herramientas denegadas")) + "</span></div>" +
+        '<div class="st-kv"><span>' + esc(txt("Remote inference", "Inferencia remota")) + "</span><span>" + esc(c.remote_inference.name + " · " + c.remote_inference.host) + "</span></div>" +
+        '<div class="st-kv"><span>' + esc(txt("Model", "Modelo")) + "</span><span>" + esc(c.model) + (c.model_available ? " " + tag(txt("served", "disponible"), "calm") : " " + tag(txt("not listed by the server", "no lo lista el servidor"), "attn-err")) + "</span></div>" +
+        '<div class="st-kv"><span>' + esc(txt("Connection", "Conexión")) + "</span><span>" + esc(c.tailscale + " · " + cause + (c.latency_ms_probe != null ? " · " + c.latency_ms_probe + " ms" : "")) + "</span></div>" +
+        (prof ? '<div class="st-kv"><span>' + esc(txt("Measured", "Medido")) + "</span><span>" + esc((prof.ok ? (prof.latency_ms / 1000).toFixed(1) + " s" : txt("failed", "falló")) + (prof.retries ? " · " + prof.retries + " " + txt("retries (server busy)", "reintentos (servidor ocupado)") : "") + " · " + (prof.complete ? txt("complete answer", "respuesta completa") : txt("incomplete answer", "respuesta incompleta")) + (prof.error ? " · " + prof.error : "")) + " " + basisTag("measured") + "</span></div>" : "") +
+        '<p class="small">' + esc(c.tier_text) + "</p>" + (job.status === "failed" ? '<p class="small">' + esc(job.error) + "</p>" : "") + conf + "</div>";
+    }).join("");
+    var ts = r.tailscale || {};
+    var body = cards || '<p class="muted">' + esc(r.opencode_installed ? txt("OpenCode has no remote model configured. If you set one up in OpenCode (an OpenAI-compatible address, for example Lemonade over Tailscale), it appears here.", "OpenCode no tiene un modelo remoto configurado. Si lo configuras en OpenCode (una dirección compatible con OpenAI, por ejemplo Lemonade por Tailscale), aparecerá aquí.") : txt("Install OpenCode to use a remote model.", "Instala OpenCode para usar un modelo remoto.")) + "</p>";
+    return '<section class="card"><div class="card-head"><h2>' + esc(txt("Remote AI", "IA remota")) + "</h2><p>" +
+      esc(txt("OpenCode runs on this computer; the model runs on another machine and only generates text. Hireframe reuses your OpenCode setup without changing it, and never installs or changes Tailscale.", "OpenCode se ejecuta en este equipo; el modelo corre en otra máquina y solo genera texto. Hireframe reutiliza tu configuración de OpenCode sin cambiarla, y nunca instala ni cambia Tailscale.")) + "</p></div>" +
+      '<div class="st-kv"><span>Tailscale</span><span>' + esc(ts.detail || "") + "</span></div>" + body + "</section>";
   }
 
   function routing() {
@@ -213,7 +259,7 @@
     });
     var table = ["cheapest", "efficient", "strong"].map(function (b) {
       var x = rows[b]; if (!x) return "";
-      return "<tr><td>" + esc(x.tasks.join(", ")) + "</td><td>" + esc(x.r.provider) + (x.r.kind !== "deterministic" ? " " + tag(x.r.kind.replace("_", " ")) : "") + '</td><td class="muted small">' + esc(x.r.why) + "</td></tr>";
+      return "<tr><td>" + esc(x.tasks.join(", ")) + "</td><td>" + esc(x.r.provider) + (x.r.kind !== "deterministic" ? " " + tag(x.r.kind.replace("_", " ")) : "") + '</td><td class="muted small">' + esc(x.r.why) + (x.r.evidence ? " " + x.r.evidence : "") + "</td></tr>";
     }).join("");
     var needConfirm = (pl.excluded || []).filter(function (e) { return e.needs_confirmation === "billing"; });
     var confirms = needConfirm.map(function (e) {
@@ -267,7 +313,7 @@
 
   function render(registry, advancedHtml) {
     if (!st.loaded) { load(); return '<section class="card"><p class="muted">' + esc(txt("Looking at what is installed...", "Mirando qué hay instalado...")) + "</p></section>" + (advancedHtml || ""); }
-    return readiness() + installed(registry) + available() + routing() +
+    return yourSetup() + available() + installed(registry) + sessions() + remote() + routing() +
       '<details class="st-advanced"><summary class="btn sm ghost">' + esc(txt("Advanced: all registered providers, manual routing and policy", "Avanzado: todos los proveedores, enrutado manual y política")) + "</summary>" + (advancedHtml || "") + "</details>";
   }
 
@@ -276,8 +322,8 @@
   function handleAction(act, el) {
     var id = el && el.dataset ? el.dataset.id : "";
     if (act === "st-pv-goto") { var t = typeof document !== "undefined" && document.getElementById("pv-routing"); if (t && t.scrollIntoView) t.scrollIntoView(); return true; }
-    if (act === "st-pv-consent") { st.consentFor = id || ""; redraw(); return true; }
-    if (act === "st-pv-install") {
+    if (act === "st-pv-install") { st.consentFor = id || ""; redraw(); return true; }
+    if (act === "st-pv-install-go") {
       st.consentFor = "";
       api("provider-setup/install", { provider: id, consent: true }).then(function (r) {
         if (!r.ok) setMsg(id, r.error || "Could not start.");
@@ -285,11 +331,11 @@
       }).then(function () { redraw(); schedulePoll(); });
       return true;
     }
-    if (act === "st-pv-auth") {
-      api("provider-setup/auth", { provider: id }).then(function (r) { setMsg(id, r.message || r.error || ""); redraw(); });
+    if (act === "st-pv-sign_in") {
+      api("provider-setup/auth", { provider: id }).then(function (r) { setMsg(id, r.message || r.error || ""); return loadCatalog(); }).then(redraw);
       return true;
     }
-    if (act === "st-pv-verify") {
+    if (act === "st-pv-test") {
       st.busy[id] = true; setMsg(id, ""); redraw();
       api("provider-setup/verify", { provider: id }).then(function (r) {
         st.busy[id] = false;
@@ -298,14 +344,31 @@
       }).catch(function () { st.busy[id] = false; redraw(); });
       return true;
     }
+    if (act === "st-pv-configure") { api("provider-setup/configure", { provider: id }).then(reloadAll); return true; }
+    if (act === "st-pv-disable" || act === "st-pv-enable") {
+      var p = st.catalog && st.catalog.providers.filter(function (x) { return x.id === id; })[0];
+      if (p && p.record_id) ctx().srvApi("providers", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: p.record_id, enabled: act === "st-pv-enable" }) }).then(function () { return reloadAll(); }).then(function () { if (root.HireframeSettings && root.HireframeSettings.refresh) root.HireframeSettings.refresh(); });
+      return true;
+    }
+    if (act === "st-pv-uninstall") { st.uninstallFor = id; redraw(); return true; }
+    if (act === "st-pv-uninstall-cancel") { st.uninstallFor = ""; redraw(); return true; }
+    if (act === "st-pv-uninstall-go") {
+      st.uninstallFor = "";
+      api("provider-setup/uninstall", { provider: id, consent: true }).then(function (r) { setMsg(id, r.message || r.error || ""); return reloadAll(); });
+      return true;
+    }
     if (act === "st-pv-toggle") {
       var on = el.dataset.on === "1";
-      ctx().srvApi("providers", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: id, enabled: !on, template: undefined }) })
+      ctx().srvApi("providers", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: id, enabled: !on }) })
         .then(function () { return reloadAll(); }).then(function () { if (root.HireframeSettings && root.HireframeSettings.refresh) root.HireframeSettings.refresh(); });
       return true;
     }
-    if (act === "st-pv-remove") {
-      api("provider-setup/remove", { id: id }).then(function (r) { setMsg(id, r.note || ""); return reloadAll(); });
+    if (act === "st-pv-remove") { api("provider-setup/remove", { id: id }).then(function (r) { setMsg(id, r.note || ""); return reloadAll(); }); return true; }
+    if (act === "st-pv-recheck-one") { reloadAll(); return true; }
+    if (act === "st-pv-remote-ask") { st.remoteConfirm = id || ""; redraw(); return true; }
+    if (act === "st-pv-remote-go") {
+      st.remoteConfirm = "";
+      api("remote-ai/test", { provider_id: id, model: el.dataset.model, confirm: true }).then(function () { return loadRemote(); }).then(function () { redraw(); schedulePoll(); });
       return true;
     }
     if (act === "st-pv-profile") { st.profile = el.dataset.p || "free_starter"; loadPlan(false).then(redraw); return true; }
