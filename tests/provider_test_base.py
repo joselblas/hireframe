@@ -41,7 +41,13 @@ class Base(unittest.TestCase):
         hfcore.CONFIG, hfcore.CONFIG_DIR = self.cfg, self.cfgdir
         self.regpath = self.cfgdir / "providers.json"
         providers._registry_path = lambda: self.regpath
-        self._env = {k: os.environ.get(k) for k in ("HIREFRAME_TOOLS_DIR", "HIREFRAME_DATA", "PATH")}
+        self._env = {k: os.environ.get(k) for k in ("HIREFRAME_TOOLS_DIR", "HIREFRAME_DATA", "PATH", "HOME", "OPENCODE_CONFIG_DIR", "GEMINI_API_KEY", "GOOGLE_API_KEY", "MISTRAL_API_KEY")}
+        # A throwaway HOME: session detection looks at ~/.gemini, ~/.vibe and OpenCode's config, never the real ones.
+        (self.root / "home").mkdir()
+        os.environ["HOME"] = str(self.root / "home")
+        os.environ["OPENCODE_CONFIG_DIR"] = str(self.root / "home" / ".config" / "opencode")
+        for k in ("GEMINI_API_KEY", "GOOGLE_API_KEY", "MISTRAL_API_KEY"):
+            os.environ.pop(k, None)
         os.environ["HIREFRAME_TOOLS_DIR"] = str(self.tools)
         os.environ["HIREFRAME_DATA"] = str(self.data)
         os.environ["PATH"] = "/usr/bin:/bin"          # nothing real is found unless a test creates it

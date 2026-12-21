@@ -75,7 +75,7 @@ CATALOG = {
     },
     "opencode": {
         "template": "opencode", "name": "OpenCode", "vendor": "OpenCode",
-        "does": "Open-source coding agent that can use many model providers, including some free models.",
+        "does": "Open-source coding agent that runs locally and can use many model providers, including a remote model of your own. Hireframe runs it text-only: every tool is denied.",
         "cost_model": "free_tier",
         "cost_note": "OpenCode has offered some free models; which ones, and for how long, changes. Other providers use your own account or key.",
         "docs": "https://opencode.ai/docs",
@@ -84,7 +84,7 @@ CATALOG = {
     },
     "mistral_vibe": {
         "template": "mistral_vibe", "name": "Mistral Vibe", "vendor": "Mistral AI",
-        "does": "Mistral's command-line coding agent.",
+        "does": "Mistral's command-line coding agent. Hireframe runs it headless with every tool call denied and a zero spending cap.",
         "cost_model": "unknown",
         "cost_note": "Needs a Mistral account. Check Mistral's current plans for any included or free usage.",
         "docs": "https://docs.mistral.ai/",
@@ -96,7 +96,7 @@ CATALOG = {
     },
     "antigravity": {
         "template": "antigravity", "name": "Antigravity CLI", "vendor": "Google",
-        "does": "Command-line agent from Antigravity.",
+        "does": "Google's Antigravity command-line agent. Hireframe runs it in plan mode, sandboxed. It reports its own quota.",
         "cost_model": "unknown",
         "cost_note": "Check the Antigravity plan you use.",
         "docs": "https://antigravity.google/",
@@ -105,17 +105,19 @@ CATALOG = {
         "auth": {"argv": [], "how": "Sign in inside Antigravity's own flow."},
     },
     "goose": {
-        "template": "goose", "name": "Goose", "vendor": "Block", "listed": "if_installed",
-        "does": "Open-source agent. Detected only.",
+        "template": "goose", "name": "Goose", "vendor": "Block", "listed": "always",
+        "does": "Open-source agent. Hireframe has no verified text-only mode for it, so it is only detected.",
         "cost_model": "unknown", "cost_note": "Depends on the model provider you configure in Goose.",
         "docs": "https://block.github.io/goose/", "install": [], "install_manual": "Install it from the official Goose documentation.",
         "auth": {"argv": [], "how": "Configured inside Goose."},
     },
     "aider": {
-        "template": "aider", "name": "Aider", "vendor": "Aider", "listed": "if_installed",
-        "does": "Open-source pair-programming agent. Detected only.",
+        "template": "aider", "name": "Aider", "vendor": "Aider", "listed": "always",
+        "does": "Open-source pair-programming agent that edits files. Hireframe has no verified text-only mode for it, so it is only detected.",
         "cost_model": "unknown", "cost_note": "Depends on the model provider you configure in Aider.",
-        "docs": "https://aider.chat/docs/install.html", "install": [], "install_manual": "Install it from the official Aider documentation.",
+        "docs": "https://aider.chat/docs/install.html",
+        "install": [{"id": "uv", "label": "uv tool install aider-chat", "type": "uv", "package": "aider-chat"}],
+        "install_manual": "Install it from the official Aider documentation.",
         "auth": {"argv": [], "how": "Configured inside Aider."},
     },
 }
@@ -145,15 +147,134 @@ def _which(name):
 
 
 def resolve(provider_id):
+    """(executable name, path or None). One lookup for the whole screen: PATH, the usual user bins and Hireframe's tools."""
     tpl = providers.PROVIDER_TEMPLATES.get(provider_id) or {}
     exe = tpl.get("executable") or provider_id
     return exe, cli_agent_runner._resolve_executable(exe)
+
+
+def _run_quiet(argv, timeout=15):
+    """Run a read-only status command. Returns (returncode, text) or (None, reason). Never prints or stores output."""
+    try:
+        r = subprocess.run(argv, capture_output=True, text=True, timeout=timeout, env=cli_agent_runner.sanitized_env(), stdin=subprocess.DEVNULL, shell=False)
+        return r.returncode, ((r.stdout or "") + "\n" + (r.stderr or "")).strip()
+    except subprocess.TimeoutExpired:
+        return None, "timed out after %ds" % timeout
+    except (OSError, subprocess.SubprocessError) as e:
+        return None, str(e)[:120]
+
+
+def verify_install(path):
+    """Installed means the program ran and told us its version. Found only means a file is there."""
+    rc, out = _run_quiet([path, "--version"], timeout=20)
+    line = (out.splitlines() or [""])[0].strip()
+    import re
+    m = re.search(r"\d+\.\d+(\.\d+)?", line)
+    if rc == 0 and m:
+        return {"ok": True, "version": line[:80]}
+    return {"ok": False, "version": "", "error": ("It did not run: " + (line or "no output"))[:160] if rc is not None else ("It did not run: " + out)[:160]}
 
 
 def supported_by_hireframe(provider_id):
     tpl = providers.PROVIDER_TEMPLATES.get(provider_id) or {}
     _, contract = cli_agent_runner.get_agent_contract(tpl.get("provider") or provider_id)
     return bool(contract and contract.get("supported") and contract.get("restrictions_enforceable")), (contract or {}).get("unsupported_reason", "")
+
+
+# ------------------------------------------------------------------ existing sessions
+# Each provider's own status command or credential file decides. Nothing here reads a token: only whether
+# the official tool says it is signed in, or whether its own store exists.
+SESSION_LABELS = {
+    "valid": "Valid session found. No sign-in needed.",
+    "present_unverified": "A saved session exists but could not be verified without a request.",
+    "expired": "The session has expired.",
+    "none": "No session found. Sign-in needed.",
+    "unknown": "Could not check the session.",
+}
+
+
+def _session(state, method, detail="", billing="", missing="", quota=None):
+    return {"state": state, "label": SESSION_LABELS.get(state, ""), "method": method, "detail": detail, "billing": billing, "missing_check": missing, "quota": quota or []}
+
+
+def _parse_agy_usage(text):
+    rows = []
+    for ln in (text or "").splitlines():
+        parts = [x.strip() for x in ln.split("\t")]
+        if len(parts) >= 3 and parts[2]:
+            rows.append({"group": parts[0], "limit": parts[1], "remaining": parts[2], "resets": parts[3] if len(parts) > 3 else "", "basis": "measured"})
+    return rows
+
+
+def auth_status(provider_id, path=None):
+    """What the provider itself says about the existing session. Never starts a sign-in."""
+    if path is None:
+        _, path = resolve(provider_id)
+    if not path:
+        return _session("none", "not installed")
+    home = Path.home()
+    if provider_id == "claude":
+        rc, out = _run_quiet([path, "auth", "status"], 20)
+        try:
+            j = json.loads(out[out.index("{"):out.rindex("}") + 1])
+        except ValueError:
+            return _session("unknown", "claude auth status", "Its status command gave no readable answer.")
+        if not j.get("loggedIn"):
+            return _session("none", "claude auth status")
+        exp = str(j.get("loginExpiresAt") or "")
+        try:
+            if exp and datetime.strptime(exp[:19], "%Y-%m-%dT%H:%M:%S") < datetime.utcnow():
+                return _session("expired", "claude auth status", "Expired " + exp[:10])
+        except ValueError:
+            pass
+        method = str(j.get("authMethod") or "")
+        return _session("valid", "claude auth status", "Signed in with " + (method or "your account"),
+                        billing="subscription" if method == "claude.ai" else ("api" if "api" in method.lower() or "console" in method.lower() else ""))
+    if provider_id == "codex":
+        rc, out = _run_quiet([path, "login", "status"], 20)
+        low = out.lower()
+        if "logged in" in low and "not logged in" not in low:
+            return _session("valid", "codex login status", out.splitlines()[0][:80],
+                            billing="subscription" if "chatgpt" in low else ("api" if "api" in low else ""))
+        return _session("none", "codex login status") if rc is not None else _session("unknown", "codex login status", out)
+    if provider_id == "antigravity":
+        rc, out = _run_quiet([path, "usage"], 25)
+        rows = _parse_agy_usage(out)
+        if rc == 0 and rows:
+            return _session("valid", "agy usage", "Its quota report answered for your account.", quota=rows)
+        return _session("none", "agy usage") if rc is not None else _session("unknown", "agy usage", out)
+    if provider_id == "gemini_cli":
+        env_key = any(os.environ.get(k) for k in ("GEMINI_API_KEY", "GOOGLE_API_KEY"))
+        if (home / ".gemini" / "oauth_creds.json").is_file():
+            return _session("present_unverified", "Gemini CLI's own credential file", "Signed in with Google.", billing="api" if env_key else "",
+                            missing="Gemini CLI has no status command. Press Test: a real request proves the session.")
+        if env_key:
+            return _session("present_unverified", "environment API key", "An API key is set in your environment.", billing="api", missing="A real request proves the key. API use is billed.")
+        return _session("none", "Gemini CLI's own credential file")
+    if provider_id == "mistral_vibe":
+        if (home / ".vibe" / "auth_mechanism.json").is_file() or os.environ.get("MISTRAL_API_KEY"):
+            return _session("present_unverified", "Vibe's own setup", "Vibe has a configured key.", missing="Vibe has no status command. Press Test: a real request proves the key.")
+        return _session("none", "Vibe's own setup")
+    if provider_id == "opencode":
+        rc, out = _run_quiet([path, "auth", "list"], 20)
+        import re
+        creds = [ln for ln in re.sub(r"\x1b\[[0-9;]*m", "", out).splitlines() if re.search(r"\bstored\b|\bconfigured\b|\benv\b", ln)]
+        remote = _opencode_config_providers()
+        if creds or remote:
+            names = [c.split("  ")[0].strip() for c in creds] + [r["name"] for r in remote]
+            return _session("present_unverified", "opencode auth list and its config", "Providers set up in OpenCode: " + ", ".join(sorted(set(n for n in names if n)))[:120],
+                            missing="Press Test: a real request through OpenCode proves the provider answers.")
+        return _session("none", "opencode auth list")
+    return _session("unknown", "no status command")
+
+
+def _opencode_config_providers():
+    """Providers the person already set up in OpenCode's own config. Names and addresses only, never keys."""
+    try:
+        import remote_ai
+        return remote_ai.opencode_providers()
+    except Exception:  # noqa: BLE001 - detection must never break the screen
+        return []
 
 
 # ------------------------------------------------------------------ install plan
@@ -327,6 +448,9 @@ def open_auth(provider_id, opener=None):
     if not cmd:
         return {"ok": False, "error": "Install it first.", "opened": False}
     name = CATALOG[provider_id]["name"]
+    sess = auth_status(provider_id)
+    if sess["state"] == "valid":
+        return {"ok": True, "opened": False, "already": True, "session": sess, "message": "%s already has a valid session (%s). Nothing to sign in to." % (name, sess["detail"] or sess["method"])}
     sysname = platform.system()
     opened, detail = False, ""
     try:
@@ -389,50 +513,185 @@ def _record_for(reg, provider_id):
     return next((p for p in reg.get("providers", []) if p.get("type") == "cli_agent" and (p.get("provider") or "").lower() == prov), None)
 
 
-def provider_state(provider_id, reg=None, privacy=None):
-    """Live state of one catalogue entry, computed now rather than read from an old discovery."""
+ERROR_EXPLANATIONS = (
+    ("not authenticated", "The sign-in was missing or rejected.", "sign_in"),
+    ("not logged in", "The sign-in was missing or rejected.", "sign_in"),
+    ("unauthorized", "The sign-in was missing or rejected.", "sign_in"),
+    ("401", "The sign-in was missing or rejected.", "sign_in"),
+    ("busy", "The model server was busy and refused the request.", "test"),
+    ("429", "The provider said it was over its rate or quota limit.", "test"),
+    ("timed out", "The request took longer than the time allowed.", "test"),
+    ("not found", "The program could not be found.", "install"),
+    ("truncat", "The answer was cut off by the model's length limit.", "test"),
+)
+
+
+def diagnostics(rec):
+    """History as plain-language groups: what happened, how often, what to do. Raw text stays in `raw`."""
+    groups = []
+    migrated = [h for h in (rec or {}).get("history") or [] if h.get("kind") == "migrated"]
+    rest = [h for h in (rec or {}).get("history") or [] if h.get("kind") != "migrated"]
+    if migrated:
+        n = sum(int(h.get("count") or 1) for h in migrated)
+        groups.append({"count": n, "at": migrated[-1].get("at", ""), "status": "info", "summary": "%d older result(s) kept from duplicate records merged in v0.15." % n,
+                       "explanation": "Hireframe used to create a new record for each quick add or check. They were merged into this one. Nothing to do.", "action": "", "raw": ""})
+    by = {}
+    for h in rest:
+        key = (h.get("status"), (h.get("error") or "")[:80])
+        g = by.setdefault(key, {"count": 0, "at": "", "status": h.get("status"), "raw": h.get("error") or ""})
+        g["count"] += int(h.get("count") or 1)
+        g["at"] = h.get("at", g["at"])
+    for (status, err), g in by.items():
+        expl, action = "", ""
+        low = (err or "").lower()
+        for needle, text, act in ERROR_EXPLANATIONS:
+            if needle in low:
+                expl, action = text, act
+                break
+        if status == "ok":
+            summary = "Test or task succeeded"
+        else:
+            summary = "Failed" + (": " + err if err else "")
+        g.update(summary="%s (%d time%s, last %s)" % (summary, g["count"], "" if g["count"] == 1 else "s", g["at"]), explanation=expl, action=action)
+        groups.append(g)
+    return groups[-6:]
+
+
+def _interrupted(provider_id, saved):
+    st = (saved.get("install") or {}).get("status")
+    with _RUNNING_LOCK:
+        t = _RUNNING.get(provider_id)
+    return st == "running" and not (t and t.is_alive())
+
+
+def provider_state(provider_id, reg=None, privacy=None, session=None):
+    """The one truth about a catalogue entry, computed now. Nothing here is read from an old discovery.
+
+    available: it is in the catalogue.   found: a program file exists.   installed: it ran and gave a version.
+    authenticated: its own status command (or a passed real request) shows a valid session.
+    usable: Hireframe has a verified text-only adapter.   tested: a real request was answered.
+    ready: all of the above, and it is enabled."""
     c = CATALOG[provider_id]
     reg = reg or providers.load_registry()
     exe, path = resolve(provider_id)
     supported, why = supported_by_hireframe(provider_id)
     rec = _record_for(reg, provider_id)
     saved = _read_state().get(provider_id, {})
-    installed = bool(path)
-    authenticated = None if not rec else rec.get("auth_verified")
-    tested = bool(rec and rec.get("tested_text_generation") and rec.get("last_status") == "ok")
-    configured = bool(rec and rec.get("enabled", True))
-    steps = {
-        "discover": True,
-        "install": installed,
-        "authenticate": bool(authenticated) if supported else False,
-        "test": tested,
-        "configure": configured and installed,
-    }
-    steps["ready"] = bool(supported and all(steps[k] for k in ("install", "authenticate", "test", "configure")))
-    next_step = next((k for k in STEPS if not steps[k]), "ready")
-    if not supported and installed:
-        next_step = "configure"
+    found = bool(path)
+    ver = verify_install(path) if found else {"ok": False, "version": "", "error": ""}
+    installed = bool(ver["ok"])
+    sess = session if session is not None else (auth_status(provider_id, path) if installed else _session("none", "not installed"))
+    tested = bool(rec and rec.get("tested_text_generation") and rec.get("last_status") == "ok" and installed)
+    authenticated = bool(installed and (sess["state"] == "valid" or tested))
+    usable = bool(supported)
+    enabled = bool(rec and rec.get("enabled", True))
+    ready = bool(installed and authenticated and usable and tested and enabled)
+    states = {"available": True, "found": found, "installed": installed, "authenticated": authenticated, "usable": usable, "tested": tested, "ready": ready}
+    plan = install_plan(provider_id)
     inst = saved.get("install") or {}
+    interrupted = _interrupted(provider_id, saved)
+    busy_install = (inst.get("status") == "running") and not interrupted
+
+    # One message and one next action, from the first thing that is missing.
+    if busy_install:
+        line, action = "Installing...", "wait"
+    elif not found:
+        line = "Interrupted install: nothing was installed. Try again." if interrupted else "Not installed."
+        action = "install" if plan.get("available") else "install_manual"
+    elif not installed:
+        line, action = "A file was found at %s but it did not run (%s)." % (path, ver.get("error", "no version")), "install" if plan.get("available") else "install_manual"
+    elif not supported:
+        line, action = "Installed, but Hireframe has no verified text-only mode for it: %s" % (why or "not supported."), "none"
+    elif not authenticated:
+        if sess["state"] == "present_unverified":
+            line, action = "%s %s" % (sess["detail"] or "A saved session exists.", sess["missing_check"]), "test"
+        elif sess["state"] == "expired":
+            line, action = "The session expired. Sign in again.", "sign_in"
+        elif sess["state"] == "unknown":
+            line, action = "Could not check the session (%s). Press Test to find out." % (sess["detail"] or sess["method"]), "test"
+        else:
+            line, action = "Not signed in.", "sign_in"
+    elif not tested:
+        line, action = ("Valid session found (%s). Run a test to finish." % (sess["detail"] or sess["method"])) if sess["state"] == "valid" else "Run a test to finish.", "test"
+        if rec and rec.get("last_status") == "error" and rec.get("last_error"):
+            line = "The last test failed: %s" % rec["last_error"][:160]
+    elif not enabled:
+        line, action = "Ready, but turned off.", "enable"
+    else:
+        line, action = "Ready.", "none"
+
+    managed = bool(path and str(path).startswith(str(tools_dir()))) or inst.get("status") == "done" and str(inst.get("path", "")).startswith(str(tools_dir()))
+    acts = []
+    def add(i, label, primary=False, on=True):
+        acts.append({"id": i, "label": label, "primary": primary and on, "enabled": on})
+    if not found:
+        add("install", "Install", action == "install", plan.get("available") and not busy_install)
+    if installed:
+        if sess["state"] != "valid" and not tested:
+            add("sign_in", "Sign in", action == "sign_in", supported)
+        add("test", "Test", action == "test", supported)
+        add("configure", "Configure", False, supported and not rec)
+        add("disable" if enabled else "enable", "Disable" if enabled else "Enable", action == "enable", bool(rec))
+        add("uninstall", "Uninstall", False, bool(managed))
     return {
         "id": provider_id, "name": c["name"], "vendor": c.get("vendor", ""), "does": c["does"],
         "cost_model": c["cost_model"], "cost_text": COST_TEXT.get(c["cost_model"], ""), "cost_note": c["cost_note"], "docs": c.get("docs", ""),
-        "installed": installed, "path": path or "", "executable": exe,
+        "states": states, "ready": ready, "status_line": line, "next_action": action, "actions": acts,
+        "path": path or "", "version": ver.get("version", ""), "executable": exe, "managed_by_hireframe": bool(managed), "interrupted": interrupted,
         "supported": supported, "unsupported_reason": why,
-        "can_use": ["text generation", "reasoning"] if supported else [],
-        "cannot_use": [] if supported else [why or "No verified text-only mode."],
-        "authenticated": authenticated, "tested": tested, "configured": configured, "record_id": (rec or {}).get("id", ""),
-        "enabled": bool(rec and rec.get("enabled", True)), "last_status": (rec or {}).get("last_status", ""), "last_error": (rec or {}).get("last_error", ""),
-        "last_tested": (rec or {}).get("last_tested", ""), "history": list((rec or {}).get("history") or [])[-8:],
-        "steps": steps, "next_step": next_step, "ready": steps["ready"],
-        "install_state": inst.get("status", ""), "install_error": inst.get("error", ""), "install_log": (saved.get("log") or [])[-6:],
-        "install_plan": install_plan(provider_id), "auth": auth_command(provider_id) and {"how": c["auth"].get("how", ""), "command": auth_command(provider_id)["command"]},
+        "session": sess,
+        "billing": sess.get("billing") or (rec or {}).get("billing_mode") or "",
+        "can_use": ["text generation (no tools)"] if supported else [], "cannot_use": [] if supported else [why or "No verified text-only mode."],
+        "record_id": (rec or {}).get("id", ""), "enabled": enabled, "model": (rec or {}).get("model", ""),
+        "last_error": (rec or {}).get("last_error", ""), "last_tested": (rec or {}).get("last_tested", ""),
+        "probes": list((rec or {}).get("probes") or [])[-3:], "diagnostics": diagnostics(rec),
+        "install_state": "interrupted" if interrupted else inst.get("status", ""), "install_error": inst.get("error", ""), "install_log": (saved.get("log") or [])[-6:],
+        "install_plan": plan, "auth": auth_command(provider_id) and {"how": c["auth"].get("how", ""), "command": auth_command(provider_id)["command"]},
         "listed": c.get("listed", "always"),
     }
+
+
+def uninstall(provider_id, consent):
+    """Remove only what Hireframe installed itself. Anything else gets the official instructions."""
+    if consent is not True:
+        return {"ok": False, "error": "Uninstalling needs your explicit consent."}
+    st = provider_state(provider_id)
+    if not st["path"]:
+        return {"ok": True, "message": "It is not installed."}
+    inst = (_read_state().get(provider_id) or {}).get("install") or {}
+    method = inst.get("method")
+    if not st["managed_by_hireframe"]:
+        return {"ok": False, "error": "This copy was not installed by Hireframe, so Hireframe will not remove it. Use the tool's own uninstall instructions.", "docs": CATALOG[provider_id].get("docs", "")}
+    c = CATALOG[provider_id]
+    pkg = next((m["package"] for m in c.get("install", []) if m["id"] == method), None)
+    steps = []
+    if method == "npm" and pkg:
+        steps = [["npm", "uninstall", "-g", "--prefix", str(tools_dir()), pkg]]
+    elif method == "venv":
+        venv = tools_dir() / "venvs" / provider_id
+        steps = []
+        shutil.rmtree(str(venv), ignore_errors=True)
+        link = tools_bin() / (CATALOG[provider_id].get("template") or provider_id)
+        try:
+            if link.is_symlink():
+                link.unlink()
+        except OSError:
+            pass
+    elif method == "uv" and pkg:
+        steps = [["uv", "tool", "uninstall", pkg]]
+    env = dict(os.environ)
+    env["PATH"] = cli_agent_runner._augmented_path(env.get("PATH", ""))
+    for argv in steps:
+        rc, out = _run_step(argv, env)
+        if rc != 0:
+            return {"ok": False, "error": _friendly_install_error(out)}
+    _update_state(provider_id, install={"status": "removed", "finished": datetime.now().isoformat(timespec="seconds"), "error": ""})
+    return {"ok": True, "message": "Removed. Your sign-in and settings for it were not touched."}
 
 
 def catalog_status(privacy=None):
     reg = providers.load_registry()
     env = environment()
     items = [provider_state(pid, reg=reg, privacy=privacy) for pid in CATALOG]
-    items = [i for i in items if i["listed"] == "always" or i["installed"]]
+    items = [i for i in items if i["listed"] == "always" or i["states"]["found"]]
     return {"environment": env, "providers": items, "tools_dir": env["tools_dir"]}
