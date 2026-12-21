@@ -863,6 +863,7 @@ def test_provider(pid):
     err = ""
     models = []
     text_tested = False
+    probe = None
     try:
         if p["type"] == "cli_agent":
             exe = p.get("executable") or p.get("provider")
@@ -884,7 +885,12 @@ def test_provider(pid):
             # harmless text request; an unsupported one is reported as installed only.
             _, contract = cli_agent_runner.get_agent_contract(p.get("provider") or "")
             if contract and contract.get("supported") and contract.get("restrictions_enforceable"):
-                res = cli_agent_runner.run_agent_prompt(p.get("provider"), "Reply with the single word: ok", timeout=90)
+                _, _ct = cli_agent_runner.get_agent_contract(p.get("provider"))
+                res = cli_agent_runner.run_agent_prompt(p.get("provider"), "Reply with the single word: ok", timeout=(_ct or {}).get("test_timeout", 90), model=p.get("model") or None)
+                probe = {"at": datetime.now().strftime("%Y-%m-%d %H:%M"), "ok": bool(res.get("ok")), "duration_ms": res.get("duration_ms"),
+                         "error_code": res.get("error_code", ""), "retries": (res.get("meta") or {}).get("retries", 0),
+                         "finish_reason": (res.get("meta") or {}).get("finish_reason", ""), "truncated": bool(res.get("truncated")),
+                         "output_tokens": (res.get("usage") or {}).get("output_tokens"), "model": p.get("model") or ""}
                 if not res.get("ok"):
                     raise RuntimeError(res.get("error") or res.get("error_code") or "The agent did not answer.")
                 text_tested = True
@@ -932,6 +938,8 @@ def test_provider(pid):
         p2["last_error"] = err
         push_history(p2, "test", status, err, now)
         p2["tested_text_generation"] = bool(text_tested and status == "ok")
+        if probe:
+            p2["probes"] = (list(p2.get("probes") or []) + [probe])[-10:]
         if p2.get("type") == "cli_agent":
             p2["install_path"] = _exe_path(p2)
         if status == "ok" and (p2.get("type") in ("api", "local", "local_llm") or text_tested):

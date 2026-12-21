@@ -13,6 +13,7 @@ Security model and honest limitations:
   tool-disabled, non-interactive text-only execution via CLI flags.
 """
 import json
+import re
 import math
 import os
 import shutil
@@ -103,14 +104,15 @@ AGENT_CONTRACTS = {
     "mistral_vibe": {
         "name": "Mistral Vibe CLI",
         "executable": "vibe",
-        "supported": False,
-        "modes": (),
-        "restrictions_enforceable": False,
-        "prompt_via": "stdin",
+        "supported": True,
+        "modes": ("text_only",),
+        "restrictions_enforceable": True,
+        "prompt_via": "arg",
         "supports_model": False,
         "supports_streaming": False,
-        "version_assumption": "Not installed / unverified",
-        "unsupported_reason": "Mistral Vibe CLI is not installed and has no verified tool-disabled non-interactive contract on this machine.",
+        "test_timeout": 120,
+        "version_assumption": "Mistral Vibe >= 3.2.x (-p <prompt> --approval-policy ask --enabled-tools <none> --max-turns 2 --max-price 0 --output json --output-dir). Tools stay visible to the model but every call is denied in headless mode; Hireframe fails the request if any tool call was executed.",
+        "unsupported_reason": "",
     },
     "aider": {
         "name": "Aider",
@@ -127,14 +129,16 @@ AGENT_CONTRACTS = {
     "opencode": {
         "name": "OpenCode",
         "executable": "opencode",
-        "supported": False,
-        "modes": (),
-        "restrictions_enforceable": False,
-        "prompt_via": "stdin",
-        "supports_model": False,
+        "supported": True,
+        "modes": ("text_only",),
+        "restrictions_enforceable": True,
+        "prompt_via": "arg",
+        "supports_model": True,
         "supports_streaming": False,
-        "version_assumption": "Not installed / unverified",
-        "unsupported_reason": "OpenCode is not installed and has no verified tool-disabled non-interactive contract.",
+        "test_timeout": 240,
+        "min_major_version": 2,
+        "version_assumption": "OpenCode >= 2.x (run --standalone --agent hireframe-text --format json, with an inline config that denies every tool). Fails the request if any tool event appears.",
+        "unsupported_reason": "",
     },
     "goose": {
         "name": "Goose",
@@ -180,6 +184,7 @@ def _augmented_path(path_val=""):
             os.path.join(home, ".local", "bin"),
             os.path.join(home, ".npm-global", "bin"),
             os.path.join(home, ".cargo", "bin"),
+            os.path.join(home, ".opencode", "bin"),
         ])
     for d in candidates:
         if d not in seen and os.path.isdir(d):
@@ -196,6 +201,15 @@ def sanitized_env():
     return env
 
 
+def _major_version(exe_path):
+    try:
+        out = subprocess.run([exe_path, "--version"], capture_output=True, text=True, timeout=15, env=sanitized_env(), stdin=subprocess.DEVNULL)
+        m = re.search(r"(\d+)\.\d+", (out.stdout or "") + (out.stderr or ""))
+        return int(m.group(1)) if m else 0
+    except (OSError, subprocess.SubprocessError):
+        return 0
+
+
 def _resolve_executable(exe):
     if not exe or not isinstance(exe, str):
         return None
@@ -205,8 +219,41 @@ def _resolve_executable(exe):
     return shutil.which(exe, path=_augmented_path(os.environ.get("PATH", "")))
 
 
-def _build_argv(agent_key, exe_path, mode, model=None, streaming=False, prompt=""):
+OPENCODE_TEXT_AGENT = "hireframe-text"
+OPENCODE_TEXT_CONFIG = {
+    "agents": {
+        OPENCODE_TEXT_AGENT: {
+            "mode": "primary",
+            "description": "Hireframe text only: no tools",
+            "system": "Answer in plain text. You have no tools and cannot read files, run commands or browse.",
+            "permissions": [{"action": "*", "resource": "*", "effect": "deny"}],
+        }
+    }
+}
+
+
+def _agent_env(agent_key, base_env):
+    """Extra environment for one agent. Inline config means nothing is written to the user's own OpenCode files."""
+    env = dict(base_env)
+    if agent_key == "opencode":
+        env["OPENCODE_CONFIG_CONTENT"] = json.dumps(OPENCODE_TEXT_CONFIG)
+        env["OPENCODE_DISABLE_AUTOUPDATE"] = "1"
+        env["OPENCODE_DISABLE_PROJECT_CONFIG"] = "1"
+    return env
+
+
+def _build_argv(agent_key, exe_path, mode, model=None, streaming=False, prompt="", workdir=""):
     m = str(model or "").strip()
+    if agent_key == "opencode" and mode == "text_only":
+        argv = [exe_path, "run", "--standalone", "--agent", OPENCODE_TEXT_AGENT, "--format", "json"]
+        if m:
+            argv.extend(["-m", m])
+        argv.append(prompt if not prompt.startswith("-") else " " + prompt)
+        return argv
+    if agent_key == "mistral_vibe" and mode == "text_only":
+        return [exe_path, "-p", prompt, "--enabled-tools", "hireframe_no_tools", "--approval-policy", "ask",
+                "--max-turns", "2", "--max-price", "0", "--output", "json",
+                "--output-dir", os.path.join(workdir or tempfile.gettempdir(), "vibe-export")]
     if agent_key == "claude" and mode == "text_only":
         argv = [
             exe_path,
@@ -386,6 +433,102 @@ def _parse_cli_output(agent_key, stdout_txt):
     return raw, usage
 
 
+def _parse_opencode(stdout_txt):
+    """OpenCode --format json is JSONL. Returns (text, usage, meta). meta.tool_events counts any tool use."""
+    msgs, usage = [], _empty_usage()
+    meta = {"retries": 0, "finish_reason": "", "tool_events": 0, "error": ""}
+    for line in (stdout_txt or "").splitlines():
+        ls = line.strip()
+        if not ls.startswith("{"):
+            continue
+        try:
+            ev = json.loads(ls)
+        except ValueError:
+            continue
+        t = ev.get("type")
+        part = ev.get("part") or {}
+        if t == "text" and part.get("text"):
+            msgs.append(str(part["text"]))
+        elif t == "retry":
+            meta["retries"] += 1
+        elif t == "error":
+            meta["error"] = str((ev.get("error") or {}).get("message") or (ev.get("error") or {}).get("name") or "error")[:240]
+        elif t == "step_finish":
+            meta["finish_reason"] = str(part.get("reason") or meta["finish_reason"])
+            tok = part.get("tokens") or {}
+            if "input" in tok or "output" in tok:
+                usage["input_tokens"] = int(tok.get("input") or 0)
+                usage["output_tokens"] = int(tok.get("output") or 0)
+                usage["cached_tokens"] = int(((tok.get("cache") or {}).get("read")) or 0)
+                usage["usage_source"] = "provider"
+            if isinstance(part.get("cost"), (int, float)):
+                usage["reported_cost_usd"] = round(float(part["cost"]), 6)
+        if t == "tool_use" or part.get("type") == "tool":
+            meta["tool_events"] += 1
+    return "\n".join(m.strip() for m in msgs if m.strip()), usage, meta
+
+
+def _opencode_failure(stdout_txt):
+    """Turn OpenCode's JSON error event into a plain cause: busy, auth, or connection."""
+    last = None
+    retries = 0
+    for line in (stdout_txt or "").splitlines():
+        try:
+            ev = json.loads(line)
+        except ValueError:
+            continue
+        if ev.get("type") == "retry":
+            retries += 1
+        if ev.get("type") == "error":
+            last = ev.get("error") or {}
+    if not last:
+        return "", ""
+    kind = str(last.get("type") or "")
+    status = last.get("status")
+    text = str(last.get("message") or "")[:200]
+    if kind == "provider.rate-limit" or status == 429:
+        return "remote_busy", "The model server was busy and refused the request (429) after %d retries. %s" % (retries, text)
+    if status in (401, 403) or "auth" in kind.lower():
+        return "auth_failed", "The model server rejected the credentials. " + text
+    if "connect" in kind.lower() or "network" in kind.lower() or "timeout" in kind.lower():
+        return "unreachable", "The model server could not be reached. " + text
+    return "provider_error", text or kind or "The model provider returned an error."
+
+
+def _parse_vibe(stdout_txt, export_dir):
+    """Vibe --output json is the session journal. Denied tool attempts are counted; an executed tool is a failure."""
+    meta = {"tool_denied": 0, "tool_executed": 0, "finish_reason": "", "error": ""}
+    usage = _empty_usage()
+    raw = stdout_txt or ""
+    try:
+        entries = json.loads(raw[raw.index("["):raw.rindex("]") + 1])
+    except ValueError:
+        entries = []
+    texts = []
+    for e in entries if isinstance(entries, list) else []:
+        if e.get("type") == "message" and e.get("role") == "assistant":
+            for c in e.get("content") or []:
+                if isinstance(c, dict) and c.get("type") == "text" and c.get("text"):
+                    texts.append(str(c["text"]))
+        elif e.get("type") == "effect":
+            state = e.get("state") or {}
+            if state.get("status") == "failed" and "denied" in json.dumps(state).lower():
+                meta["tool_denied"] += 1
+            else:
+                meta["tool_executed"] += 1
+    try:
+        exp = json.load(open(os.path.join(export_dir, "export.json"), encoding="utf-8"))
+        u = exp.get("usage") or {}
+        usage.update(input_tokens=u.get("input_tokens"), output_tokens=u.get("output_tokens"), cached_tokens=u.get("cached_input_tokens"), usage_source="provider")
+        if isinstance(exp.get("cost_usd"), (int, float)):
+            usage["reported_cost_usd"] = round(float(exp["cost_usd"]), 6)
+        meta["finish_reason"] = str(exp.get("outcome") or "")
+        meta["error"] = str(exp.get("error") or "")[:240]
+    except (OSError, ValueError):
+        pass
+    return "\n".join(t.strip() for t in texts if t.strip()), usage, meta
+
+
 def _bounded_read(stream, max_bytes, on_chunk=None):
     chunks = []
     total = 0
@@ -542,14 +685,17 @@ def run_agent_prompt(agent_id, prompt, mode="text_only", timeout=DEFAULT_TIMEOUT
         return _err(agent_key, mode, "executable_unavailable", "Executable '%s' not found or not executable." % exe_name)
 
     eff_model = model if model is not None else cfg.get("model")
-    argv = _build_argv(agent_key, exe_path, mode, model=eff_model, streaming=bool(on_chunk), prompt=prompt)
+    need = contract.get("min_major_version")
+    if need and _major_version(exe_path) < need:
+        return _err(agent_key, mode, "unsupported_version", "%s %s or newer is needed for the verified text-only mode." % (contract["name"], need))
     stdin_bytes = b"" if contract.get("prompt_via") == "arg" else prompt_bytes
-    env = sanitized_env()
+    env = _agent_env(agent_key, sanitized_env())
     proc = None
     out_res = ["", False]
     err_res = ["", False]
 
     with tempfile.TemporaryDirectory(prefix="hf-agent-cwd-") as tmp_cwd:
+        argv = _build_argv(agent_key, exe_path, mode, model=eff_model, streaming=bool(on_chunk), prompt=prompt, workdir=tmp_cwd)
         try:
             proc = subprocess.Popen(
                 argv,
@@ -596,6 +742,10 @@ def run_agent_prompt(agent_id, prompt, mode="text_only", timeout=DEFAULT_TIMEOUT
             stderr_txt, err_trunc = err_res[0], bool(err_res[1])
             truncated = out_trunc or err_trunc
 
+            if rc != 0 and agent_key == "opencode":
+                code, msg = _opencode_failure(stdout_txt)
+                if code:
+                    return _err(agent_key, mode, code, msg, duration_ms=dur, exit_code=rc, stderr=stderr_txt, truncated=truncated)
             if rc != 0:
                 err_lines = stderr_txt.strip().splitlines()
                 out_lines = stdout_txt.strip().splitlines()
@@ -604,7 +754,23 @@ def run_agent_prompt(agent_id, prompt, mode="text_only", timeout=DEFAULT_TIMEOUT
             if not stdout_txt.strip():
                 return _err(agent_key, mode, "empty_output", "Agent returned empty output.", duration_ms=dur, exit_code=rc, stderr=stderr_txt, truncated=truncated)
 
-            clean_output, usage_info = _parse_cli_output(agent_key, stdout_txt)
+            meta = {}
+            if agent_key == "opencode":
+                clean_output, usage_info, meta = _parse_opencode(stdout_txt)
+                if meta["tool_events"]:
+                    return _err(agent_key, mode, "tool_used", "OpenCode used a tool although every tool is denied. The result was discarded.", duration_ms=dur, exit_code=rc)
+                if meta["error"] and not clean_output:
+                    return _err(agent_key, mode, "provider_error", meta["error"], duration_ms=dur, exit_code=rc, stderr=stderr_txt)
+                if meta["finish_reason"] == "length":
+                    return _err(agent_key, mode, "model_truncated", "The model stopped at its length limit, so the answer is incomplete.", duration_ms=dur, exit_code=rc, output=clean_output, truncated=True)
+            elif agent_key == "mistral_vibe":
+                clean_output, usage_info, meta = _parse_vibe(stdout_txt, os.path.join(tmp_cwd, "vibe-export"))
+                if meta["tool_executed"]:
+                    return _err(agent_key, mode, "tool_used", "Mistral Vibe ran a tool. The result was discarded.", duration_ms=dur, exit_code=rc)
+                if meta["finish_reason"] and meta["finish_reason"] != "finished" and not clean_output:
+                    return _err(agent_key, mode, "provider_error", meta["error"] or "Vibe stopped: " + meta["finish_reason"], duration_ms=dur, exit_code=rc, stderr=stderr_txt)
+            else:
+                clean_output, usage_info = _parse_cli_output(agent_key, stdout_txt)
             if not clean_output:
                 return _err(agent_key, mode, "empty_output", "Agent returned empty output.", duration_ms=dur, exit_code=rc, stderr=stderr_txt, truncated=truncated)
 
@@ -619,6 +785,7 @@ def run_agent_prompt(agent_id, prompt, mode="text_only", timeout=DEFAULT_TIMEOUT
                 "error": "",
                 "usage_source": usage_info.get("usage_source", "unavailable"),
                 "usage": usage_info,
+                "meta": meta,
                 "agent_id": agent_key,
                 "mode": mode,
             }

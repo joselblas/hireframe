@@ -66,7 +66,7 @@ class CliAgentRunnerTests(unittest.TestCase):
         self.assertEqual(res["error_code"], "executable_unavailable")
 
     def test_3_unsupported_agents_fail_closed(self):
-        for agent_id in ("aider", "opencode", "goose", "mistral_vibe", "vibe", "unknown_agent"):
+        for agent_id in ("aider", "goose", "unknown_agent"):
             res = cli_agent_runner.run_agent_prompt(agent_id, "Hello")
             self.assertFalse(res["ok"], agent_id)
             self.assertEqual(res["error_code"], "unsupported_agent", agent_id)

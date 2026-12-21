@@ -282,7 +282,7 @@ class CliAgentRouterTests(unittest.TestCase):
         # OpenCode, Goose, and Aider must not be classified as local inference providers
         disc = providers.discover_environment()
         disc_by_tpl = {a["template"]: a for a in disc["cli_agents"]}
-        for tkey in ("opencode", "goose", "aider"):
+        for tkey in ("opencode", "goose", "aider"):  # opencode now has a verified text-only adapter; it still is not local inference
             self.assertFalse(providers.PROVIDER_TEMPLATES[tkey]["is_local"])
             self.assertFalse(disc_by_tpl[tkey]["is_local"])
             saved_cli = providers.upsert_provider(
@@ -295,7 +295,7 @@ class CliAgentRouterTests(unittest.TestCase):
             self.assertEqual(res_cli["mode"], "error")
             self.assertEqual(res_cli["error_code"], "privacy_blocked")
             _, contract = cli_agent_runner.get_agent_contract(tkey)
-            self.assertFalse(contract["supported"])
+            self.assertEqual(bool(contract["supported"]), tkey == "opencode")
 
         # Legitimate local inference provider remains usable, and multiple entries of same type work
         providers.upsert_provider({"id": "ollama-1", "template": "ollama", "provider": "ollama", "type": "local", "model": "qwen3:14b", "make_default": True, "enabled": True}, sync_config=False)

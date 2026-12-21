@@ -149,7 +149,7 @@ class RecipeSystemTests(unittest.TestCase):
 
         vkey, vcontract = cli_agent_runner.get_agent_contract("mistral_vibe")
         self.assertEqual(vkey, "mistral_vibe")
-        self.assertFalse(vcontract["supported"])
+        self.assertTrue(vcontract["supported"])  # verified headless mode with every tool call denied
 
         pub_local = providers._public_provider({"id": "ol", "type": "local", "provider": "ollama", "url": "http://127.0.0.1:11434/v1", "enabled": True, "last_tested": "", "last_status": ""}, privacy="local-only")
         self.assertTrue(pub_local["status_honest"]["installed"])

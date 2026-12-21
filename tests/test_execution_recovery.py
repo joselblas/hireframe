@@ -85,9 +85,7 @@ class ExecutionRecoveryTests(unittest.TestCase):
         self.assertIn("mistral", providers.PROVIDER_TEMPLATES)
         self.assertIn("mistral_vibe", providers.PROVIDER_TEMPLATES)
         self.assertEqual(providers.PROVIDER_TEMPLATES["mistral"]["secret_name"], "MISTRAL_API_KEY")
-        res = cli_agent_runner.run_agent_prompt("mistral_vibe", "Hello")
-        self.assertFalse(res["ok"])
-        self.assertEqual(res["error_code"], "unsupported_agent")
+        self.assertTrue(cli_agent_runner.get_agent_contract("mistral_vibe")[1]["supported"])
 
     def test_honest_local_status_when_zero_models(self):
         providers.upsert_provider({"id": "ollama-1", "template": "ollama", "model": "qwen2.5-coder:7b", "enabled": True}, sync_config=False)
