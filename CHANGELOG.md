@@ -2,6 +2,10 @@
 
 All notable changes to hireframe. Dates are when the release commit was made. A version is only "published" once its GitHub Release exists with desktop builds; until then it is tagged in Git only.
 
+## 0.15.1 - Settings opens again (2026-12-21)
+
+- **Fix: Settings showed "Could not render this view: Can't find variable: ver".** The General tab printed the installed version from a variable that only exists inside the updates box, so the tab threw when drawn. Both places now read the version from one helper. The fault was in the code since v0.11.1 and shows when General is the tab being drawn. A new test renders all nine Settings tabs and fails on the old code. Nothing else changed: providers, Free Starter, routing, privacy and your data are untouched.
+
 ## 0.15.0 - Guided AI provider setup and Free Starter (2026-12-21)
 
 - **One record per provider.** Quick-add, discovery and tests used to append a new record every time (one registry held 57 Claude Code entries). Records now have an identity (CLI: provider and executable path; API and local: type, URL, key name and model), repeated actions update the same record, and test results go to a bounded history shown as diagnostics. Existing duplicates are merged on first load, with a one-time `providers.json.pre-dedupe.bak` copy. Defaults and routing are kept, credentials are not touched.
