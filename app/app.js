@@ -834,18 +834,19 @@
       [nInt, (es ? "Entrevistas · " : "Interviews · ") + intRate, "accent"],
       [nOff, es ? "Ofertas" : "Offers", ""]
     ];
-    var h = welcomeHTML() + '<div class="grid12"><div class="c12"><div class="kpis">' + kpis.map(function (i) {
+    var actionCentre = (window.HireframeEngine && window.HireframeEngine.actionCentreCard) ? window.HireframeEngine.actionCentreCard() : "";
+    var h = welcomeHTML() + '<div class="grid12">' + actionCentre + '<div class="c12"><div class="kpis">' + kpis.map(function (i) {
       return '<div class="card kpi ' + i[2] + '"><div class="n">' + esc(i[0]) + '</div><div class="label">' + esc(i[1]) + "</div></div>";
     }).join("") + "</div></div>";
 
-    // B. Pipeline health & bottleneck
+    // B. Pipeline health & natural guidance
     var bottleneck = nApp === 0
-      ? (es ? "Aún no hay candidaturas registradas." : "No applied roles logged yet.")
+      ? (es ? "Aún no has enviado candidaturas. Inicia el flujo arriba para descubrir y preparar tus primeras ofertas." : "You haven't sent any applications yet. Start the workflow above to discover and prepare your first roles.")
       : (nRespApp / nApp < 0.15)
-        ? (es ? "Cuello de botella principal: candidatura → respuesta (" + nRespApp + "/" + nApp + "). Revisa enfoque de rol y CV." : "Primary bottleneck: application to response (" + nRespApp + "/" + nApp + "). Review role fit and CV clarity.")
+        ? (es ? "Tu punto clave ahora es conseguir respuestas: has enviado " + nApp + " candidaturas y recibido " + nRespApp + " respuestas. Conviene afinar el encaje y la claridad del CV antes de enviar más." : "Your main focus right now is getting responses: you have sent " + nApp + " applications and received " + nRespApp + " responses. Tightening role fit and CV clarity will help most.")
         : (nResp > 0 && nInt / nResp < 0.25)
-          ? (es ? "Cuello de botella principal: respuesta → entrevista (" + nInt + "/" + nResp + ")." : "Primary bottleneck: response to interview (" + nInt + "/" + nResp + ").")
-          : (es ? "Conversión equilibrada para el tamaño de muestra actual." : "Pipeline conversions are balanced for the current sample size.");
+          ? (es ? "Tu punto clave ahora es pasar de respuesta a entrevista: de " + nResp + " respuestas, " + nInt + " han llegado a entrevista. Prepara historias concretas para destacar." : "Your main focus right now is turning responses into interviews: out of " + nResp + " responses, " + nInt + " reached interview stage.")
+          : (es ? "Tus conversiones van equilibradas para el volumen actual de candidaturas." : "Your application-to-interview pace looks balanced for your current volume.");
     var pipeBody = funnelHTML(s) + '<p class="callout info" style="margin-top:12px"><i>!</i><span>' + esc(bottleneck) + "</span></p>";
     h += card("c7", es ? "Salud del embudo" : "Pipeline health", es ? "Tasas con denominadores reales" : "Stage conversion with real denominators", pipeBody);
 
@@ -1500,10 +1501,16 @@
     render();
   }
   function viewInbox() {
+    var es = state.lang === "es";
+    var scanBar = srv.token
+      ? '<div class="card" style="margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">' +
+        '<div><strong>' + esc(es ? "Detección en correo" : "Mailbox discovery") + '</strong><br><span class="muted small">' + esc(es ? "Escanea correos exportados (.eml/.mbox) en mail-inbox/ para detectar entrevistas, rechazos o confirmaciones." : "Scan exported emails (.eml/.mbox) in mail-inbox/ for interview invites, rejections, and confirmations.") + '</span></div>' +
+        '<button type="button" class="btn sm accent" data-act="mailbox-scan">' + esc(es ? "Escanear correo" : "Scan mailbox") + '</button></div>'
+      : "";
     var list = state.props, pend = list.filter(function (p) { return p.status === "pending"; });
-    if (!list.length) return '<p class="muted" style="margin:0 0 16px">' + esc(tl("inbox.lede")) + '</p><div class="card"><p class="empty">' + esc(tl(state.dirState === "ready" ? "inbox.empty2" : "inbox.empty")) + "</p></div>";
+    if (!list.length) return scanBar + '<p class="muted" style="margin:0 0 16px">' + esc(tl("inbox.lede")) + '</p><div class="card"><p class="empty">' + esc(tl(state.dirState === "ready" ? "inbox.empty2" : "inbox.empty")) + "</p></div>";
     var acc = list.filter(function (p) { return p.status === "accepted"; }).length, sk = list.filter(function (p) { return p.status === "skipped"; }).length;
-    var h = '<p class="muted" style="margin:0 0 16px">' + esc(tl("inbox.lede")) + '</p><div class="controls"><span class="tag accent">' + esc(t("inbox.pending", { n: pend.length })) + "</span>" + (acc + sk ? '<span class="muted">' + esc(t("inbox.done", { a: acc, s: sk })) + "</span>" : "") + (pend.some(function (p) { return (p.match >= 0 || p.kind === "applied") && !p.bad; }) ? '<button class="btn" type="button" data-act="prop-acceptall">' + esc(tl("inbox.acceptall")) + "</button>" : "") + '</div><div class="prop-list">';
+    var h = scanBar + '<p class="muted" style="margin:0 0 16px">' + esc(tl("inbox.lede")) + '</p><div class="controls"><span class="tag accent">' + esc(t("inbox.pending", { n: pend.length })) + "</span>" + (acc + sk ? '<span class="muted">' + esc(t("inbox.done", { a: acc, s: sk })) + "</span>" : "") + (pend.some(function (p) { return (p.match >= 0 || p.kind === "applied") && !p.bad; }) ? '<button class="btn" type="button" data-act="prop-acceptall">' + esc(tl("inbox.acceptall")) + "</button>" : "") + '</div><div class="prop-list">';
     list.forEach(function (p) {
       var row = p.match >= 0 ? state.rows[p.match] : null, change;
       var dimsHTML = "";
@@ -1793,6 +1800,16 @@
       var fresh = r.dFound ? (isNewToday ? (es ? "Nueva hoy" : "New today") : (es ? "Anterior · " : "Earlier · ") + days(r.dFound, state.ref) + "d") : "—";
       var waitDays = (r.applied && r.dApplied && !r.outcome) ? days(r.dApplied, state.ref) : null;
       var url = (r.raw && r.raw.url) || "";
+      var reviewItem = (window.HireframeEngine && window.HireframeEngine.findReviewItem)
+        ? window.HireframeEngine.findReviewItem(r.company, r.role, url) : null;
+      var formBadge = "";
+      if (reviewItem) {
+        if (reviewItem.status === "submitted") formBadge = '<span class="status-pill is-done">' + esc(es ? "Enviada" : "Submitted") + '</span>';
+        else if (reviewItem.handoff) formBadge = '<span class="status-pill is-waiting">' + esc(es ? "Requiere paso manual" : "Manual step needed") + '</span>';
+        else if (reviewItem.stage === "filled") formBadge = '<span class="status-pill is-done">' + esc(es ? "Lista para revisar y enviar" : "Ready to review & send") + '</span>';
+        else if (reviewItem.stage === "partially_filled") formBadge = '<span class="status-pill is-waiting">' + esc(es ? "Necesita tus datos" : "Needs your input") + '</span>';
+        else if (reviewItem.status === "ready_for_review" || reviewItem.status === "approved") formBadge = '<span class="status-pill is-done">' + esc(es ? "Lista para revisar y enviar" : "Ready to review & send") + '</span>';
+      }
       var dimsLine = r.dims ? ("D:" + r.dims[0] + " S:" + r.dims[1] + " L:" + r.dims[2] + " E:" + r.dims[3] + " T:" + r.dims[4]) : (es ? "Sin desglose de dimensiones" : "No dimension breakdown");
       var factsParts = [];
       if (sf.work_arrangement && sf.work_arrangement !== "unknown") factsParts.push(sf.work_arrangement + (ev.work_arrangement_quote ? ' ("' + ev.work_arrangement_quote + '")' : ""));
@@ -1833,6 +1850,7 @@
           '<p class="muted small">' + esc(subtitleParts.join(" · ")) + '</p></div>' +
           '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">' +
             statusBadge +
+            formBadge +
             (det.possible_duplicate_of ? '<span class="tag caution">' + esc(es ? "Posible duplicada" : "Possible duplicate") + '</span>' : '') +
             (intel && Array.isArray(intel.changes) && intel.changes.length ? '<span class="tag accent">' + esc(es ? "Cambio detectado" : "Snapshot changed") + '</span>' : '') +
             '<span class="status-pill ' + gateCls + '">' + esc(es ? "Filtro: " + gateText : "Gate: " + gateText) + '</span>' +
@@ -1845,6 +1863,11 @@
         '</div>' +
         '<div class="primary-action-row">' +
           '<button type="button" class="btn sm accent" data-act="' + esc(cta.act) + '" data-i="' + idx + '">' + esc(cta.label) + '</button>' +
+          (url && !r.applied && (!reviewItem || reviewItem.status !== "submitted")
+            ? '<button type="button" class="btn sm ghost" data-act="opp-fill-form" data-i="' + idx + '">' + esc(es ? "Rellenar formulario" : "Fill application form") + '</button>' : '') +
+          (reviewItem && reviewItem.status !== "submitted"
+            ? '<button type="button" class="btn sm accent" data-act="opp-open-review" data-id="' + esc(reviewItem.id) + '">' + esc(es ? "Revisar y enviar" : "Review and send") + '</button>' +
+              '<button type="button" class="btn sm ghost" data-act="opp-mark-submitted" data-id="' + esc(reviewItem.id) + '">' + esc(es ? "Marcar enviada" : "Mark as submitted") + '</button>' : '') +
           '<details class="more"><summary class="btn sm ghost">' + esc(tl("btn.more")) + '</summary><div class="more-menu">' +
             (/^https?:\/\//.test(url) ? '<a href="' + esc(url) + '" data-ext="1" target="_blank" rel="noopener noreferrer">' + esc(tl("td.open")) + '</a>' : '') +
             '<button type="button" data-act="ws-surf-opp" data-i="' + idx + '">' + esc(es ? "Abrir en Espacio" : "Open in Workspace") + '</button>' +
@@ -2140,9 +2163,12 @@
     var setupMiss = isSetupMissing();
     var showChat = setupMiss && !!srv.token;
     var engCard = window.HireframeEngine ? window.HireframeEngine.card() : "";
+    var opsGrid = (window.HireframeEngine && window.HireframeEngine.schedulerSummaryCard && window.HireframeEngine.reviewQueueCard)
+      ? '<div class="office-ops-grid c12">' + window.HireframeEngine.schedulerSummaryCard() + window.HireframeEngine.reviewQueueCard() + '</div>'
+      : "";
     var runBtn = srv.token ? '<p style="margin-bottom:12px"><button type="button" class="btn accent" data-act="run-discovery">' + esc(state.lang === "es" ? "Buscar ofertas ahora" : "Run discovery now") + '</button></p>' : "";
     if (!T) {
-      return engCard + runBtn + '<div class="grid12">' +
+      return engCard + opsGrid + runBtn + '<div class="grid12">' +
         '<section class="card c12"><p>' + esc(tl("td.none")) + '</p><p class="muted small">' + esc(tl("td.cmd")) + ' <code>hireframe daily</code></p><div class="fd-actions" style="margin-top:12px"><button class="btn-link" type="button" data-act="today-sample">' + esc(tl("td.sample")) + "</button></div></section>" +
         todayFollowupsCard() +
         dreamsStrip() +
@@ -2151,7 +2177,7 @@
         "</div>";
     }
     var local = T.privacy === "local-only";
-    var h = engCard + runBtn + '<p class="muted small" style="margin-bottom:12px">' + esc(t("td.meta", { d: T.generated || T.date, m: T.mode || "", s: T.scorer === "rough" ? tl("td.rough") : (T.scorer || "-"), p: local ? tl("td.local") : tl("td.cloud") })) + "</p>";
+    var h = engCard + opsGrid + runBtn + '<p class="muted small" style="margin-bottom:12px">' + esc(t("td.meta", { d: T.generated || T.date, m: T.mode || "", s: T.scorer === "rough" ? tl("td.rough") : (T.scorer || "-"), p: local ? tl("td.local") : tl("td.cloud") })) + "</p>";
     h += '<div class="grid12">';
     if (T.setup_needed) {
       h += '<section class="card c12 callout info"><i>i</i><p>' + esc(tl(srv.token ? "td.setup2" : "td.setup")) + "</p></section>";
@@ -3189,10 +3215,70 @@
       store("jo.wsView", "tracker");
       location.hash = "#tracker";
     }
+    else if (act === "mailbox-scan") {
+      srvApi("mailbox/scan", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })
+        .then(function (r) { return r.json(); })
+        .then(function (res) {
+          if (res && !res.configured) { toast(res.guidance || (state.lang === "es" ? "No hay correos en mail-inbox/." : "No emails found in mail-inbox/.")); return; }
+          toast((state.lang === "es" ? "Correos escaneados: " : "Scanned emails: ") + (res.scanned || 0) + " · " + (state.lang === "es" ? "Propuestas: " : "Proposals: ") + ((res.proposals || []).length));
+          if (typeof loadFromServer === "function") loadFromServer();
+        }).catch(function (e) { toast((e && e.message) || "Mailbox scan failed"); });
+    }
     else if (act === "opp-prepare" || act === "opp-eval") {
       var orow = state.rows[i];
       var opre = orow ? { opportunity: { company: orow.company, role: orow.role, url: (orow.raw && orow.raw.url) || "", notes: orow.notes || "" } } : {};
       if (window.HireframeRecipes) window.HireframeRecipes.open(act === "opp-prepare" ? "prepare_application" : "evaluate_fit", opre, recipeCtx());
+    }
+    else if (act === "opp-fill-form") {
+      var frow = state.rows[i];
+      var furl = (frow && frow.raw && frow.raw.url) || "";
+      if (!frow || !furl) { toast(state.lang === "es" ? "Esta oferta no tiene URL de candidatura." : "This opportunity has no application URL."); return; }
+      toast(state.lang === "es" ? "Abriendo formulario y rellenando campos..." : "Opening form and filling verified fields...");
+      srvApi("opportunities/fill-form", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ company: frow.company || "", role: frow.role || "", url: furl })
+      }).then(function (r) { return r.json(); }).then(function (res) {
+        if (res && res.skipped) { toast(res.skipped); return; }
+        var it = res && res.item;
+        if (it && it.handoff) toast(it.handoff);
+        else if (it) toast((state.lang === "es" ? "Rellenados: " : "Filled: ") + (it.filled || []).length + " · " + (state.lang === "es" ? "Pendientes: " : "Needs you: ") + (it.needs_you || []).length);
+        if (window.HireframeEngine && window.HireframeEngine.reload) return window.HireframeEngine.reload();
+      }).catch(function (e) { toast((e && e.message) || "Form fill failed"); });
+    }
+    else if (act === "opp-open-review") {
+      var rid = el.dataset.id || "";
+      srvApi("review/" + encodeURIComponent(rid) + "/open-browser", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}"
+      }).then(function (r) { return r.json(); }).then(function (res) {
+        if (res && !res.ok && res.error) toast(res.error);
+        else toast(state.lang === "es" ? "Formulario abierto en el navegador para revisar." : "Form opened in browser for your review.");
+      }).catch(function (e) { toast((e && e.message) || "Could not open browser"); });
+    }
+    else if (act === "opp-mark-submitted") {
+      var mid = el.dataset.id || "";
+      if (!confirm(state.lang === "es" ? "¿Confirmas que ya enviaste manualmente esta candidatura?" : "Confirm you have manually submitted this application?")) return;
+      srvApi("review/" + encodeURIComponent(mid) + "/approve", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor: "user", confirm: true })
+      }).then(function () {
+        return srvApi("review/" + encodeURIComponent(mid) + "/mark_submitted", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ actor: "user", confirm: true })
+        });
+      }).then(function (r) { return r.json(); }).then(function (res) {
+        if (res && res.ok) {
+          toast(state.lang === "es" ? "Marcada como enviada en el tracker." : "Marked as submitted in tracker.");
+          if (window.HireframeEngine && window.HireframeEngine.reload) window.HireframeEngine.reload();
+          if (typeof loadFromServer === "function") loadFromServer();
+        } else {
+          toast((res && res.error) || "Could not mark submitted");
+        }
+      }).catch(function (e) { toast((e && e.message) || "Error"); });
     }
     else if (act === "board-interview" || act === "board-followup") {
       var brow = state.rows[i];

@@ -58,6 +58,8 @@ import os_scheduler  # noqa: E402
 import provider_setup  # noqa: E402
 import remote_ai  # noqa: E402
 import review_queue  # noqa: E402
+import csv
+import email_sweep
 import hfcore  # noqa: E402
 import hireframe  # noqa: E402
 import profile_store  # noqa: E402
@@ -1021,8 +1023,128 @@ class Handler(BaseHTTPRequestHandler):
         if rest.startswith("engine/runs/") and method == "GET":
             run = daily_engine.get_run(data, rest[len("engine/runs/"):])
             return self.send_json(200, daily_engine.summarize_run(run)) if run else self.send_json(404, {"error": "No such run"})
+        if rest == "mailbox/status" and method == "GET":
+            inbox_dir = Path(data) / "mail-inbox"
+            files = [p for p in inbox_dir.iterdir() if p.is_file() and p.suffix.lower() in (".eml", ".mbox", ".txt")] if inbox_dir.exists() else []
+            prop_path = Path(data) / "proposals.csv"
+            pending = 0
+            if prop_path.exists():
+                with open(prop_path, newline="", encoding="utf-8") as f:
+                    pending = sum(1 for _ in csv.DictReader(f))
+            return self.send_json(200, {
+                "ok": True,
+                "configured": len(files) > 0,
+                "file_count": len(files),
+                "pending_proposals": pending,
+                "inbox_path": str(inbox_dir),
+                "guidance": "" if files else "Export employer emails (.eml or .mbox) into your workspace mail-inbox/ folder to scan for interview invites, rejections, and confirmations.",
+            })
+        if rest == "mailbox/scan" and method == "POST":
+            inbox_dir = Path(data) / "mail-inbox"
+            files = [p for p in inbox_dir.iterdir() if p.is_file() and p.suffix.lower() in (".eml", ".mbox", ".txt")] if inbox_dir.exists() else []
+            if not files:
+                return self.send_json(200, {
+                    "ok": False,
+                    "configured": False,
+                    "scanned": 0,
+                    "proposals": [],
+                    "guidance": "No mailbox source or exported emails found in mail-inbox/. Export .eml or .mbox files there first.",
+                })
+            tracker_path = Path(data) / "tracker.csv"
+            prop_path = Path(data) / "proposals.csv"
+            rows = email_sweep.load_tracker(str(tracker_path)) if tracker_path.exists() else []
+            by_core = {}
+            for r in rows:
+                c = email_sweep.core(r.get("company", ""))
+                if c:
+                    by_core.setdefault(c, []).append(r)
+            found_props = []
+            scanned = 0
+            for fp in sorted(files):
+                if fp.suffix.lower() == ".eml":
+                    import email as _email_mod, email.policy as _email_pol
+                    with open(fp, "rb") as _ef:
+                        msgs_iter = [_email_mod.message_from_binary_file(_ef, policy=_email_pol.default)]
+                else:
+                    msgs_iter = email_sweep.messages(str(fp))
+                for msg in msgs_iter:
+                    scanned += 1
+                    subj = str(msg.get("Subject") or "")
+                    body = email_sweep.body_text(msg)
+                    cls = email_sweep.classify(subj, body)
+                    if not cls:
+                        continue
+                    outcome, ev = cls
+                    dt = email_sweep.parse_date(msg.get("Date") or "")
+                    sender = str(msg.get("From") or "")
+                    matched_co = ""
+                    matched_role = ""
+                    low_all = (subj + " " + sender + " " + body).lower()
+                    for c_key, c_rows in by_core.items():
+                        if c_key and c_key in low_all:
+                            matched_co = c_rows[0].get("company", "")
+                            matched_role = c_rows[0].get("role", "")
+                            break
+                    found_props.append({
+                        "company": matched_co or sender.split("<")[0].strip() or "Unknown",
+                        "role": matched_role,
+                        "outcome": outcome,
+                        "date": dt,
+                        "evidence": ev,
+                        "source": "email",
+                    })
+            if found_props:
+                with hfcore.locked_file(str(prop_path)):
+                    with open(prop_path, "w", newline="", encoding="utf-8") as f:
+                        w = csv.DictWriter(f, fieldnames=["company", "role", "outcome", "date", "evidence", "source"])
+                        w.writeheader()
+                        w.writerows(found_props)
+            hfcore.log(data, "inbox", "mailbox scan", f"scanned={scanned} proposals={len(found_props)}", "proposals.csv")
+            return self.send_json(200, {"ok": True, "configured": True, "scanned": scanned, "proposals": found_props})
         if rest == "review" and method == "GET":
             return self.send_json(200, {"items": review_queue.list_items(data)})
+        if rest == "opportunities/fill-form" and method == "POST":
+            body = self.read_json() or {}
+            url = str(body.get("url") or "").strip()
+            if not url:
+                return self.send_json(400, {"ok": False, "error": "Application URL is required."})
+            company = str(body.get("company") or "").strip()
+            role = str(body.get("role") or "").strip()
+            cv_path = str(body.get("cv_path") or "").strip()
+            cv_by_job = {}
+            if cv_path:
+                cv_by_job[(hfcore.norm(company), hfcore.norm(role))] = {"ok": True, "pdf_path": cv_path if cv_path.endswith(".pdf") else "", "docx_path": cv_path if cv_path.endswith(".docx") else "", "docx_tailored": cv_path.endswith(".docx")}
+            job = {"company": company, "role": role, "url": url}
+            res = daily_engine.prepare_forms_for_jobs(data, [job], cv_by_job, opts={"headless": bool(body.get("headless", False))})
+            if res.get("skipped"):
+                return self.send_json(200, {"ok": False, "skipped": res["skipped"], "item": None})
+            prep = (res.get("prepared") or [None])[0]
+            if prep:
+                review_queue.add_prepared(data, prep, run_id="manual")
+            iid = review_queue.item_id(company, role, url)
+            return self.send_json(200, {"ok": True, "item": prep, "review_item": review_queue.get(data, iid)})
+        if rest.startswith("review/") and rest.endswith("/open-browser") and method == "POST":
+            parts = rest.split("/")
+            if len(parts) != 3:
+                return self.send(404, "Unknown review action")
+            iid = parts[1]
+            it = review_queue.get(data, iid)
+            if not it:
+                return self.send_json(404, {"ok": False, "error": "Review item not found."})
+            st = browser_runtime.BROWSER.status(data)
+            switched = False
+            if st.get("running") and it.get("tab_index") is not None:
+                try:
+                    browser_runtime.BROWSER.switch_tab(data, int(it["tab_index"]))
+                    switched = True
+                except Exception:
+                    switched = False
+            if not switched:
+                try:
+                    browser_runtime.BROWSER.start(data, headless=False, url=it.get("url") or None, agent_id="user")
+                except browser_runtime.BrowserRuntimeError as e:
+                    return self.send_json(409, {"ok": False, "error": str(e), "error_code": e.error_code})
+            return self.send_json(200, {"ok": True, "item": it, "session": browser_runtime.BROWSER.status(data)})
         if rest.startswith("review/") and method == "POST":
             parts = rest.split("/")
             if len(parts) != 3 or parts[2] not in ("approve", "request_changes", "dismiss", "mark_submitted"):
@@ -1162,7 +1284,7 @@ class Handler(BaseHTTPRequestHandler):
             res = self.provider_setup_api(method, rest)
             if res is not None:
                 return res
-        if rest.startswith(("engine/", "review", "schedule", "notifications/")):
+        if rest.startswith(("engine/", "review", "schedule", "notifications/", "opportunities/", "mailbox/")):
             res = self.engine_api(method, rest)
             if res is not None:
                 return res

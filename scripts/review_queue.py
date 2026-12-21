@@ -72,7 +72,10 @@ def add_prepared(data_dir, prepared, run_id=""):
             "role": prepared.get("role") or "", "url": prepared.get("url") or "", "cv": prepared.get("cv") or "",
             "filled": prepared.get("filled") or [], "needs_you": prepared.get("needs_you") or [],
             "left_blank": prepared.get("left_blank") or [], "blocked_actions": ["submit_application"],
-            "handoff": prepared.get("handoff") or "", "prepared_at": _now(), "history": [],
+            "handoff": prepared.get("handoff") or "", "stage": prepared.get("stage") or "",
+            "form_fields_seen": int(prepared.get("form_fields_seen") or 0),
+            "tab_index": prepared.get("tab_index"),
+            "prepared_at": _now(), "history": [],
         }
         if cur is None:
             entry["history"].append({"at": _now(), "event": "prepared", "actor": "engine"})

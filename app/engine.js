@@ -66,7 +66,7 @@
     if ((it.left_blank || []).length) h += '<p class="muted small">' + esc(txt("Left blank", "En blanco")) + ': ' + it.left_blank.map(function (f) { return esc(f.field); }).join(", ") + '</p>';
     if (it.cv) h += '<p class="muted small">CV: ' + esc(it.cv) + '</p>';
     h += '<p class="fd-actions">';
-    if (/^https?:\/\//.test(it.url || "")) h += '<a class="btn sm ghost" href="' + esc(it.url) + '" data-ext="1" target="_blank" rel="noopener noreferrer">' + esc(txt("Open application", "Abrir candidatura")) + '</a> ';
+    if (/^https?:\/\//.test(it.url || "")) h += '<button type="button" class="btn sm accent" data-act="eng-open-browser" data-id="' + esc(id) + '">' + esc(txt("Review and send", "Revisar y enviar")) + '</button> ';
     function btn(act, label, primary) {
       var key = act + ":" + id, isC = cf === key;
       return '<button type="button" class="btn sm ' + (primary || isC ? "accent" : "ghost") + '" data-act="eng-review" data-id="' + esc(id) + '" data-do="' + act + '">' +
@@ -165,6 +165,13 @@
       S.confirming = "";
       done(post("review/" + encodeURIComponent(el.dataset.id) + "/" + el.dataset.do, { actor: "user", confirm: true })); return true;
     }
+    if (act === "eng-open-browser") {
+      S.busy = true; S.err = "";
+      done(post("review/" + encodeURIComponent(el.dataset.id) + "/open-browser", {}).then(function (r) {
+        if (r && !r.ok && r.error) throw new Error(r.error);
+        if (window.HireframeCtx.toast) window.HireframeCtx.toast(txt("Opened in browser for your review.", "Abierto en el navegador para tu revisión."));
+      })); return true;
+    }
     if (act === "eng-sched-install" || act === "eng-sched-remove") {
       var t = document.getElementById("engSchedTime"), f = document.getElementById("engSchedFreq");
       if (t) S.sched.time = t.value; if (f) S.sched.freq = f.value;
@@ -177,5 +184,89 @@
     return false;
   }
 
-  window.HireframeEngine = { card: card, scheduleCard: scheduleCard, handleAction: handleAction, reload: load };
+  function actionCentreCard() {
+    if (!window.HireframeCtx || !window.HireframeCtx.hasToken()) return "";
+    if (!S.loaded) { load(); return '<section class="card c12"><p class="muted">' + esc(txt("Loading application workflow...", "Cargando flujo de candidaturas...")) + '</p></section>'; }
+    var st = S.status || {};
+    var run = st.current || st.last_run || null;
+    var sch = st.schedule || {};
+    var f = (run && run.funnel) || {};
+    var ready = (S.review || []).filter(function (i) { return i.status === "ready_for_review" || i.status === "approved"; }).length;
+    var needsInput = (S.review || []).filter(function (i) { return (i.needs_you || []).length > 0 || !!i.handoff; }).length;
+    var submitted = (S.review || []).filter(function (i) { return i.status === "submitted"; }).length;
+    var running = st.state === "running";
+    var dis = running || S.busy ? " disabled" : "";
+    var modeTxt = sch.active
+      ? txt("Scheduler active · Next run: ", "Programador activo · Próxima ejecución: ") + esc(sch.next_run || "-")
+      : txt("Manual mode · Scheduler is off", "Modo manual · Programador desactivado");
+    var nextAct = ready > 0
+      ? txt("Review " + ready + " prepared application(s) and send manually.", "Revisa " + ready + " candidatura(s) preparada(s) y envíala(s) manualmente.")
+      : needsInput > 0
+        ? txt("Complete missing answers on " + needsInput + " application(s).", "Completa los datos pendientes en " + needsInput + " candidatura(s).")
+        : txt("Start the workflow to discover, score, and prepare applications.", "Inicia el flujo para descubrir, evaluar y preparar candidaturas.");
+
+    var h = '<section class="card c12 eng-action-centre" aria-label="' + esc(txt("Application workflow", "Flujo de candidaturas")) + '">';
+    h += '<div class="card-head"><div><h2>' + esc(txt("Application workflow", "Flujo de candidaturas")) + '</h2><p class="muted small">' + modeTxt + '</p></div>';
+    h += '<button type="button" class="btn accent" data-act="eng-run-forms"' + dis + '>' + esc(running ? txt("Workflow running...", "Flujo en marcha...") : txt("Start application workflow", "Iniciar flujo de candidaturas")) + '</button></div>';
+    if (running && run) h += progress(run);
+    h += '<div class="kpis" style="margin:12px 0">' +
+      '<div class="card kpi"><div class="n">' + esc(f.discovered || 0) + '</div><div class="label">' + esc(txt("Found", "Encontradas")) + '</div></div>' +
+      '<div class="card kpi"><div class="n">' + esc(f.shortlisted || 0) + '</div><div class="label">' + esc(txt("Worth applying", "Preseleccionadas")) + '</div></div>' +
+      '<div class="card kpi"><div class="n">' + esc(ready) + '</div><div class="label">' + esc(txt("Ready to review", "Listas para revisar")) + '</div></div>' +
+      '<div class="card kpi"><div class="n">' + esc(needsInput) + '</div><div class="label">' + esc(txt("Needs your input", "Requiere tus datos")) + '</div></div>' +
+      '<div class="card kpi"><div class="n">' + esc(submitted) + '</div><div class="label">' + esc(txt("Submitted", "Enviadas")) + '</div></div>' +
+      '</div>';
+    h += '<p class="callout info"><i>→</i><span><strong>' + esc(txt("Next action", "Siguiente paso")) + ':</strong> ' + esc(nextAct) + '</span></p>';
+    h += '</section>';
+    return h;
+  }
+
+  function schedulerSummaryCard() {
+    if (!window.HireframeCtx || !window.HireframeCtx.hasToken()) return "";
+    if (!S.loaded) { load(); return ""; }
+    var st = S.status || {};
+    var sch = st.schedule || {};
+    var run = st.current || st.last_run || null;
+    var on = !!sch.active;
+    var dis = st.state === "running" || S.busy ? " disabled" : "";
+    var h = '<section class="card eng-sched-summary" aria-label="' + esc(txt("Scheduler", "Programador")) + '">';
+    h += '<div class="card-head"><h3>' + esc(txt("Scheduler", "Programador")) + '</h3><span class="tag ' + (on ? "calm" : "") + '">' + esc(on ? txt("Enabled", "Activo") : txt("Paused", "Pausado")) + '</span></div>';
+    h += '<div class="st-kv"><span>' + esc(txt("Next run", "Próxima ejecución")) + '</span><span>' + esc(on ? (sch.next_run || "-") : txt("Not scheduled", "Sin programar")) + '</span></div>';
+    if (run) h += '<div class="st-kv"><span>' + esc(txt("Last run", "Última ejecución")) + '</span><span>' + when(run.created_at) + ' · ' + esc((run.outcome || run.status || "").replace(/_/g, " ")) + '</span></div>';
+    if (run && run.error) h += '<p class="callout caution" style="margin-top:8px">' + esc(run.error) + '</p>';
+    h += '<p class="fd-actions" style="margin-top:10px"><button type="button" class="btn sm accent" data-act="eng-run-forms"' + dis + '>' + esc(txt("Run now", "Ejecutar ahora")) + '</button> ' +
+      '<a class="btn sm ghost" href="#settings">' + esc(txt("Configure schedule", "Configurar horario")) + '</a></p>';
+    h += '</section>';
+    return h;
+  }
+
+  function reviewQueueCard() {
+    if (!window.HireframeCtx || !window.HireframeCtx.hasToken()) return "";
+    if (!S.loaded) { load(); return ""; }
+    var items = (S.review || []).filter(function (i) { return i.status !== "submitted" && i.status !== "dismissed"; });
+    var h = '<section class="card eng-review-queue" aria-label="' + esc(txt("Human review queue", "Cola de revisión")) + '">';
+    h += '<div class="card-head"><h3>' + esc(txt("Ready for your review", "Listas para tu revisión")) + '</h3><span class="tag ' + (items.length ? "accent" : "") + '">' + items.length + '</span></div>';
+    if (!items.length) {
+      h += '<p class="muted small">' + esc(txt("No applications waiting for review. Start the workflow to prepare new ones.", "No hay candidaturas esperando revisión. Inicia el flujo para preparar nuevas.")) + '</p>';
+    } else {
+      h += '<ul style="list-style:none;padding:0;margin:0">' + items.slice(0, 8).map(reviewCard).join("") + '</ul>';
+    }
+    h += '</section>';
+    return h;
+  }
+
+  function getReviewItems() { return S.review || []; }
+  function findReviewItem(company, role, url) {
+    var c = String(company || "").trim().toLowerCase(), ro = String(role || "").trim().toLowerCase(), u = String(url || "").trim();
+    return (S.review || []).find(function (it) {
+      if (u && it.url && it.url === u) return true;
+      return String(it.company || "").trim().toLowerCase() === c && String(it.role || "").trim().toLowerCase() === ro;
+    }) || null;
+  }
+
+  window.HireframeEngine = {
+    card: card, scheduleCard: scheduleCard, actionCentreCard: actionCentreCard,
+    schedulerSummaryCard: schedulerSummaryCard, reviewQueueCard: reviewQueueCard,
+    handleAction: handleAction, reload: load, getReviewItems: getReviewItems, findReviewItem: findReviewItem
+  };
 })();

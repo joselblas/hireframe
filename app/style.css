@@ -35,13 +35,13 @@ p { margin: 0; }
 .seg button[aria-pressed="true"] { background: var(--surface-raised); box-shadow: var(--shadow-sm); color: var(--blue-ink); font-weight: var(--w-semibold); }
 
 .main { min-width: 0; display: flex; flex-direction: column; min-height: 100vh; background: var(--bg); }
-.topbar { width: 100%; max-width: var(--content-max); display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s-4); flex-wrap: wrap; padding: var(--s-5) var(--gutter) var(--s-4); }
+.topbar { width: 100%; max-width: var(--content-max); margin-inline: auto; display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s-4); flex-wrap: wrap; padding: var(--s-5) var(--gutter) var(--s-4); }
 .eyebrow { color: var(--ink-3); font-family: var(--font-mono); font-size: var(--t-xs); font-weight: var(--w-regular); margin-bottom: var(--s-1); }
 h1 { font-size: clamp(1.5rem, 2.2vw, 1.85rem); font-weight: 700; letter-spacing: -0.025em; line-height: var(--lh-tight); }
 .title-sub { color: var(--ink-2); font-size: 14px; margin-top: 4px; }
 .actions { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; }
-#view { width: 100%; max-width: var(--content-max); padding: var(--s-1) var(--gutter) var(--s-7); flex: 1; outline: none; }
-footer { width: 100%; max-width: var(--content-max); padding: var(--s-4) var(--gutter) var(--s-5); color: var(--ink-3); font-size: var(--t-sm); display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s-2) var(--s-4); border-top: 1px solid var(--line); }
+#view { width: 100%; max-width: var(--content-max); margin-inline: auto; padding: var(--s-1) var(--gutter) var(--s-7); flex: 1; outline: none; }
+footer { width: 100%; max-width: var(--content-max); margin-inline: auto; padding: var(--s-4) var(--gutter) var(--s-5); color: var(--ink-3); font-size: var(--t-sm); display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s-2) var(--s-4); border-top: 1px solid var(--line); }
 .foot-meta { font-variant-numeric: tabular-nums; font-family: var(--font-mono); font-size: var(--t-xs); }
 
 /* Buttons */
@@ -763,7 +763,10 @@ body.no-agents .office-inspector { grid-column: 1 / -1; }
 @media (max-width: 680px) { .diff-block { grid-template-columns: 1fr; } }
 
 /* Opportunities, CV & Interview Workspaces */
-.opp-grid { display: grid; gap: var(--s-3); }
+.opp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: var(--s-3); align-items: start; }
+.office-ops-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-4); align-items: start; margin-bottom: var(--s-4); }
+@media (max-width: 1024px) { .office-ops-grid { grid-template-columns: 1fr; } }
+@media (max-width: 900px) { .opp-grid { grid-template-columns: 1fr; } }
 .opp-card { background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--r-md); padding: var(--s-4); display: grid; gap: var(--s-3); }
 .opp-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--s-3); flex-wrap: wrap; }
 .opp-split { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); padding: var(--s-3); background: var(--surface-soft); border-radius: var(--r-md); font-size: var(--t-sm); }

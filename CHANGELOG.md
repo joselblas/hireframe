@@ -1,3 +1,11 @@
+## [0.17.0] - 2026-12-22
+
+- End-to-end application workflow: per-opportunity form filling (`POST /api/opportunities/fill-form`), browser review handoff (`POST /api/review/<id>/open-browser`), and human-confirmed submission tracking.
+- Dashboard action centre (`Start application workflow`) and Recruitment Office scheduler + review queue.
+- Responsive layout for 4K (`1680px` centered), 1080p, and compact laptop viewports.
+- Mailbox discovery & extraction (`GET /api/mailbox/status`, `POST /api/mailbox/scan`).
+- Simplified automatic AI setup summary with technical details under Advanced.
+
 # Changelog
 
 All notable changes to hireframe. Dates are when the release commit was made. A version is only "published" once its GitHub Release exists with desktop builds; until then it is tagged in Git only.

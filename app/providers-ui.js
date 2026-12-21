@@ -311,16 +311,37 @@
       '<p class="muted small">' + esc(u.basis_note) + "</p>";
   }
 
+  function autoSummaryCard() {
+    var c = st.catalog || {};
+    var ps = c.providers || [];
+    var ready = ps.filter(function (p) { return p.states && p.states.ready; });
+    var localReady = ready.filter(function (p) { return p.kind === "local" || p.id === "ollama" || p.id === "lmstudio" || p.id === "lemonade"; });
+    var remoteInfo = (st.remote && st.remote.hosts) ? Object.keys(st.remote.hosts) : [];
+    var needsAttn = ps.filter(function (p) { return p.states && p.states.installed && !p.states.ready; });
+    var ok = ready.length > 0 || remoteInfo.length > 0;
+    var h = '<section class="card pv-auto-summary" aria-label="' + esc(txt("AI setup summary", "Resumen de IA")) + '">';
+    h += '<div class="card-head"><h3>' + esc(ok ? txt("AI is ready", "La IA está lista") : txt("Some setup is needed", "Se necesita algo de configuración")) + '</h3>' +
+      '<button type="button" class="btn sm ghost" data-act="st-pv-auto-check">' + esc(txt("Test & refresh setup", "Probar y actualizar")) + '</button></div>';
+    h += '<ul style="margin:8px 0 0;padding-left:18px">' +
+      '<li>' + esc(localReady.length ? txt("Local models available (" + localReady.map(function (p) { return p.name || p.id; }).join(", ") + ")", "Modelos locales disponibles (" + localReady.map(function (p) { return p.name || p.id; }).join(", ") + ")") : txt("No local model active", "Sin modelo local activo")) + '</li>' +
+      '<li>' + esc(remoteInfo.length ? txt("Remote models available (" + remoteInfo.join(", ") + ")", "Modelos remotos disponibles (" + remoteInfo.join(", ") + ")") : txt("No remote host configured", "Sin servidor remoto configurado")) + '</li>' +
+      (needsAttn.length ? '<li>' + esc(txt(needsAttn.length + " provider(s) need attention", needsAttn.length + " proveedor(es) requieren atención")) + '</li>' : '') +
+      '</ul></section>';
+    return h;
+  }
+
   function render(registry, advancedHtml) {
     if (!st.loaded) { load(); return '<section class="card"><p class="muted">' + esc(txt("Looking at what is installed...", "Mirando qué hay instalado...")) + "</p></section>" + (advancedHtml || ""); }
-    return yourSetup() + available() + installed(registry) + sessions() + remote() + routing() +
-      '<details class="st-advanced"><summary class="btn sm ghost">' + esc(txt("Advanced: all registered providers, manual routing and policy", "Avanzado: todos los proveedores, enrutado manual y política")) + "</summary>" + (advancedHtml || "") + "</details>";
+    return autoSummaryCard() + yourSetup() +
+      '<details class="st-advanced"><summary class="btn sm ghost">' + esc(txt("Advanced: providers, sessions, remote hosts & routing", "Avanzado: proveedores, sesiones, hosts remotos y enrutado")) + "</summary>" +
+      available() + installed(registry) + sessions() + remote() + routing() + (advancedHtml || "") + "</details>";
   }
 
   // ---- actions
   function setMsg(k, m) { st.msg[k] = m; }
   function handleAction(act, el) {
     var id = el && el.dataset ? el.dataset.id : "";
+    if (act === "st-pv-auto-check") { reloadAll(); return true; }
     if (act === "st-pv-goto") { var t = typeof document !== "undefined" && document.getElementById("pv-routing"); if (t && t.scrollIntoView) t.scrollIntoView(); return true; }
     if (act === "st-pv-install") { st.consentFor = id || ""; redraw(); return true; }
     if (act === "st-pv-install-go") {
