@@ -1,3 +1,11 @@
+## [0.18.1] - 2026-12-22
+
+- **Fix real Claude in Chrome form filling (`Prepare & fill`):** Added `ToolSearch` and full `Bash` to `allowed_tools` for `agent_execution`, preventing bash prefix approval blocks during DOCX/PDF generation and enabling deferred `mcp__claude-in-chrome__*` tool loading.
+- **Master CV discovery outside `cv/` & `--add-dir`:** `agent_workflows._find_master_cv()` now reuses `workspace_discovery._scan_master_cvs(data_dir, workspace_root=data_dir.parent)` and passes `--add-dir` for the parent directory so Claude can read master CVs stored alongside the workspace.
+- **Session resume continuity:** `agent_sessions.reply_session()` now preserves `enable_chrome`, `allowed_tools`, and `extra_dirs` across `--resume` turns.
+- **Verified DOM & Review Queue registration:** `run_full_application_prep()` enforces `VERIFIED_FORM_FILL` / `CHROME_BLOCKED` checks and registers verified applications in `review_queue` (`ready_to_review_and_send`).
+- **Non-blocking UI execution & live polling:** `POST /api/opportunities/prepare-full-application` supports `async: true` (`202 Accepted`) reading `PRIVACY` via `hfcore.read_config()`, and Recruitment Office (`app/engine.js`) polls active sessions automatically.
+
 ## [0.18.0] - 2026-12-22
 
 - **Native Application Preparation (`POST /api/opportunities/prepare-full-application`):** Wired the `Prepare & fill` action in Opportunities to the full agent-driven preparation workflow. It reads the master CV in read-only mode, tailors a separate DOCX and valid PDF, drafts answers to required application questions from verified `career-context.md`, fills form fields and attaches the PDF in your configured browser, verifies DOM values and uploaded filenames, and stops at `ready_for_review` without ever clicking Submit.

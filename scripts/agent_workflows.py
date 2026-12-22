@@ -15,17 +15,27 @@ import agent_sessions
 import cv_factcheck
 import cv_generator
 import hfcore
+import review_queue
+import workspace_discovery
 
 
-def _find_master_cv(data_dir):
-    cv_dir = Path(data_dir) / "cv"
+def _find_master_cv(data_dir, job_text=""):
+    data_dir = Path(data_dir)
+    cv_dir = data_dir / "cv"
     if (cv_dir / "master-cv.docx").is_file():
         return cv_dir / "master-cv.docx"
-    if cv_dir.is_dir():
-        cands = sorted(cv_dir.glob("*master*.docx"))
-        if cands:
-            return cands[0]
-    return None
+    cands = [
+        c for c in workspace_discovery._scan_master_cvs(data_dir, workspace_root=data_dir.parent)
+        if c.get("ext") == ".docx" and Path(c["path"]).is_file()
+    ]
+    if not cands:
+        return None
+    es = any(w in (job_text or "").lower() for w in ("requisitos", "experiencia", "español", "remoto", "candidatura"))
+    want_lang = "es" if es else "en"
+    for c in cands:
+        if c.get("lang") == want_lang:
+            return Path(c["path"])
+    return Path(cands[0]["path"])
 
 
 def run_cv_tailoring_session(
@@ -184,11 +194,12 @@ def run_full_application_prep(
     if not url:
         return {"ok": False, "phase": "blocked", "error": "Application URL is required."}
 
-    master = Path(master_cv_path) if master_cv_path else _find_master_cv(data_dir)
+    master = Path(master_cv_path) if master_cv_path else _find_master_cv(data_dir, job_text=job_text)
     if not master or not master.is_file():
         return {"ok": False, "phase": "blocked", "error": "Missing master CV (.docx in cv/)."}
 
     master_sha = cv_generator.sha256_file(master)
+    extra_dirs = [str(master.parent)] if master.parent.resolve() != data_dir.resolve() else []
     stamp = date.today().isoformat()
     slug = "%s-%s-%s" % (cv_generator._slug(company), cv_generator._slug(role), stamp)
     out_docx = data_dir / "cv" / (slug + "-tailored.docx")
@@ -205,10 +216,11 @@ def run_full_application_prep(
         f"Job description:\n{job_text[:4000]}\n\n"
         f"Steps:\n"
         f"1. Read the master CV (via python3 zipfile) and career-context.md. Write a tailored DOCX to {out_docx} and convert it to a valid PDF at {out_pdf} using {hfcore.REPO / 'scripts' / 'cv_generator.py'} (`convert_docx_to_pdf`). Run `python3 {hfcore.REPO / 'scripts' / 'cv_factcheck.py'} --facts {data_dir / 'career-context.md'} --cv {out_docx}`.\n"
-        f"2. Open {url} in the authorized browser, read all form fields and mandatory open-ended questions.\n"
-        f"3. Draft complete, grounded English answers for all mandatory open-ended questions (no invented metrics or [TODO] placeholders), save them to {answers_file}, and type them directly into the form fields.\n"
-        f"4. Fill all verified profile fields, attach {out_pdf} (NEVER attach a 0-byte or invalid PDF), and verify all values and the attached filename in the DOM.\n"
-        f"5. NEVER click Submit. NEVER touch tracker.csv. Only output `QUESTION: ...` if personal undocumented data or a real decision is required."
+        f"2. Load Claude in Chrome tools via ToolSearch if needed, call `mcp__claude-in-chrome__tabs_context_mcp`, open/navigate to {url} in the user's Chrome, and inspect all form fields and mandatory open-ended questions (`read_page` / `get_page_text`). If Chrome is not connected or unreachable, output `CHROME_BLOCKED: <reason>` and STOP.\n"
+        f"3. Draft complete, grounded English answers for all mandatory open-ended questions (no invented metrics or [TODO] placeholders), save them to {answers_file}, and enter them directly into the form fields (`form_input`).\n"
+        f"4. Fill all verified profile fields (`form_input`), attach {out_pdf} via `file_upload` (NEVER attach a 0-byte or invalid PDF), and verify every filled field value and the uploaded filename in the DOM (`javascript_tool` or `read_page`).\n"
+        f"5. NEVER click Submit. NEVER touch tracker.csv. Only output `QUESTION: ...` if personal undocumented data or a real decision is required.\n"
+        f"6. End with a single-line JSON summary: `VERIFIED_FORM_FILL: {{\"browser_connected\": true, \"fields_filled\": [\"...\"], \"answers_filled\": [\"...\"], \"cv_uploaded\": \"<filename>\", \"submit_clicked\": false}}`"
     )
 
     res = agent_sessions.start_session(
@@ -225,6 +237,7 @@ def run_full_application_prep(
         runner=runner,
         registry_override=registry_override,
         privacy=privacy,
+        extra_dirs=extra_dirs,
     )
     if cv_generator.sha256_file(master) != master_sha:
         raise RuntimeError("Master CV integrity check failed: master file was modified by agent.")
@@ -234,6 +247,13 @@ def run_full_application_prep(
     sess = res["session"]
     if sess["status"] == "waiting_user":
         return {"ok": True, "phase": "waiting_user", "pending_question": sess["pending_question"], "session": sess}
+
+    last_out = str(sess.get("last_output") or "")
+    for line in last_out.splitlines():
+        if line.strip().upper().startswith("CHROME_BLOCKED:"):
+            reason = line.split(":", 1)[1].strip() or "Claude in Chrome is not connected."
+            agent_sessions.update_session(data_dir, sess["id"], status="failed", phase="blocked", blocked_reason=reason)
+            return {"ok": False, "phase": "blocked", "error": reason, "session": agent_sessions.get_session(data_dir, sess["id"])}
 
     docx_rel = str(out_docx.relative_to(data_dir)) if out_docx.is_file() else ""
     pdf_rel = str(out_pdf.relative_to(data_dir)) if out_pdf.is_file() else ""
@@ -246,6 +266,18 @@ def run_full_application_prep(
         agent_sessions.update_session(data_dir, sess["id"], status="failed", phase="blocked", blocked_reason="Tailored PDF missing or invalid (0 bytes or truncated).")
         return {"ok": False, "phase": "blocked", "error": "Tailored PDF missing or invalid (0 bytes or truncated).", "session": agent_sessions.get_session(data_dir, sess["id"])}
 
+    verification = {}
+    for line in last_out.splitlines():
+        if "VERIFIED_FORM_FILL:" in line:
+            try:
+                verification = json.loads(line.split("VERIFIED_FORM_FILL:", 1)[1].strip())
+            except Exception:
+                verification = {}
+    if verification.get("browser_connected") is False:
+        reason = "Browser was not connected during form filling."
+        agent_sessions.update_session(data_dir, sess["id"], status="failed", phase="blocked", blocked_reason=reason)
+        return {"ok": False, "phase": "blocked", "error": reason, "session": agent_sessions.get_session(data_dir, sess["id"])}
+
     prov_rel = cv_generator._write_provenance(data_dir, slug + "-tailored", {
         "generated_at": stamp,
         "target": {"company": company, "role": role, "url": url, "listing_text_sha256": hashlib.sha256(job_text.encode("utf-8")).hexdigest()},
@@ -257,10 +289,30 @@ def run_full_application_prep(
         "master": {"file": master.name, "sha256": master_sha, "modified": False},
         "outputs": {k: {"path": v, "sha256": cv_generator.sha256_file(data_dir / v)} for k, v in (("docx", docx_rel), ("pdf", pdf_rel)) if v},
     })
+    filled_list = list(verification.get("fields_filled") or []) + list(verification.get("answers_filled") or [])
+    rev_item = review_queue.add_prepared(data_dir, {
+        "company": company,
+        "role": role,
+        "url": url,
+        "cv": pdf_rel,
+        "cv_docx": docx_rel,
+        "answers_file": ans_rel,
+        "provenance": prov_rel,
+        "stage": "filled",
+        "form_fields_seen": max(len(filled_list), 1),
+        "filled": [{"field": f, "source": "agent_verified"} for f in filled_list],
+        "needs_you": [],
+        "left_blank": [],
+        "session_id": sess["id"],
+        "provider_id": sess.get("provider_id"),
+        "agent_id": sess.get("agent_id"),
+    }, run_id=sess["id"])
     updated = agent_sessions.update_session(
         data_dir, sess["id"], phase="ready_for_review",
         documents={"docx": docx_rel, "pdf": pdf_rel, "provenance": prov_rel},
         answers_file=ans_rel,
+        verification=verification,
+        review_id=(rev_item or {}).get("id", ""),
     )
     return {
         "ok": True,
@@ -270,5 +322,7 @@ def run_full_application_prep(
         "answers_file": ans_rel,
         "provenance_path": prov_rel,
         "master_sha256": master_sha,
+        "verification": verification,
+        "review_id": (rev_item or {}).get("id", ""),
         "session": updated,
     }

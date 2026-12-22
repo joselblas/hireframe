@@ -63,7 +63,7 @@ SESSION_PHASES = (
 )
 
 
-def _default_runner(agent_id, prompt, workdir, repo_dir, resume_id="", model=None, enable_chrome=False, allowed_tools=None):
+def _default_runner(agent_id, prompt, workdir, repo_dir, resume_id="", model=None, enable_chrome=False, allowed_tools=None, extra_dirs=None):
     return cli_agent_runner.run_agent_prompt(
         agent_id,
         prompt,
@@ -75,6 +75,7 @@ def _default_runner(agent_id, prompt, workdir, repo_dir, resume_id="", model=Non
         resume_id=resume_id,
         enable_chrome=enable_chrome,
         allowed_tools=allowed_tools,
+        extra_dirs=extra_dirs,
     )
 
 
@@ -87,6 +88,7 @@ def start_session(
     runner=None,
     registry_override=None,
     privacy="local-only",
+    extra_dirs=None,
 ):
     routed = router.route_task(
         task_kind,
@@ -105,9 +107,10 @@ def start_session(
     caps = routed.get("capabilities") or cli_agent_runner.get_agent_capabilities(agent_id)
     req_caps = tuple(required_capabilities or ("workspace_rw",))
     enable_chrome = ("browser_access" in req_caps) and bool(caps.get("browser_access"))
-    allowed_tools = ["Read", "Write", "Edit", "Bash(python3:*)", "Bash(textutil:*)", "Bash(osascript:*)"]
+    allowed_tools = ["Read", "Write", "Edit", "Glob", "Grep", "Bash"]
     if enable_chrome:
-        allowed_tools.append("mcp__claude-in-chrome__*")
+        allowed_tools.extend(["ToolSearch", "mcp__claude-in-chrome__*"])
+    extra_dirs_list = [str(d) for d in (extra_dirs or []) if str(d or "").strip()]
 
     sid = "as-" + uuid.uuid4().hex[:10]
     sess = {
@@ -118,6 +121,7 @@ def start_session(
         "capabilities": caps,
         "enable_chrome": enable_chrome,
         "allowed_tools": allowed_tools,
+        "extra_dirs": extra_dirs_list,
         "provider_session_id": "",
         "status": "running",
         "phase": "generating_cv" if "cv" in task_kind or task_kind == "full_application_prep" else "waiting_browser",
@@ -141,7 +145,7 @@ def start_session(
 
     run_fn = runner or _default_runner
     if runner is None:
-        res = run_fn(agent_id, prompt, str(data_dir), str(hfcore.REPO), resume_id="", model=prov.get("model"), enable_chrome=enable_chrome, allowed_tools=allowed_tools)
+        res = run_fn(agent_id, prompt, str(data_dir), str(hfcore.REPO), resume_id="", model=prov.get("model"), enable_chrome=enable_chrome, allowed_tools=allowed_tools, extra_dirs=extra_dirs_list)
     else:
         res = run_fn(agent_id, prompt, str(data_dir), str(hfcore.REPO), resume_id="", model=prov.get("model"))
     return _apply_turn_result(data_dir, sid, res)
@@ -217,7 +221,20 @@ def reply_session(data_dir, sid, user_reply, runner=None):
     resume_id = sess.get("provider_session_id") or "" if caps.get("session_resume") else ""
     prompt = user_reply if resume_id else "\n".join(f"{m['role']}: {m['text']}" for m in sess["messages"])
     run_fn = runner or _default_runner
-    res = run_fn(sess["agent_id"], prompt, str(data_dir), str(hfcore.REPO), resume_id=resume_id, model=None)
+    if runner is None:
+        res = run_fn(
+            sess["agent_id"],
+            prompt,
+            str(data_dir),
+            str(hfcore.REPO),
+            resume_id=resume_id,
+            model=None,
+            enable_chrome=bool(sess.get("enable_chrome")),
+            allowed_tools=sess.get("allowed_tools"),
+            extra_dirs=sess.get("extra_dirs"),
+        )
+    else:
+        res = run_fn(sess["agent_id"], prompt, str(data_dir), str(hfcore.REPO), resume_id=resume_id, model=None)
     return _apply_turn_result(data_dir, sid, res)
 
 

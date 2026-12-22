@@ -31,7 +31,9 @@
       if (!S.sched.time && S.status.schedule) { S.sched.time = S.status.schedule.time || "08:30"; S.sched.freq = S.status.schedule.frequency || "daily"; }
     }).catch(function (e) { S.err = (e && e.message) || "Error"; S.loaded = true; }).then(function () {
       clearTimeout(S.timer);
+      var hasRunningSess = (S.sessions || []).some(function (s) { return s.status === "running"; });
       if (S.status && S.status.state === "running") S.timer = setTimeout(function () { load().then(rerender); }, 2500);
+      else if (hasRunningSess) S.timer = setTimeout(function () { load().then(rerender); }, 3500);
       rerender();
     });
   }

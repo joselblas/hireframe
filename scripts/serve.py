@@ -1180,7 +1180,23 @@ class Handler(BaseHTTPRequestHandler):
                 "url": str(body.get("url") or "").strip(),
                 "text": str(body.get("text") or body.get("notes") or "").strip(),
             }
-            res = agent_workflows.run_full_application_prep(data, job, master_cv_path=body.get("master_cv_path"))
+            cfg = hfcore.read_config()
+            privacy = (cfg.get("PRIVACY") or "local-only").strip().lower()
+            master_cv_path = body.get("master_cv_path")
+            if body.get("async"):
+                if not job["url"]:
+                    return self.send_json(409, {"ok": False, "phase": "blocked", "error": "Application URL is required."})
+                master = Path(master_cv_path) if master_cv_path else agent_workflows._find_master_cv(data, job_text=job["text"])
+                if not master or not master.is_file():
+                    return self.send_json(409, {"ok": False, "phase": "blocked", "error": "Missing master CV (.docx in cv/)."})
+                threading.Thread(
+                    target=agent_workflows.run_full_application_prep,
+                    args=(data, job),
+                    kwargs={"master_cv_path": master_cv_path, "privacy": privacy},
+                    daemon=True,
+                ).start()
+                return self.send_json(202, {"ok": True, "started": True, "phase": "generating_cv", "company": job["company"], "role": job["role"]})
+            res = agent_workflows.run_full_application_prep(data, job, master_cv_path=master_cv_path, privacy=privacy)
             return self.send_json(200 if res.get("ok") else 409, res)
         if rest == "opportunities/prepare-cv-agent" and method == "POST":
             body = self.read_json() or {}
@@ -1392,7 +1408,7 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 if body.get("action") == "remove":
                     return self.send_json(200, sch.remove())
-                cfg = os_scheduler.load_config(data)
+                cfg = hfcore.read_config()
                 return self.send_json(200, sch.install(str(body.get("time") or cfg.get("time") or "08:30"),
                                                        str(body.get("frequency") or cfg.get("frequency") or "daily")))
             except os_scheduler.SchedulerError as e:

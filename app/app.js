@@ -3237,9 +3237,11 @@
       srvApi("opportunities/prepare-full-application", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ company: frow.company || "", role: frow.role || "", url: furl, notes: frow.notes || "" })
+        body: JSON.stringify({ company: frow.company || "", role: frow.role || "", url: furl, notes: frow.notes || "", async: true })
       }).then(function (r) { return r.json(); }).then(function (res) {
-        if (res && res.phase === "waiting_user") {
+        if (res && res.started) {
+          toast(state.lang === "es" ? "Preparando CV, respuestas y rellenando en Chrome..." : "Preparing tailored CV, answers, and filling form in Chrome...");
+        } else if (res && res.phase === "waiting_user") {
           toast((state.lang === "es" ? "Necesita tu respuesta: " : "Needs your input: ") + (res.pending_question || ""));
         } else if (res && res.ok) {
           toast(state.lang === "es" ? "Candidatura preparada y lista para revisar." : "Application prepared and ready for review.");
@@ -3247,7 +3249,11 @@
           toast((res && (res.error || res.skipped)) || (state.lang === "es" ? "No se pudo completar la preparación." : "Could not complete preparation."));
         }
         if (window.HireframeEngine && window.HireframeEngine.reload) return window.HireframeEngine.reload();
-      }).catch(function (e) { toast((e && e.message) || "Application preparation failed"); });
+      }).catch(function (e) {
+        var msg = (e && e.message) || "Application preparation failed";
+        try { var p = JSON.parse(msg); if (p && p.error) msg = p.error; } catch (_) {}
+        toast(msg);
+      });
     }
     else if (act === "opp-open-review") {
       var rid = el.dataset.id || "";

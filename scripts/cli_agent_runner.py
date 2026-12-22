@@ -272,7 +272,7 @@ def _agent_env(agent_key, base_env):
     return env
 
 
-def _build_argv(agent_key, exe_path, mode, model=None, streaming=False, prompt="", workdir="", repo_dir="", resume_id="", enable_chrome=False, allowed_tools=None):
+def _build_argv(agent_key, exe_path, mode, model=None, streaming=False, prompt="", workdir="", repo_dir="", resume_id="", enable_chrome=False, allowed_tools=None, extra_dirs=None):
     m = str(model or "").strip()
     if mode == "agent_execution":
         if agent_key == "claude":
@@ -281,8 +281,12 @@ def _build_argv(agent_key, exe_path, mode, model=None, streaming=False, prompt="
                 argv.append("--chrome")
             if allowed_tools:
                 argv.extend(["--allowedTools", ",".join(allowed_tools)])
-            if repo_dir:
-                argv.extend(["--add-dir", str(repo_dir)])
+            seen_dirs = []
+            for d in [repo_dir] + list(extra_dirs or []):
+                ds = str(d or "").strip()
+                if ds and ds not in seen_dirs:
+                    seen_dirs.append(ds)
+                    argv.extend(["--add-dir", ds])
             if resume_id:
                 argv.extend(["--resume", str(resume_id)])
             if m:
@@ -708,7 +712,7 @@ def _write_stdin(stream, payload_bytes):
             pass
 
 
-def run_agent_prompt(agent_id, prompt, mode="text_only", timeout=DEFAULT_TIMEOUT_SEC, cancel_event=None, config=None, model=None, on_chunk=None, workdir="", repo_dir="", resume_id="", enable_chrome=False, allowed_tools=None):
+def run_agent_prompt(agent_id, prompt, mode="text_only", timeout=DEFAULT_TIMEOUT_SEC, cancel_event=None, config=None, model=None, on_chunk=None, workdir="", repo_dir="", resume_id="", enable_chrome=False, allowed_tools=None, extra_dirs=None):
     """Execute a restricted non-interactive prompt on a supported CLI agent."""
     t0 = time.monotonic()
     if config is not None and not isinstance(config, dict):
@@ -757,7 +761,7 @@ def run_agent_prompt(agent_id, prompt, mode="text_only", timeout=DEFAULT_TIMEOUT
 
     with tempfile.TemporaryDirectory(prefix="hf-agent-cwd-") as tmp_cwd:
         run_cwd = workdir if (mode == "agent_execution" and workdir and os.path.isdir(workdir)) else tmp_cwd
-        argv = _build_argv(agent_key, exe_path, mode, model=eff_model, streaming=bool(on_chunk), prompt=prompt, workdir=run_cwd, repo_dir=repo_dir, resume_id=resume_id, enable_chrome=enable_chrome, allowed_tools=allowed_tools)
+        argv = _build_argv(agent_key, exe_path, mode, model=eff_model, streaming=bool(on_chunk), prompt=prompt, workdir=run_cwd, repo_dir=repo_dir, resume_id=resume_id, enable_chrome=enable_chrome, allowed_tools=allowed_tools, extra_dirs=extra_dirs)
         try:
             proc = subprocess.Popen(
                 argv,
@@ -816,7 +820,7 @@ def run_agent_prompt(agent_id, prompt, mode="text_only", timeout=DEFAULT_TIMEOUT
             if not stdout_txt.strip():
                 return _err(agent_key, mode, "empty_output", "Agent returned empty output.", duration_ms=dur, exit_code=rc, stderr=stderr_txt, truncated=truncated)
 
-            meta = {}
+            meta = {"argv": list(argv)}
             if agent_key == "opencode":
                 clean_output, usage_info, meta = _parse_opencode(stdout_txt)
                 if meta["tool_events"]:
