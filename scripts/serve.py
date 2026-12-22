@@ -47,7 +47,8 @@ from urllib.parse import parse_qs, unquote, urlsplit
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import automation  # noqa: E402
-import browser_runtime  # noqa: E402
+import browser_runtime
+import browser_service  # noqa: E402
 import cache_store  # noqa: E402
 import chatpack  # noqa: E402
 import cli_agent_runner  # noqa: E402
@@ -1142,6 +1143,19 @@ class Handler(BaseHTTPRequestHandler):
             sid = rest.split("/")[1]
             sess = agent_sessions.get_session(data, sid)
             return self.send_json(200, {"ok": True, "session": sess}) if sess else self.send_json(404, {"ok": False, "error": "Not found"})
+        if rest == "browser-service/call" and method == "POST":
+            body = self.read_json() or {}
+            res = browser_service.call_tool(
+                data,
+                str(body.get("name") or ""),
+                args=body.get("arguments") or {},
+                provider=str(body.get("provider") or ""),
+                allow_hireframe_browser=bool(body.get("allow_hireframe_browser", False)),
+            )
+            return self.send_json(200 if res.get("ok") else 409, res)
+        if rest == "browser-service/matrix" and method == "GET":
+            import mcp_registry
+            return self.send_json(200, {"ok": True, "providers": mcp_registry.build_provider_matrix()})
         if rest == "browser/preference" and method == "GET":
             sp = Path(data) / "settings.json"
             cfg = json.loads(sp.read_text(encoding="utf-8")) if sp.exists() else {}
@@ -1183,20 +1197,25 @@ class Handler(BaseHTTPRequestHandler):
             cfg = hfcore.read_config()
             privacy = (cfg.get("PRIVACY") or "local-only").strip().lower()
             master_cv_path = body.get("master_cv_path")
+            pref_provider = str(body.get("provider") or "").strip().lower()
+            port = self.server.server_address[1]
+            srv_url = f"http://127.0.0.1:{port}"
+            srv_tok = getattr(self.server, "token", "") or ""
             if body.get("async"):
                 if not job["url"]:
                     return self.send_json(409, {"ok": False, "phase": "blocked", "error": "Application URL is required."})
                 master = Path(master_cv_path) if master_cv_path else agent_workflows._find_master_cv(data, job_text=job["text"])
                 if not master or not master.is_file():
                     return self.send_json(409, {"ok": False, "phase": "blocked", "error": "Missing master CV (.docx in cv/)."})
+                existing = agent_sessions.find_resumable_session(data, company=job["company"], role=job["role"], url=job["url"])
                 threading.Thread(
                     target=agent_workflows.run_full_application_prep,
                     args=(data, job),
-                    kwargs={"master_cv_path": master_cv_path, "privacy": privacy},
+                    kwargs={"master_cv_path": master_cv_path, "privacy": privacy, "preferred_provider": pref_provider, "server_url": srv_url, "server_token": srv_tok},
                     daemon=True,
                 ).start()
-                return self.send_json(202, {"ok": True, "started": True, "phase": "generating_cv", "company": job["company"], "role": job["role"]})
-            res = agent_workflows.run_full_application_prep(data, job, master_cv_path=master_cv_path, privacy=privacy)
+                return self.send_json(202, {"ok": True, "started": True, "resumed": bool(existing), "phase": "inspecting_tabs" if existing else "generating_cv", "company": job["company"], "role": job["role"]})
+            res = agent_workflows.run_full_application_prep(data, job, master_cv_path=master_cv_path, privacy=privacy, preferred_provider=pref_provider, server_url=srv_url, server_token=srv_tok)
             return self.send_json(200 if res.get("ok") else 409, res)
         if rest == "opportunities/prepare-cv-agent" and method == "POST":
             body = self.read_json() or {}
@@ -1522,7 +1541,7 @@ class Handler(BaseHTTPRequestHandler):
             res = self.provider_setup_api(method, rest)
             if res is not None:
                 return res
-        if rest.startswith(("engine/", "review", "schedule", "notifications/", "opportunities/", "mailbox/", "browser/preference", "agent-sessions")):
+        if rest.startswith(("engine/", "review", "schedule", "notifications/", "opportunities/", "mailbox/", "browser/preference", "browser-service/", "agent-sessions")):
             res = self.engine_api(method, rest)
             if res is not None:
                 return res

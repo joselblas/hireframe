@@ -67,5 +67,20 @@ const item = { id: "rv-1", status: "ready_for_review", company: "Acme", role: "D
   const es = boot(status, [item], "es");
   es.E.card(); await new Promise((r) => setImmediate(r)); await new Promise((r) => setImmediate(r));
   assert(es.E.card().includes("Motor diario") && es.E.card().includes("Nunca envía"));
-  console.log("PASS: engine panel (11 checks)");
+  // actionCentreCard renders discovered shortlist + Prepare & fill, and eng-prepare-opp posts async:true
+  const statusWithUrl = Object.assign({}, status, {
+    last_run: Object.assign({}, run, {
+      shortlist: [{ company: "Acme", role: "Designer", score: 4.5, source: "feed", gate_result: "pass", url: "https://x.example/apply" }],
+    }),
+  });
+  const ac = boot(statusWithUrl, [item]);
+  ac.E.actionCentreCard(); await new Promise((r) => setImmediate(r)); await new Promise((r) => setImmediate(r));
+  const acHtml = ac.E.actionCentreCard();
+  assert(acHtml.includes("Discovered &amp; worth applying") && acHtml.includes("engPrepProvider") && acHtml.includes("eng-prepare-opp") && acHtml.includes("Prepare &amp; fill"), "Dashboard actionCentreCard renders Prepare & fill and provider selector");
+  assert(acHtml.includes("Ready for your review") && acHtml.includes("eng-open-browser"), "Dashboard actionCentreCard renders Review and send");
+  assert(ac.E.handleAction("eng-prepare-opp", { dataset: { idx: "0", company: "Acme", role: "Designer", url: "https://x.example/apply" } }));
+  const prepCalls = ac.calls.filter((c) => c[0] === "opportunities/prepare-full-application");
+  assert.strictEqual(prepCalls.length, 1, "eng-prepare-opp calls prepare-full-application");
+  assert.strictEqual(JSON.parse(prepCalls[0][1]).async, true, "eng-prepare-opp sends async:true");
+  console.log("PASS: engine panel (12 checks)");
 })().catch((e) => { console.error(e); process.exit(1); });

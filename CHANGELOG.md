@@ -1,3 +1,10 @@
+## [0.18.2] - 2026-12-22
+
+- **Dashboard discovery-to-application continuity:** `#engPrepProvider` (`Auto`, `Claude Code (User Chrome)`, `Codex CLI (Managed Browser)`) remains visible in the Dashboard header even when no opportunities pass the matching threshold, with clear feedback when discovered opportunities fall below threshold. Both `Discovered & worth applying` and `Actions today` pass the selected `provider` to `POST /api/opportunities/prepare-full-application`.
+- **Shared Hireframe Browser MCP Service:** Added `scripts/browser_mcp_server.py`, `scripts/browser_service.py`, `scripts/mcp_registry.py`, and `POST /api/browser-service/call` so compatible CLI agents share persistent multi-tab browser sessions across separate CLI invocations, with explicit browser connection modes (`user_chrome_extension`, `user_chrome_cdp`, `hireframe_managed_browser`), graceful `session_lost` detection, and narrow Codex `--sandbox workspace-write` + per-tool MCP approvals.
+- **Silent background CV generation:** `convert_docx_to_pdf()` now runs silently via `soffice --headless` or macOS `textutil` + Chrome `--headless=new --print-to-pdf`, without launching Microsoft Word or Apple Pages or stealing focus.
+- **Persistent tab tracking & human verification:** Tracks `listing_tab_id`, `form_tab_id`, `form_url`, and `resumed_count`, and pauses cleanly on `human_verification_required` for Cloudflare/CAPTCHA without retry loops or duplicate tabs.
+
 ## [0.18.1] - 2026-12-22
 
 - **Fix real Claude in Chrome form filling (`Prepare & fill`):** Added `ToolSearch` and full `Bash` to `allowed_tools` for `agent_execution`, preventing bash prefix approval blocks during DOCX/PDF generation and enabling deferred `mcp__claude-in-chrome__*` tool loading.

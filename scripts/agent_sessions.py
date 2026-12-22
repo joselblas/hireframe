@@ -57,13 +57,50 @@ def _extract_question(text):
     return m.group(1).strip() if m else ""
 
 
+def _extract_human_verification(text):
+    for line in str(text or "").splitlines():
+        s = line.strip()
+        if s.upper().startswith("HUMAN_VERIFICATION_REQUIRED:"):
+            raw = s.split(":", 1)[1].strip()
+            if raw.startswith("{"):
+                try:
+                    obj = json.loads(raw)
+                    if isinstance(obj, dict):
+                        return obj
+                except Exception:
+                    pass
+            return {"reason": raw or "Manual human verification required in browser."}
+    return None
+
+
 SESSION_PHASES = (
-    "generating_cv", "validating_docs", "drafting_answers", "waiting_browser",
-    "filling_form", "verifying", "waiting_user", "ready_for_review", "blocked",
+    "generating_cv", "validating_docs", "drafting_answers", "connecting_browser",
+    "inspecting_tabs", "locating_application_form", "human_verification_required",
+    "waiting_browser", "filling_form", "verifying", "waiting_user",
+    "ready_for_review", "blocked",
 )
 
 
-def _default_runner(agent_id, prompt, workdir, repo_dir, resume_id="", model=None, enable_chrome=False, allowed_tools=None, extra_dirs=None):
+def find_resumable_session(data_dir, company="", role="", url=""):
+    """Return the most recent non-cancelled, non-running session for the same opportunity."""
+    u = str(url or "").strip()
+    c = str(company or "").strip().lower()
+    r = str(role or "").strip().lower()
+    for s in reversed(_load(data_dir)["sessions"]):
+        if s.get("status") in ("cancelled", "running"):
+            continue
+        m = s.get("metadata") or {}
+        bc = s.get("browser_context") or {}
+        match_url = bool(u and (m.get("url") == u or bc.get("form_url") == u or bc.get("attention_url") == u))
+        match_cr = bool(c and r and str(m.get("company") or "").strip().lower() == c and str(m.get("role") or "").strip().lower() == r)
+        if not (match_url or match_cr):
+            continue
+        if s.get("provider_session_id") or bc.get("form_tab_id") is not None or (s.get("documents") or {}).get("pdf"):
+            return s
+    return None
+
+
+def _default_runner(agent_id, prompt, workdir, repo_dir, resume_id="", model=None, enable_chrome=False, allowed_tools=None, extra_dirs=None, mcp_argv=None):
     return cli_agent_runner.run_agent_prompt(
         agent_id,
         prompt,
@@ -76,6 +113,7 @@ def _default_runner(agent_id, prompt, workdir, repo_dir, resume_id="", model=Non
         enable_chrome=enable_chrome,
         allowed_tools=allowed_tools,
         extra_dirs=extra_dirs,
+        mcp_argv=mcp_argv,
     )
 
 
@@ -89,16 +127,36 @@ def start_session(
     registry_override=None,
     privacy="local-only",
     extra_dirs=None,
+    preferred_provider="",
+    mcp_server_url="",
+    mcp_token="",
 ):
-    routed = router.route_task(
-        task_kind,
-        privacy=privacy,
-        allow_cli_agents=True,
-        trigger_source="user",
-        data_dir=data_dir,
-        registry_override=registry_override,
-        required_capabilities=required_capabilities,
-    )
+    pref = str(preferred_provider or "").strip().lower()
+    mcp_argv = []
+    if pref == "codex" and runner is None:
+        import mcp_registry, providers
+        reg = registry_override or providers.load_registry()
+        codex_prov = next((p for p in (reg.get("providers") or []) if (p.get("provider") or "").lower() == "codex" and p.get("enabled")), None)
+        if not codex_prov:
+            return {"ok": False, "error": "Codex CLI is not enabled in provider registry.", "session": None}
+        routed = {
+            "mode": "cli_agent",
+            "provider": codex_prov,
+            "capabilities": cli_agent_runner.get_agent_capabilities("codex", mcp_browser_enabled=True),
+        }
+        mcp_argv, _, _ = mcp_registry.build_per_run_mcp_config(
+            "codex", data_dir, server_url=mcp_server_url, token=mcp_token, allow_hireframe_browser=True
+        )
+    else:
+        routed = router.route_task(
+            task_kind,
+            privacy=privacy,
+            allow_cli_agents=True,
+            trigger_source="user",
+            data_dir=data_dir,
+            registry_override=registry_override,
+            required_capabilities=required_capabilities,
+        )
     if routed.get("mode") != "cli_agent" or not routed.get("provider"):
         return {"ok": False, "error": routed.get("reason") or "No compatible agent available.", "session": None}
 
@@ -106,7 +164,8 @@ def start_session(
     agent_id = prov.get("cli_agent") or prov.get("provider") or prov.get("id")
     caps = routed.get("capabilities") or cli_agent_runner.get_agent_capabilities(agent_id)
     req_caps = tuple(required_capabilities or ("workspace_rw",))
-    enable_chrome = ("browser_access" in req_caps) and bool(caps.get("browser_access"))
+    enable_chrome = (agent_id == "claude") and ("browser_access" in req_caps) and bool(caps.get("browser_access"))
+    browser_mode_label = "user_chrome_extension" if enable_chrome else ("hireframe_managed_browser" if mcp_argv else "none")
     allowed_tools = ["Read", "Write", "Edit", "Glob", "Grep", "Bash"]
     if enable_chrome:
         allowed_tools.extend(["ToolSearch", "mcp__claude-in-chrome__*"])
@@ -122,6 +181,16 @@ def start_session(
         "enable_chrome": enable_chrome,
         "allowed_tools": allowed_tools,
         "extra_dirs": extra_dirs_list,
+        "mcp_argv": list(mcp_argv or []),
+        "browser_context": {
+            "mode": browser_mode_label,
+            "listing_tab_id": None,
+            "form_tab_id": None,
+            "form_url": "",
+            "attention_tab_id": None,
+            "attention_url": "",
+            "resumed_count": 0,
+        },
         "provider_session_id": "",
         "status": "running",
         "phase": "generating_cv" if "cv" in task_kind or task_kind == "full_application_prep" else "waiting_browser",
@@ -145,7 +214,7 @@ def start_session(
 
     run_fn = runner or _default_runner
     if runner is None:
-        res = run_fn(agent_id, prompt, str(data_dir), str(hfcore.REPO), resume_id="", model=prov.get("model"), enable_chrome=enable_chrome, allowed_tools=allowed_tools, extra_dirs=extra_dirs_list)
+        res = run_fn(agent_id, prompt, str(data_dir), str(hfcore.REPO), resume_id="", model=prov.get("model"), enable_chrome=enable_chrome, allowed_tools=allowed_tools, extra_dirs=extra_dirs_list, mcp_argv=mcp_argv)
     else:
         res = run_fn(agent_id, prompt, str(data_dir), str(hfcore.REPO), resume_id="", model=prov.get("model"))
     return _apply_turn_result(data_dir, sid, res)
@@ -167,6 +236,7 @@ def update_session(data_dir, sid, **fields):
 def _apply_turn_result(data_dir, sid, res):
     out = str((res or {}).get("output") or "")
     q = _extract_question(out)
+    hv = _extract_human_verification(out)
     psid = str((res or {}).get("provider_session_id") or "")
     with hfcore.locked_file(_path(data_dir)):
         d = _load(data_dir)
@@ -187,7 +257,24 @@ def _apply_turn_result(data_dir, sid, res):
             sess["events"].append({"at": _now(), "event": "failed", "detail": sess["error"]})
         else:
             sess["messages"].append({"at": _now(), "role": "assistant", "text": out})
-            if q:
+            if hv:
+                reason = str(hv.get("reason") or "Manual human verification required in browser.")
+                bc = dict(sess.get("browser_context") or {})
+                if hv.get("tab_id") is not None:
+                    bc["attention_tab_id"] = hv.get("tab_id")
+                    if bc.get("form_tab_id") is None:
+                        bc["form_tab_id"] = hv.get("tab_id")
+                if hv.get("url"):
+                    bc["attention_url"] = str(hv.get("url"))
+                    if not bc.get("form_url"):
+                        bc["form_url"] = str(hv.get("url"))
+                sess["browser_context"] = bc
+                sess["status"] = "waiting_user"
+                sess["phase"] = "human_verification_required"
+                sess["pending_question"] = reason
+                sess["blocked_reason"] = reason
+                sess["events"].append({"at": _now(), "event": "human_verification_required", "reason": reason})
+            elif q:
                 sess["status"] = "waiting_user"
                 sess["phase"] = "waiting_user"
                 sess["pending_question"] = q
@@ -196,22 +283,29 @@ def _apply_turn_result(data_dir, sid, res):
                 sess["status"] = "completed"
                 sess["phase"] = "ready_for_review"
                 sess["pending_question"] = ""
+                sess["blocked_reason"] = ""
                 sess["events"].append({"at": _now(), "event": "completed"})
         _save(data_dir, d)
     hfcore.log(data_dir, "agent", "session " + sess["status"], f"{sid} ({sess['task_kind']})", "agent_sessions.json")
     return {"ok": sess["status"] != "failed", "session": sess}
 
 
-def reply_session(data_dir, sid, user_reply, runner=None):
+def reply_session(data_dir, sid, user_reply, runner=None, allow_resume_failed=False):
     with hfcore.locked_file(_path(data_dir)):
         d = _load(data_dir)
         sess = next((i for i in d["sessions"] if i.get("id") == sid), None)
         if not sess:
             raise LookupError("Agent session not found.")
-        if sess["status"] in ("cancelled", "failed"):
-            raise ValueError("Cannot reply to a %s session." % sess["status"])
+        if sess["status"] == "cancelled":
+            raise ValueError("Cannot reply to a cancelled session.")
+        if sess["status"] == "failed" and not allow_resume_failed and sess.get("phase") not in ("human_verification_required", "blocked"):
+            raise ValueError("Cannot reply to a failed session.")
         sess["status"] = "running"
         sess["pending_question"] = ""
+        sess["blocked_reason"] = ""
+        bc = dict(sess.get("browser_context") or {})
+        bc["resumed_count"] = int(bc.get("resumed_count") or 0) + 1
+        sess["browser_context"] = bc
         sess["messages"].append({"at": _now(), "role": "user", "text": user_reply})
         sess["events"].append({"at": _now(), "event": "user_reply"})
         sess["updated_at"] = _now()
@@ -232,6 +326,7 @@ def reply_session(data_dir, sid, user_reply, runner=None):
             enable_chrome=bool(sess.get("enable_chrome")),
             allowed_tools=sess.get("allowed_tools"),
             extra_dirs=sess.get("extra_dirs"),
+            mcp_argv=sess.get("mcp_argv"),
         )
     else:
         res = run_fn(sess["agent_id"], prompt, str(data_dir), str(hfcore.REPO), resume_id=resume_id, model=None)

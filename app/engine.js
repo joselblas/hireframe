@@ -27,7 +27,11 @@
       api("review").then(function (r) { return r.json(); }),
       api("agent-sessions").then(function (r) { return r.json(); }).catch(function () { return { sessions: [] }; })
     ]).then(function (res) {
+      var wasRunning = !!(S.status && S.status.state === "running");
       S.status = res[0]; S.review = (res[1] && res[1].items) || []; S.sessions = (res[2] && res[2].sessions) || []; S.loaded = true; S.err = "";
+      if (wasRunning && S.status && S.status.state !== "running" && window.HireframeCtx && window.HireframeCtx.reloadData) {
+        window.HireframeCtx.reloadData();
+      }
       if (!S.sched.time && S.status.schedule) { S.sched.time = S.status.schedule.time || "08:30"; S.sched.freq = S.status.schedule.frequency || "daily"; }
     }).catch(function (e) { S.err = (e && e.message) || "Error"; S.loaded = true; }).then(function () {
       clearTimeout(S.timer);
@@ -188,6 +192,38 @@
       done(post("agent-sessions/" + encodeURIComponent(el.dataset.id) + "/cancel", {}));
       return true;
     }
+    if (act === "eng-session-resume") {
+      S.busy = true;
+      done(post("agent-sessions/" + encodeURIComponent(el.dataset.id) + "/reply", {
+        reply: "Human verification completed in Chrome. Continue on the same open tab without opening duplicate tabs."
+      }));
+      return true;
+    }
+    if (act === "eng-prepare-opp") {
+      var shortlist = (S.status && (S.status.current || S.status.last_run) && (S.status.current || S.status.last_run).shortlist) || [];
+      var idx = Number(el.dataset.idx);
+      var job = (!isNaN(idx) && shortlist[idx]) ? shortlist[idx] : {};
+      var company = el.dataset.company || job.company || "";
+      var role = el.dataset.role || job.role || "";
+      var url = el.dataset.url || job.url || "";
+      var notes = el.dataset.notes || job.match || job.notes || "";
+      if (!url) {
+        if (window.HireframeCtx && window.HireframeCtx.toast) window.HireframeCtx.toast(txt("This opportunity has no application URL.", "Esta oferta no tiene URL de candidatura."));
+        return true;
+      }
+      var provSel = document.getElementById("engPrepProvider");
+      var provider = provSel ? provSel.value : "";
+      S.busy = true; S.err = "";
+      done(post("opportunities/prepare-full-application", { company: company, role: role, url: url, notes: notes, provider: provider, async: true }).then(function (r) {
+        if (r && r.error) throw new Error(r.error);
+        if (window.HireframeCtx && window.HireframeCtx.toast) {
+          window.HireframeCtx.toast(r && r.resumed
+            ? txt("Resuming existing session on the open browser tab...", "Reanudando sesión existente en la pestaña abierta...")
+            : txt("Preparing tailored CV, answers, and filling form...", "Preparando CV, respuestas y rellenando formulario..."));
+        }
+      }));
+      return true;
+    }
     if (act === "eng-open-browser") {
       S.busy = true; S.err = "";
       done(post("review/" + encodeURIComponent(el.dataset.id) + "/open-browser", {}).then(function (r) {
@@ -230,7 +266,13 @@
 
     var h = '<section class="card c12 eng-action-centre" aria-label="' + esc(txt("Application workflow", "Flujo de candidaturas")) + '">';
     h += '<div class="card-head"><div><h2>' + esc(txt("Application workflow", "Flujo de candidaturas")) + '</h2><p class="muted small">' + modeTxt + '</p></div>';
-    h += '<button type="button" class="btn accent" data-act="eng-run-forms"' + dis + '>' + esc(running ? txt("Workflow running...", "Flujo en marcha...") : txt("Start application workflow", "Iniciar flujo de candidaturas")) + '</button></div>';
+    h += '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">' +
+      '<label class="muted small">' + esc(txt("Agent", "Agente")) + ': <select id="engPrepProvider" style="font-size:12px;padding:4px 8px">' +
+      '<option value="">' + esc(txt("Auto (Claude · User Chrome)", "Auto (Claude · Chrome usuario)")) + '</option>' +
+      '<option value="claude">' + esc(txt("Claude Code (User Chrome)", "Claude Code (Chrome usuario)")) + '</option>' +
+      '<option value="codex">' + esc(txt("Codex CLI (Managed Browser)", "Codex CLI (Navegador Hireframe)")) + '</option>' +
+      '</select></label>' +
+      '<button type="button" class="btn accent" data-act="eng-run-forms"' + dis + '>' + esc(running ? txt("Workflow running...", "Flujo en marcha...") : txt("Start application workflow", "Iniciar flujo de candidaturas")) + '</button></div></div>';
     if (running && run) h += progress(run);
     h += '<div class="kpis">' +
       '<div class="card kpi"><div class="n">' + esc(f.discovered || 0) + '</div><div class="label">' + esc(txt("Found", "Encontradas")) + '</div></div>' +
@@ -240,6 +282,48 @@
       '<div class="card kpi"><div class="n">' + esc(submitted) + '</div><div class="label">' + esc(txt("Submitted", "Enviadas")) + '</div></div>' +
       '</div>';
     h += '<p class="callout info"><i>→</i><span><strong>' + esc(txt("Next action", "Siguiente paso")) + ':</strong> ' + esc(nextAct) + '</span></p>';
+    var shortlist = (run && run.shortlist) || [];
+    if (shortlist.length) {
+      h += '<div style="margin-top:12px"><h4>' + esc(txt("Discovered & worth applying", "Descubiertas y preseleccionadas")) + '</h4><ul style="list-style:none;margin:6px 0 0;padding:0">';
+      shortlist.slice(0, 5).forEach(function (j, idx) {
+        var jUrl = j.url || "";
+        var rev = findReviewItem(j.company, j.role, jUrl);
+        var sess = (S.sessions || []).slice().reverse().find(function (s) {
+          var m = s.metadata || {};
+          return (jUrl && m.url === jUrl) || (String(m.company || "").toLowerCase() === String(j.company || "").toLowerCase() && String(m.role || "").toLowerCase() === String(j.role || "").toLowerCase());
+        });
+        var stTag = rev ? '<span class="tag calm">' + esc(rev.status.replace(/_/g, " ")) + '</span>'
+          : (sess ? '<span class="tag ' + (sess.status === "waiting_user" ? "caution" : "accent") + '">' + esc((sess.phase || sess.status).replace(/_/g, " ")) + '</span>' : "");
+        h += '<li style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)">' +
+          '<div><strong>' + esc(j.company) + ' · ' + esc(j.role) + '</strong> <span class="tag accent">' + esc(j.score != null ? j.score : "—") + '</span> ' + stTag +
+          '<br><span class="muted small">' + esc(j.source || "") + (j.gate_result ? " · " + esc(j.gate_result) : "") + '</span></div>' +
+          '<div class="fd-actions" style="margin:0">' +
+          (jUrl && (!rev || rev.status !== "submitted")
+            ? '<button type="button" class="btn sm accent" data-act="eng-prepare-opp" data-idx="' + idx + '" data-company="' + esc(j.company || "") + '" data-role="' + esc(j.role || "") + '" data-url="' + esc(jUrl) + '">' + esc(txt("Prepare & fill", "Preparar y rellenar")) + '</button> '
+            : "") +
+          (rev && rev.status !== "submitted"
+            ? '<button type="button" class="btn sm ghost" data-act="eng-open-browser" data-id="' + esc(rev.id) + '">' + esc(txt("Review and send", "Revisar y enviar")) + '</button> '
+            : "") +
+          (/^https?:\/\//.test(jUrl)
+            ? '<a class="btn sm ghost" href="' + esc(jUrl) + '" target="_blank" rel="noopener noreferrer">' + esc(txt("Open form", "Abrir")) + '</a>'
+            : "") +
+          '</div></li>';
+      });
+      h += '</ul></div>';
+    } else if (run && (run.rejected || []).length) {
+      h += '<p class="muted small" style="margin-top:8px">' + esc(txt(
+        run.rejected.length + " discovered opportunity(ies) did not meet your fit threshold.",
+        run.rejected.length + " oferta(s) descubierta(s) no superaron tu umbral de encaje."
+      )) + '</p>';
+    }
+    var activeSess = (S.sessions || []).filter(function (s) { return s.status !== "cancelled"; }).slice(-3);
+    if (activeSess.length) {
+      h += '<div style="margin-top:12px"><h4>' + esc(txt("Preparation sessions", "Sesiones de preparación")) + '</h4><ul style="list-style:none;padding:0;margin:6px 0 0">' + activeSess.map(sessionCard).join("") + '</ul></div>';
+    }
+    var readyItems = (S.review || []).filter(function (i) { return i.status !== "submitted" && i.status !== "dismissed"; }).slice(0, 3);
+    if (readyItems.length) {
+      h += '<div style="margin-top:12px"><h4>' + esc(txt("Ready for your review", "Listas para tu revisión")) + '</h4><ul style="list-style:none;padding:0;margin:6px 0 0">' + readyItems.map(reviewCard).join("") + '</ul></div>';
+    }
     h += '</section>';
     return h;
   }
@@ -264,12 +348,16 @@
   }
 
   function sessionCard(s) {
-    var stCls = s.status === "waiting_user" ? "caution" : (s.status === "completed" ? "calm" : "");
     var phaseKey = s.phase || s.status;
+    var stCls = (s.status === "waiting_user" || phaseKey === "human_verification_required") ? "caution" : (s.status === "completed" ? "calm" : "");
     var stLabel = {
       generating_cv: txt("Generating CV", "Generando CV"),
       validating_docs: txt("Validating documents", "Validando documentos"),
       drafting_answers: txt("Preparing answers", "Preparando respuestas"),
+      connecting_browser: txt("Connecting browser", "Conectando navegador"),
+      inspecting_tabs: txt("Inspecting tabs", "Inspeccionando pestañas"),
+      locating_application_form: txt("Locating application form", "Localizando formulario"),
+      human_verification_required: txt("Human verification required", "Verificación humana requerida"),
       waiting_browser: txt("Waiting for browser", "Esperando navegador"),
       filling_form: txt("Filling form", "Rellenando formulario"),
       verifying: txt("Verifying application", "Verificando candidatura"),
@@ -283,24 +371,48 @@
     }[phaseKey] || String(phaseKey).replace(/_/g, " ");
     var meta = s.metadata || {};
     var docs = s.documents || {};
+    var bc = s.browser_context || {};
+    var tabId = bc.attention_tab_id != null ? bc.attention_tab_id : bc.form_tab_id;
+    var tabTxt = tabId != null ? (" · Tab #" + tabId) : "";
+    var resTxt = (bc.resumed_count && Number(bc.resumed_count) > 0) ? (" · " + txt("Resumed", "Reanudada") + " ×" + bc.resumed_count) : "";
     var docLink = docs.pdf || docs.docx || meta.out_pdf || meta.out_docx || meta.cv || "";
     var ansLink = s.answers_file || meta.answers_file || "";
     var costTxt = (s.cost_usd && Number(s.cost_usd) > 0) ? ' · $' + Number(s.cost_usd).toFixed(3) : "";
     var caps = s.capabilities || {};
     var capList = ["workspace_rw", "browser_access", "session_resume"].filter(function (k) { return !!caps[k]; }).map(function (k) { return k.replace(/_rw|_access|_resume/g, ""); });
     var capTxt = capList.length ? ' <span class="muted small">[' + esc(capList.join(", ")) + ']</span>' : "";
-    var h = '<li class="card"><div class="card-head"><h4>' + esc(meta.company || s.task_kind) + ' · ' + esc((s.agent_id || s.provider_id || "") + costTxt) + capTxt + '</h4>' +
+    var h = '<li class="card"><div class="card-head"><h4>' + esc(meta.company || s.task_kind) + ' · ' + esc((s.agent_id || s.provider_id || "") + costTxt + tabTxt + resTxt) + capTxt + '</h4>' +
       '<span class="tag ' + stCls + '">' + esc(stLabel) + '</span></div>';
+    if (bc.mode && bc.mode !== "none") {
+      var modeLbl = bc.mode === "claude_in_chrome" || bc.mode === "user_chrome_extension"
+        ? txt("User Chrome (Extension)", "Chrome del usuario (Extensión)")
+        : bc.mode === "user_chrome_cdp"
+          ? txt("User Chrome (CDP)", "Chrome del usuario (CDP)")
+          : txt("Hireframe Managed Browser", "Navegador gestionado de Hireframe");
+      var persLbl = bc.session_lost
+        ? '<span class="tag caution">' + esc(txt("Session lost", "Sesión perdida")) + '</span>'
+        : '<span class="tag calm">' + esc(txt("Persistent", "Persistente")) + '</span>';
+      h += '<p class="muted small">' + esc(txt("Browser", "Navegador")) + ': ' + esc(modeLbl) + ' · ' + persLbl + (tabId != null ? (' · Tab #' + esc(tabId)) : '') + '</p>';
+    }
     if (docLink) h += '<p class="muted small">' + esc(txt("Document", "Documento")) + ': <a href="/api/file?name=' + encodeURIComponent(docLink) + '" target="_blank" rel="noopener noreferrer">' + esc(docLink) + '</a></p>';
     if (ansLink) h += '<p class="muted small">' + esc(txt("Answers", "Respuestas")) + ': <a href="/api/file?name=' + encodeURIComponent(ansLink) + '" target="_blank" rel="noopener noreferrer">' + esc(ansLink) + '</a></p>';
-    if (s.blocked_reason) h += '<p class="callout caution">' + esc(s.blocked_reason) + '</p>';
-    if (s.pending_question) {
-      h += '<p class="callout info"><strong>' + esc(txt("Question", "Pregunta")) + ':</strong> ' + esc(s.pending_question) + '</p>';
-      h += '<div class="fd-actions"><input type="text" id="engSessReply-' + esc(s.id) + '" placeholder="' + esc(txt("Your answer...", "Tu respuesta...")) + '" /> ' +
-        '<button type="button" class="btn sm accent" data-act="eng-session-reply" data-id="' + esc(s.id) + '">' + esc(txt("Send reply", "Enviar respuesta")) + '</button> ' +
+    if (phaseKey === "human_verification_required") {
+      var hvUrl = bc.attention_url || bc.form_url || meta.url || "";
+      h += '<p class="callout caution"><strong>' + esc(txt("Complete verification in Chrome", "Completa la verificación en Chrome")) + (tabId != null ? (" (Tab #" + esc(tabId) + ")") : "") + ':</strong> ' +
+        esc(s.pending_question || s.blocked_reason || txt("Complete the security check in your open browser tab, then resume.", "Completa la verificación de seguridad en tu pestaña abierta y reanuda.")) +
+        (hvUrl ? ' <span class="muted small">(' + esc(hvUrl) + ')</span>' : '') + '</p>';
+      h += '<div class="fd-actions"><button type="button" class="btn sm accent" data-act="eng-session-resume" data-id="' + esc(s.id) + '">' + esc(txt("I completed verification — Resume", "Ya completé la verificación — Reanudar")) + '</button> ' +
         '<button type="button" class="btn sm ghost" data-act="eng-session-cancel" data-id="' + esc(s.id) + '">' + esc(txt("Cancel", "Cancelar")) + '</button></div>';
-    } else if (s.last_output) {
-      h += '<p class="muted small">' + esc(String(s.last_output).slice(0, 180)) + '</p>';
+    } else {
+      if (s.blocked_reason) h += '<p class="callout caution">' + esc(s.blocked_reason) + '</p>';
+      if (s.pending_question) {
+        h += '<p class="callout info"><strong>' + esc(txt("Question", "Pregunta")) + ':</strong> ' + esc(s.pending_question) + '</p>';
+        h += '<div class="fd-actions"><input type="text" id="engSessReply-' + esc(s.id) + '" placeholder="' + esc(txt("Your answer...", "Tu respuesta...")) + '" /> ' +
+          '<button type="button" class="btn sm accent" data-act="eng-session-reply" data-id="' + esc(s.id) + '">' + esc(txt("Send reply", "Enviar respuesta")) + '</button> ' +
+          '<button type="button" class="btn sm ghost" data-act="eng-session-cancel" data-id="' + esc(s.id) + '">' + esc(txt("Cancel", "Cancelar")) + '</button></div>';
+      } else if (s.last_output) {
+        h += '<p class="muted small">' + esc(String(s.last_output).slice(0, 180)) + '</p>';
+      }
     }
     return h + '</li>';
   }

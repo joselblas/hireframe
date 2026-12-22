@@ -60,6 +60,7 @@ AGENT_CONTRACTS = {
         "modes": ("text_only", "agent_execution"),
         "capabilities": {
             "text_only": True, "workspace_rw": True, "browser_access": True,
+            "existing_browser_session": True, "tab_enumeration": True, "tab_selection": True,
             "interactive": True, "session_resume": True, "file_generation": True,
             "streaming": True, "user_input": True,
         },
@@ -77,6 +78,7 @@ AGENT_CONTRACTS = {
         "modes": ("text_only", "agent_execution"),
         "capabilities": {
             "text_only": True, "workspace_rw": True, "browser_access": False,
+            "existing_browser_session": False, "tab_enumeration": False, "tab_selection": False,
             "interactive": True, "session_resume": True, "file_generation": True,
             "streaming": True, "user_input": True,
         },
@@ -94,6 +96,7 @@ AGENT_CONTRACTS = {
         "modes": ("text_only", "agent_execution"),
         "capabilities": {
             "text_only": True, "workspace_rw": True, "browser_access": False,
+            "existing_browser_session": False, "tab_enumeration": False, "tab_selection": False,
             "interactive": True, "session_resume": False, "file_generation": True,
             "streaming": True, "user_input": True,
         },
@@ -176,19 +179,37 @@ def get_agent_contract(agent_id):
     return key, (dict(c) if c else None)
 
 
-def get_agent_capabilities(agent_id):
+def get_agent_capabilities(agent_id, mcp_browser_enabled=False):
     _k, c = get_agent_contract(agent_id)
     if not c:
         return {}
     caps = c.get("capabilities")
     if isinstance(caps, dict):
-        return dict(caps)
-    sup = bool(c.get("supported"))
-    return {
-        "text_only": sup, "workspace_rw": False, "browser_access": False,
-        "interactive": False, "session_resume": False, "file_generation": False,
-        "streaming": bool(c.get("supports_streaming")), "user_input": False,
-    }
+        out = dict(caps)
+    else:
+        sup = bool(c.get("supported"))
+        out = {
+            "text_only": sup, "workspace_rw": False, "browser_access": False,
+            "existing_browser_session": False, "tab_enumeration": False, "tab_selection": False,
+            "interactive": False, "session_resume": False, "file_generation": False,
+            "streaming": bool(c.get("supports_streaming")), "user_input": False,
+        }
+    if mcp_browser_enabled and _k in ("claude", "codex", "opencode", "gemini"):
+        out.update({
+            "mcp_client": True,
+            "browser_connection": True,
+            "existing_browser_session": True,
+            "tab_enumeration": True,
+            "tab_selection": True,
+            "dom_inspection": True,
+            "visual_inspection": True,
+            "browser_navigation": True,
+            "form_interaction": True,
+            "file_upload": True,
+            "human_verification_pause": True,
+            "browser_access": True,
+        })
+    return out
 
 
 def _augmented_path(path_val=""):
@@ -272,7 +293,7 @@ def _agent_env(agent_key, base_env):
     return env
 
 
-def _build_argv(agent_key, exe_path, mode, model=None, streaming=False, prompt="", workdir="", repo_dir="", resume_id="", enable_chrome=False, allowed_tools=None, extra_dirs=None):
+def _build_argv(agent_key, exe_path, mode, model=None, streaming=False, prompt="", workdir="", repo_dir="", resume_id="", enable_chrome=False, allowed_tools=None, extra_dirs=None, mcp_argv=None):
     m = str(model or "").strip()
     if mode == "agent_execution":
         if agent_key == "claude":
@@ -287,19 +308,28 @@ def _build_argv(agent_key, exe_path, mode, model=None, streaming=False, prompt="
                 if ds and ds not in seen_dirs:
                     seen_dirs.append(ds)
                     argv.extend(["--add-dir", ds])
+            if mcp_argv:
+                argv.extend(list(mcp_argv))
             if resume_id:
                 argv.extend(["--resume", str(resume_id)])
             if m:
                 argv.extend(["--model", m])
             return argv
         if agent_key == "codex":
-            argv = [exe_path, "exec", "--sandbox", "workspace-write", "--skip-git-repo-check", "--json"]
+            if resume_id:
+                argv = [exe_path, "exec", "resume", "--sandbox", "workspace-write", "-c", 'approval_policy="never"', str(resume_id), "--json"]
+            else:
+                argv = [exe_path, "exec", "--sandbox", "workspace-write", "-c", 'approval_policy="never"', "--skip-git-repo-check", "--json"]
+            if mcp_argv:
+                argv.extend(list(mcp_argv))
             if m:
                 argv.extend(["-m", m])
             argv.append("-")
             return argv
         if agent_key == "gemini":
             argv = [exe_path, "--approval-mode", "auto_edit", "--output-format", "json", "-p", ""]
+            if mcp_argv:
+                argv.extend(list(mcp_argv))
             if m:
                 argv.extend(["-m", m])
             return argv
@@ -712,7 +742,7 @@ def _write_stdin(stream, payload_bytes):
             pass
 
 
-def run_agent_prompt(agent_id, prompt, mode="text_only", timeout=DEFAULT_TIMEOUT_SEC, cancel_event=None, config=None, model=None, on_chunk=None, workdir="", repo_dir="", resume_id="", enable_chrome=False, allowed_tools=None, extra_dirs=None):
+def run_agent_prompt(agent_id, prompt, mode="text_only", timeout=DEFAULT_TIMEOUT_SEC, cancel_event=None, config=None, model=None, on_chunk=None, workdir="", repo_dir="", resume_id="", enable_chrome=False, allowed_tools=None, extra_dirs=None, mcp_argv=None):
     """Execute a restricted non-interactive prompt on a supported CLI agent."""
     t0 = time.monotonic()
     if config is not None and not isinstance(config, dict):
@@ -761,7 +791,7 @@ def run_agent_prompt(agent_id, prompt, mode="text_only", timeout=DEFAULT_TIMEOUT
 
     with tempfile.TemporaryDirectory(prefix="hf-agent-cwd-") as tmp_cwd:
         run_cwd = workdir if (mode == "agent_execution" and workdir and os.path.isdir(workdir)) else tmp_cwd
-        argv = _build_argv(agent_key, exe_path, mode, model=eff_model, streaming=bool(on_chunk), prompt=prompt, workdir=run_cwd, repo_dir=repo_dir, resume_id=resume_id, enable_chrome=enable_chrome, allowed_tools=allowed_tools, extra_dirs=extra_dirs)
+        argv = _build_argv(agent_key, exe_path, mode, model=eff_model, streaming=bool(on_chunk), prompt=prompt, workdir=run_cwd, repo_dir=repo_dir, resume_id=resume_id, enable_chrome=enable_chrome, allowed_tools=allowed_tools, extra_dirs=extra_dirs, mcp_argv=mcp_argv)
         try:
             proc = subprocess.Popen(
                 argv,

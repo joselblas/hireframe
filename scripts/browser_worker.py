@@ -8,9 +8,43 @@ Never reads or returns cookies, storageState, localStorage, or password values.
 import argparse
 import base64
 import json
+import re
 import sys
 
 from playwright.sync_api import sync_playwright
+
+_CHALLENGE_RE = re.compile(
+    r"(verify you are human|just a moment\.\.\.|cloudflare|checking your browser|cf-turnstile|hcaptcha|g-recaptcha)",
+    re.I,
+)
+_SUBMIT_RE = re.compile(
+    r'(type\s*=\s*["\']?submit|\bsubmit\b|\benviar\b|\bpostular\b|\bpay\b|\bpagar\b|\bcheckout\b|\bdelete\b)',
+    re.I,
+)
+
+
+def _detect_challenge(p):
+    try:
+        title = p.title() or ""
+        text = p.evaluate("() => (document.body && (document.body.innerText || '') || '').slice(0, 1500)") or ""
+        m = _CHALLENGE_RE.search(title + "\n" + text)
+        if m:
+            return True, f"Human verification challenge detected ({m.group(1)})."
+    except Exception:
+        pass
+    return False, ""
+
+
+def _resolve_tab(context, cur_page, cargs):
+    pages = [p for p in context.pages if not p.is_closed()]
+    tid = cargs.get("tab_id") if cargs.get("tab_id") is not None else cargs.get("tab_index")
+    if tid is not None:
+        idx = int(tid)
+        if 0 <= idx < len(pages):
+            return pages[idx], idx
+        raise ValueError("Invalid tab_id: %s" % tid)
+    idx = pages.index(cur_page) if cur_page in pages else (0 if pages else -1)
+    return cur_page, idx
 
 INSPECT_JS = """() => {
   const clean = (s, max) => String(s || "").replace(/\\s+/g, " ").trim().slice(0, max);
@@ -205,17 +239,22 @@ def main():
                             _write_resp({"id": req_id, "ok": True, "result": {"tab_index": idx, "url": page.url, "title": page.title()}})
                         elif cmd == "list_tabs":
                             pages = [p for p in context.pages if not p.is_closed()]
-                            tabs = [{"tab_index": i, "url": p.url, "title": p.title(), "active": p == page} for i, p in enumerate(pages)]
+                            tabs = [{"tab_id": i, "tab_index": i, "url": p.url, "title": p.title(), "active": p == page} for i, p in enumerate(pages)]
                             _write_resp({"id": req_id, "ok": True, "result": {"tabs": tabs}})
-                        elif cmd == "switch_tab":
+                        elif cmd == "get_tab":
+                            tp, tidx = _resolve_tab(context, page, cargs)
+                            hv, hv_reason = _detect_challenge(tp)
+                            _write_resp({"id": req_id, "ok": True, "result": {"tab_id": tidx, "tab_index": tidx, "url": tp.url, "title": tp.title(), "active": tp == page, "human_verification_required": hv, "challenge_reason": hv_reason}})
+                        elif cmd in ("switch_tab", "select_tab"):
                             pages = [p for p in context.pages if not p.is_closed()]
-                            idx = int(cargs.get("tab_index") or 0)
+                            raw_idx = cargs.get("tab_id") if cargs.get("tab_id") is not None else cargs.get("tab_index")
+                            idx = int(raw_idx or 0)
                             if idx < 0 or idx >= len(pages):
-                                _write_resp({"id": req_id, "ok": False, "error": "Invalid tab_index: %d" % idx})
+                                _write_resp({"id": req_id, "ok": False, "error": "Invalid tab_id: %d" % idx})
                             else:
                                 page = pages[idx]
                                 page.bring_to_front()
-                                _write_resp({"id": req_id, "ok": True, "result": {"tab_index": idx, "url": page.url, "title": page.title()}})
+                                _write_resp({"id": req_id, "ok": True, "result": {"tab_id": idx, "tab_index": idx, "url": page.url, "title": page.title()}})
                         elif cmd == "upload_file":
                             sel = str(cargs.get("selector") or "")
                             fpath = str(cargs.get("file_path") or "")
@@ -244,16 +283,22 @@ def main():
                             page.pdf(path=out_p, format="A4", print_background=True)
                             _write_resp({"id": req_id, "ok": True, "result": {"output_path": out_p}})
                         elif cmd == "navigate":
+                            tp, tidx = _resolve_tab(context, page, cargs)
+                            page = tp
                             url = str(cargs.get("url") or "")
                             timeout_ms = int(cargs.get("timeout_ms") or 25000)
                             resp = page.goto(url, wait_until="domcontentloaded", timeout=timeout_ms)
+                            hv, hv_reason = _detect_challenge(page)
                             _write_resp({
                                 "id": req_id,
                                 "ok": True,
                                 "result": {
+                                    "tab_id": tidx,
                                     "url": page.url,
                                     "title": page.title(),
                                     "http_status": resp.status if resp else None,
+                                    "human_verification_required": hv,
+                                    "challenge_reason": hv_reason,
                                 },
                             })
                         elif cmd == "back":
@@ -304,9 +349,57 @@ def main():
                                 else:
                                     _write_resp({"id": req_id, "ok": True, "result": {"selector": sel, "filled": True, "verified": True, "actual_value": actual}})
                         elif cmd == "click":
+                            tp, tidx = _resolve_tab(context, page, cargs)
+                            page = tp
                             sel = str(cargs.get("selector") or "")
-                            page.locator(sel).first.click(timeout=8000)
-                            _write_resp({"id": req_id, "ok": True, "result": {"selector": sel, "url": page.url, "title": page.title()}})
+                            loc = page.locator(sel).first
+                            el_text = ""
+                            try:
+                                el_text = (loc.inner_text(timeout=1500) or "") + " " + (loc.get_attribute("type", timeout=1500) or "")
+                            except Exception:
+                                pass
+                            if _SUBMIT_RE.search(sel) or _SUBMIT_RE.search(el_text):
+                                _write_resp({"id": req_id, "ok": False, "error": "Refused: click targets a Submit or irreversible action."})
+                            else:
+                                before_pages = [p for p in context.pages if not p.is_closed()]
+                                loc.click(timeout=8000)
+                                page.wait_for_timeout(350)
+                                after_pages = [p for p in context.pages if not p.is_closed()]
+                                new_pages = [p for p in after_pages if p not in before_pages]
+                                res_obj = {"selector": sel, "tab_id": tidx, "url": page.url, "title": page.title()}
+                                if new_pages:
+                                    page = new_pages[-1]
+                                    new_idx = after_pages.index(page)
+                                    res_obj["new_tab_id"] = new_idx
+                                    res_obj["new_tab_url"] = page.url
+                                    res_obj["new_tab_title"] = page.title()
+                                _write_resp({"id": req_id, "ok": True, "result": res_obj})
+                        elif cmd == "type":
+                            tp, tidx = _resolve_tab(context, page, cargs)
+                            page = tp
+                            sel = str(cargs.get("selector") or "")
+                            val = str(cargs.get("text") or cargs.get("value") or "")
+                            loc = page.locator(sel).first
+                            loc.click(timeout=5000)
+                            loc.type(val, delay=int(cargs.get("delay_ms") or 10))
+                            _write_resp({"id": req_id, "ok": True, "result": {"selector": sel, "tab_id": tidx, "typed": True}})
+                        elif cmd == "select_option":
+                            tp, tidx = _resolve_tab(context, page, cargs)
+                            page = tp
+                            sel = str(cargs.get("selector") or "")
+                            val = str(cargs.get("value") or "")
+                            loc = page.locator(sel).first
+                            chosen = loc.select_option(val, timeout=8000)
+                            _write_resp({"id": req_id, "ok": True, "result": {"selector": sel, "tab_id": tidx, "selected": chosen}})
+                        elif cmd == "wait":
+                            tp, tidx = _resolve_tab(context, page, cargs)
+                            sel = str(cargs.get("selector") or "")
+                            ms = int(cargs.get("timeout_ms") or 1500)
+                            if sel:
+                                tp.locator(sel).first.wait_for(state="visible", timeout=ms)
+                            else:
+                                tp.wait_for_timeout(ms)
+                            _write_resp({"id": req_id, "ok": True, "result": {"tab_id": tidx, "waited": True}})
                         elif cmd == "snapshot":
                             png = page.screenshot(type="png")
                             _write_resp({"id": req_id, "ok": True, "result": {"png_b64": base64.b64encode(png).decode("ascii")}})

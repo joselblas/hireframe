@@ -892,9 +892,20 @@
     }
     topOpps.forEach(function (r) {
       var idx = state.rows.indexOf(r);
+      var rUrl = (r.raw && r.raw.url) || "";
+      var rev = (window.HireframeEngine && window.HireframeEngine.findReviewItem) ? window.HireframeEngine.findReviewItem(r.company, r.role, rUrl) : null;
+      var actBtns = rUrl
+        ? '<button type="button" class="btn sm accent" data-act="opp-fill-form" data-i="' + idx + '">' + esc(es ? "Preparar y rellenar" : "Prepare & fill") + '</button>'
+        : '<button type="button" class="btn sm accent" data-act="opp-prepare" data-i="' + idx + '">' + esc(es ? "Preparar candidatura" : "Prepare application") + '</button>';
+      if (rev && rev.status !== "submitted") {
+        actBtns += ' <button type="button" class="btn sm ghost" data-act="opp-open-review" data-id="' + esc(rev.id) + '">' + esc(es ? "Revisar y enviar" : "Review and send") + '</button>';
+      }
+      if (/^https?:\/\//.test(rUrl)) {
+        actBtns += ' <a class="btn sm ghost" href="' + esc(rUrl) + '" target="_blank" rel="noopener noreferrer">' + esc(es ? "Abrir" : "Open") + '</a>';
+      }
       actItems.push('<li style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)">' +
         '<div><strong>' + esc(r.company + " · " + r.role) + '</strong><br><span class="muted small">' + esc((es ? "Encaje " : "Fit ") + r.score.toFixed(1) + " · " + (r.source || "unknown")) + '</span></div>' +
-        '<button type="button" class="btn sm accent" data-act="opp-prepare" data-i="' + idx + '">' + esc(es ? "Preparar candidatura" : "Prepare application") + '</button></li>');
+        '<div class="fd-actions" style="margin:0">' + actBtns + '</div></li>');
     });
     var actionsBody = actItems.length
       ? '<ul style="list-style:none;margin:0;padding:0">' + actItems.join("") + '</ul>'
@@ -3234,13 +3245,17 @@
       var furl = (frow && frow.raw && frow.raw.url) || "";
       if (!frow || !furl) { toast(state.lang === "es" ? "Esta oferta no tiene URL de candidatura." : "This opportunity has no application URL."); return; }
       toast(state.lang === "es" ? "Preparando CV, respuestas y formulario..." : "Preparing tailored CV, answers, and form...");
+      var provEl = document.getElementById("engPrepProvider");
+      var selProv = provEl ? provEl.value : "";
       srvApi("opportunities/prepare-full-application", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ company: frow.company || "", role: frow.role || "", url: furl, notes: frow.notes || "", async: true })
+        body: JSON.stringify({ company: frow.company || "", role: frow.role || "", url: furl, notes: frow.notes || "", provider: selProv, async: true })
       }).then(function (r) { return r.json(); }).then(function (res) {
         if (res && res.started) {
-          toast(state.lang === "es" ? "Preparando CV, respuestas y rellenando en Chrome..." : "Preparing tailored CV, answers, and filling form in Chrome...");
+          toast(res.resumed
+            ? (state.lang === "es" ? "Reanudando sesión existente en la pestaña abierta..." : "Resuming existing session on the open browser tab...")
+            : (state.lang === "es" ? "Preparando CV, respuestas y rellenando en Chrome..." : "Preparing tailored CV, answers, and filling form in Chrome..."));
         } else if (res && res.phase === "waiting_user") {
           toast((state.lang === "es" ? "Necesita tu respuesta: " : "Needs your input: ") + (res.pending_question || ""));
         } else if (res && res.ok) {
@@ -3470,6 +3485,7 @@
     }
   });
   window.HireframeCtx = {
+    reloadData: function () { if (typeof loadFromServer === "function") loadFromServer(); },
     get lang() { return state.lang; },
     get theme() { return state.theme; },
     get tasks() { return state.tasks || []; },

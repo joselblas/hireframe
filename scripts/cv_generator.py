@@ -162,40 +162,48 @@ def convert_docx_to_pdf(docx_path, out_pdf):
         except Exception as e:
             raise CvGenerationError("DOCX-to-PDF conversion via %s failed: %s" % (soffice, e))
 
-    if sys.platform == "darwin" and os.environ.get("HIREFRAME_DISABLE_OSASCRIPT_PDF") != "1":
-        word_app = Path("/Applications/Microsoft Word.app")
-        pages_app = Path("/Applications/Pages.app")
-        if word_app.exists():
-            script = (
-                f'tell application "Microsoft Word"\n'
-                f'  open POSIX file "{docx_path}"\n'
-                f'  save as active document file name POSIX file "{out_pdf}" file format format PDF\n'
-                f'  close active document saving no\n'
-                f'end tell'
-            )
-            try:
-                subprocess.run(["osascript", "-e", script], check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=25)
-                if out_pdf.is_file() and not validate_pdf(out_pdf):
-                    return "microsoft_word"
-            except Exception:
-                pass
-        if pages_app.exists():
-            script = (
-                f'tell application "Pages"\n'
-                f'  set doc to open POSIX file "{docx_path}"\n'
-                f'  export doc to POSIX file "{out_pdf}" as PDF\n'
-                f'  close doc saving no\n'
-                f'end tell'
-            )
-            try:
-                subprocess.run(["osascript", "-e", script], check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=25)
-                if out_pdf.is_file() and not validate_pdf(out_pdf):
-                    return "pages"
-            except Exception:
-                pass
+    if (
+        sys.platform == "darwin"
+        and os.environ.get("HIREFRAME_DISABLE_HEADLESS_PDF") != "1"
+        and os.environ.get("HIREFRAME_DISABLE_OSASCRIPT_PDF") != "1"
+    ):
+        textutil = shutil.which("textutil") or ("/usr/bin/textutil" if os.path.isfile("/usr/bin/textutil") else None)
+        chrome_candidates = [
+            os.environ.get("HIREFRAME_CHROME_BIN") or "",
+            "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+            "/Applications/Chromium.app/Contents/MacOS/Chromium",
+            shutil.which("google-chrome") or "",
+            shutil.which("chromium") or "",
+        ]
+        chrome = next((c for c in chrome_candidates if c and os.path.isfile(c)), None)
+        if textutil and chrome:
+            with tempfile.TemporaryDirectory(prefix="hf-pdf-") as tmp_dir:
+                tmp_html = Path(tmp_dir) / (docx_path.stem + ".html")
+                try:
+                    subprocess.run(
+                        [textutil, "-convert", "html", str(docx_path), "-output", str(tmp_html)],
+                        check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=25, stdin=subprocess.DEVNULL,
+                    )
+                    if tmp_html.is_file():
+                        html_txt = tmp_html.read_text(encoding="utf-8", errors="replace")
+                        page_css = "<style>@page{size:A4;margin:14mm 16mm}</style>"
+                        if "</head>" in html_txt:
+                            html_txt = html_txt.replace("</head>", page_css + "</head>", 1)
+                        else:
+                            html_txt = page_css + html_txt
+                        tmp_html.write_text(html_txt, encoding="utf-8")
+                        out_pdf.parent.mkdir(parents=True, exist_ok=True)
+                        subprocess.run(
+                            [chrome, "--headless=new", "--disable-gpu", "--no-pdf-header-footer", f"--print-to-pdf={out_pdf}", tmp_html.as_uri()],
+                            check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30, stdin=subprocess.DEVNULL,
+                        )
+                        if out_pdf.is_file() and not validate_pdf(out_pdf):
+                            return "textutil_chrome_headless"
+                except Exception:
+                    pass
 
     raise CvGenerationError(
-        "No layout-preserving DOCX-to-PDF converter succeeded (install LibreOffice `soffice` or export the tailored DOCX to PDF manually in Word/Pages)."
+        "No background DOCX-to-PDF converter succeeded (DOCX is preserved; install LibreOffice `soffice` or ensure Chrome headless is available)."
     )
 
 
