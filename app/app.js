@@ -1862,9 +1862,9 @@
           '<div><strong>' + esc(es ? "Evaluación de encaje" : "Fit assessment") + (fitProv ? ' <span class="muted small">(' + esc(fitProv) + ')</span>' : '') + '</strong><p class="muted" style="margin-top:4px">' + esc(ai.match || dimsLine) + (ai.gap ? " · " + esc(ai.gap) : (r.notes ? " · " + esc(r.notes.slice(0, 120)) : "")) + '</p></div>' +
         '</div>' +
         '<div class="primary-action-row">' +
-          '<button type="button" class="btn sm accent" data-act="' + esc(cta.act) + '" data-i="' + idx + '">' + esc(cta.label) + '</button>' +
           (url && !r.applied && (!reviewItem || reviewItem.status !== "submitted")
-            ? '<button type="button" class="btn sm ghost" data-act="opp-fill-form" data-i="' + idx + '">' + esc(es ? "Rellenar formulario" : "Fill application form") + '</button>' : '') +
+            ? '<button type="button" class="btn sm accent" data-act="opp-fill-form" data-i="' + idx + '">' + esc(es ? "Preparar y rellenar" : "Prepare & fill") + '</button>'
+            : '<button type="button" class="btn sm accent" data-act="' + esc(cta.act) + '" data-i="' + idx + '">' + esc(cta.label) + '</button>') +
           (reviewItem && reviewItem.status !== "submitted"
             ? '<button type="button" class="btn sm accent" data-act="opp-open-review" data-id="' + esc(reviewItem.id) + '">' + esc(es ? "Revisar y enviar" : "Review and send") + '</button>' +
               '<button type="button" class="btn sm ghost" data-act="opp-mark-submitted" data-id="' + esc(reviewItem.id) + '">' + esc(es ? "Marcar enviada" : "Mark as submitted") + '</button>' : '') +
@@ -3233,18 +3233,21 @@
       var frow = state.rows[i];
       var furl = (frow && frow.raw && frow.raw.url) || "";
       if (!frow || !furl) { toast(state.lang === "es" ? "Esta oferta no tiene URL de candidatura." : "This opportunity has no application URL."); return; }
-      toast(state.lang === "es" ? "Abriendo formulario y rellenando campos..." : "Opening form and filling verified fields...");
-      srvApi("opportunities/fill-form", {
+      toast(state.lang === "es" ? "Preparando CV, respuestas y formulario..." : "Preparing tailored CV, answers, and form...");
+      srvApi("opportunities/prepare-full-application", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ company: frow.company || "", role: frow.role || "", url: furl })
+        body: JSON.stringify({ company: frow.company || "", role: frow.role || "", url: furl, notes: frow.notes || "" })
       }).then(function (r) { return r.json(); }).then(function (res) {
-        if (res && res.skipped) { toast(res.skipped); return; }
-        var it = res && res.item;
-        if (it && it.handoff) toast(it.handoff);
-        else if (it) toast((state.lang === "es" ? "Rellenados: " : "Filled: ") + (it.filled || []).length + " · " + (state.lang === "es" ? "Pendientes: " : "Needs you: ") + (it.needs_you || []).length);
+        if (res && res.phase === "waiting_user") {
+          toast((state.lang === "es" ? "Necesita tu respuesta: " : "Needs your input: ") + (res.pending_question || ""));
+        } else if (res && res.ok) {
+          toast(state.lang === "es" ? "Candidatura preparada y lista para revisar." : "Application prepared and ready for review.");
+        } else {
+          toast((res && (res.error || res.skipped)) || (state.lang === "es" ? "No se pudo completar la preparación." : "Could not complete preparation."));
+        }
         if (window.HireframeEngine && window.HireframeEngine.reload) return window.HireframeEngine.reload();
-      }).catch(function (e) { toast((e && e.message) || "Form fill failed"); });
+      }).catch(function (e) { toast((e && e.message) || "Application preparation failed"); });
     }
     else if (act === "opp-open-review") {
       var rid = el.dataset.id || "";

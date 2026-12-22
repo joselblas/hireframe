@@ -107,7 +107,7 @@ def _run_path(data_dir, run_id):
 def _atomic_write(path, data):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    raw = (json.dumps(data, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+    raw = (json.dumps(data, indent=2, ensure_ascii=False, default=lambda o: "<callable>" if callable(o) else str(o)) + "\n").encode("utf-8")
     fd, tmp = tempfile.mkstemp(prefix=".hf-daily-", suffix=".tmp", dir=str(path.parent))
     try:
         with os.fdopen(fd, "wb") as f:
@@ -393,12 +393,26 @@ def _stage_cv_generation(data_dir, run_obj, opts):
     docx_master = next((m["path"] for m in masters if m.get("ext") == ".docx"), None)
     generated = []
     for j in qualified:
-        res = cv_generator.generate_tailored_cv(
-            data_dir,
-            j,
-            master_cv_path=docx_master,
-            export_pdf=bool(opts.get("export_pdf", False)),
-        )
+        if opts.get("use_agent"):
+            if not docx_master:
+                res = {"ok": False, "generator": "agent_execution", "error": "Missing master CV (.docx in cv/) for agent tailoring."}
+            else:
+                import agent_workflows
+                res = agent_workflows.run_cv_tailoring_session(
+                    data_dir, j, master_cv_path=docx_master,
+                    runner=opts.get("agent_runner"),
+                    registry_override=opts.get("registry_override"),
+                    privacy=opts.get("privacy") or "cloud-ok",
+                )
+            if not res.get("ok"):
+                run_obj.setdefault("warnings", []).append("%s · %s: %s" % (j.get("company") or "", j.get("role") or "", res.get("error") or "Agent CV tailoring failed"))
+        else:
+            res = cv_generator.generate_tailored_cv(
+                data_dir,
+                j,
+                master_cv_path=docx_master,
+                export_pdf=bool(opts.get("export_pdf", False)),
+            )
         if res.get("ok"):
             label = "%s — %s" % (j.get("company") or "", j.get("role") or "")
             cv_generator.mark_hooks_placed(data_dir, res.get("evidence_used") or [], label)
@@ -429,6 +443,18 @@ def _stage_form_preparation(data_dir, run_obj, opts):
     if res.get("skipped"):
         return res["skipped"]
     run_obj["artifacts"]["prepared_forms"] = res["prepared"]
+    if opts.get("use_agent"):
+        import agent_workflows
+        for it in res["prepared"]:
+            if it.get("needs_you"):
+                agent_workflows.run_application_prep_session(
+                    data_dir,
+                    {"company": it.get("company"), "role": it.get("role"), "url": it.get("url")},
+                    cv_path=it.get("cv") or "",
+                    runner=opts.get("agent_runner"),
+                    registry_override=opts.get("registry_override"),
+                    privacy=opts.get("privacy") or "cloud-ok",
+                )
     return res["message"]
 
 
@@ -565,7 +591,8 @@ def prepare_forms_for_jobs(data_dir, jobs, cv_by_job, opts=None):
                         item["form_fields_seen"] += 1
                     m = form_mapper.map_field(f, prof, cv_path=cv_rel)
                     label = f.get("label") or f.get("name") or f.get("selector")
-                    rec = {"label": label, "selector": f.get("selector"), "type": f.get("type"), "source": m["source"], "outcome": ""}
+                    fidx = int(f.get("frame_index") or 0)
+                    rec = {"label": label, "selector": f.get("selector"), "frame_index": fidx, "type": f.get("type"), "source": m["source"], "outcome": ""}
                     if m["action"] == "skip":
                         if m["kind"] == "submit":
                             continue
@@ -576,10 +603,18 @@ def prepare_forms_for_jobs(data_dir, jobs, cv_by_job, opts=None):
                         continue
                     try:
                         if m["action"] == "upload_cv":
-                            browser_runtime.BROWSER.upload_file(data_dir, f["selector"], Path(data_dir) / m["value"], actor="milo")
+                            up_res = browser_runtime.BROWSER.upload_file(data_dir, f["selector"], Path(data_dir) / m["value"], actor="milo", frame_index=fidx)
+                            rdict = (up_res or {}).get("result") or {}
+                            if rdict.get("verified") is False:
+                                raise browser_runtime.BrowserRuntimeError("Upload verification failed", error_code="upload_verify_failed")
+                            rec["action"] = "upload_cv"
                             rec["value"] = m["value"]
                         else:
-                            browser_runtime.BROWSER.fill(data_dir, f["selector"], m["value"], actor="milo", field_meta=f)
+                            fl_res = browser_runtime.BROWSER.fill(data_dir, f["selector"], m["value"], actor="milo", field_meta=f, frame_index=fidx)
+                            rdict = (fl_res or {}).get("result") or {}
+                            if rdict.get("verified") is False:
+                                raise browser_runtime.BrowserRuntimeError("Post-fill verification mismatch", error_code="fill_verify_failed")
+                            rec["action"] = "fill"
                             rec["value"] = m["value"]
                         rec["outcome"] = "filled"
                         item["filled"].append({"field": label, "source": m["source"]})

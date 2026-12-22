@@ -10,6 +10,7 @@
     profile: null,
     providers: null,
     browserAgents: null,
+    browserPref: null,
     automation: null,
     usage: null,
     efficiency: null,
@@ -77,6 +78,7 @@
       fetchSection("profile", "profile"),
       fetchSection("providers", "providers"),
       fetchSection("browserAgents", "browser-agents"),
+      fetchSection("browserPref", "browser/preference"),
       fetchSection("automation", "automation"),
       fetchSection("usage", "usage"),
       fetchSection("efficiency", "efficiency"),
@@ -89,6 +91,7 @@
       if (res[1] !== null) st.profile = res[1];
       if (res[2] !== null) st.providers = res[2];
       if (res[3] !== null) st.browserAgents = res[3];
+      if (res[4] !== null) st.browserPref = res[4];
       if (res[4] !== null) st.automation = res[4];
       if (res[5] !== null) st.usage = res[5];
       if (res[6] !== null) st.efficiency = res[6];
@@ -626,9 +629,22 @@
       ? '<span class="tag calm">' + esc(abr.engine || "playwright-chromium") + '</span> <span class="muted small">' + esc(abr.python || "") + '</span> <button type="button" class="btn sm ghost" data-act="st-browser-test"' + (st.browserTesting ? " disabled" : "") + '>' + esc(st.browserTesting ? txt("Testing...", "Probando...") : txt("Test browser", "Probar navegador")) + '</button> <button type="button" class="btn sm ghost" data-act="ws-surf-open" data-mode="browser">' + esc(txt("Open Agent Browser", "Abrir navegador de agente")) + '</button>'
       : '<span class="tag">' + esc(txt("Unavailable", "No disponible")) + '</span> <span class="muted small">' + esc(abr.reason || abr.install_hint || "") + '</span>';
     var fillPerm = (st.automation && st.automation.permissions && st.automation.permissions.fill_application_forms) || "disabled";
-    return '<section class="card"><div class="card-head"><h2>' + esc(txt("Browser & Agents", "Navegador y Agentes")) + '</h2><p>' + esc(txt("Detected browsers, installed CLI agents, and safety boundaries.", "Navegadores detectados, agentes CLI instalados y límites de seguridad.")) + '</p></div>' +
+    var bMode = (st.browserPref && st.browserPref.browser_mode) || (st.settings && st.settings.browser_mode) || "hireframe_browser";
+    var cdpInfo = (st.browserPref && st.browserPref.cdp) || (ba.agent_browser_runtime && ba.agent_browser_runtime.cdp) || {};
+    var modeHtml = '<div class="st-kv"><span>' + esc(txt("Browser mode", "Modo de navegador")) + '</span>' +
+      '<div class="seg" role="group" aria-label="' + esc(txt("Browser mode", "Modo de navegador")) + '">' +
+      '<button type="button" data-act="st-browser-mode" data-mode="my_browser" aria-pressed="' + (bMode === "my_browser") + '">' + esc(txt("Use my browser", "Usar mi navegador")) + '</button>' +
+      '<button type="button" data-act="st-browser-mode" data-mode="hireframe_browser" aria-pressed="' + (bMode !== "my_browser") + '">' + esc(txt("Use Hireframe browser", "Usar navegador Hireframe")) + '</button>' +
+      '</div></div>' +
+      (bMode === "my_browser"
+        ? '<p class="callout ' + (cdpInfo.available ? "calm" : "info") + '">' + esc(cdpInfo.available ? txt("Connected to your browser: " + (cdpInfo.browser || "Chrome"), "Conectado a tu navegador: " + (cdpInfo.browser || "Chrome")) : (cdpInfo.reason || txt("Start your browser with remote debugging to reuse your existing session.", "Inicia tu navegador con depuración remota para reutilizar tu sesión."))) + '</p>'
+        : '');
+    return '<section class="card"><div class="card-head"><h2>' + esc(txt("Browser & Agents", "Navegador y Agentes")) + '</h2><p>' + esc(txt("Choose how Hireframe opens and fills application forms.", "Elige cómo Hireframe abre y rellena los formularios.")) + '</p></div>' +
+      modeHtml +
       '<div class="st-kv"><span>' + esc(txt("Detected browsers", "Navegadores detectados")) + '</span><span>' + esc(browsers.length ? browsers.join(", ") : txt("None detected", "Ninguno detectado")) + '</span></div>' +
-      '<div class="st-kv"><span>' + esc(txt("Agent Browser runtime", "Runtime de navegador de agente")) + '</span><span style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">' + abrHtml + '</span></div>' +
+      '<div class="st-kv"><span>' + esc(txt("Hireframe browser runtime", "Navegador Hireframe")) + '</span><span style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">' + abrHtml + '</span></div>' +
+      '<details class="st-advanced"><summary class="btn sm ghost">' + esc(txt("Advanced: CDP, CLI agents & safety rules", "Avanzado: CDP, agentes CLI y reglas de seguridad")) + '</summary>' +
+      (cdpInfo.instructions ? '<p class="muted small"><code>' + esc(cdpInfo.instructions) + '</code></p>' : '') +
       '<div class="st-kv"><span>' + esc(txt("Agents using browser", "Agentes con navegador")) + '</span><span>Scout (inspect &amp; extract) · Milo (form prep, permission: ' + esc(fillPerm) + ')</span></div>' +
       '<div class="st-kv"><span>' + esc(txt("CLI execution (user-triggered)", "Ejecución CLI (iniciada por usuario)")) + '</span><span style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">' + esc(ba.cli_agent_execution_enabled ? txt("Enabled", "Activada") : txt("Disabled (default)", "Desactivada (por defecto)")) + ' ' + cliExecBtn + '</span></div>' +
       '<div class="st-kv"><span>' + esc(txt("Scheduled CLI execution (unattended)", "Ejecución CLI programada (sin supervisión)")) + '</span><span>' + esc(ba.scheduled_cli_agent_execution_active ? txt("Enabled for opted-in routines", "Activada para rutinas autorizadas") : txt("Disabled (enable in Automation if desired)", "Desactivada (actívala en Automatización si quieres)")) + '</span></div>' +
@@ -638,7 +654,7 @@
       '<ul class="ob-points">' + (ba.safety_rules || []).map(function (r) { return '<li>' + esc(r) + '</li>'; }).join("") + '</ul>' +
       '<h3 class="sub-h">' + esc(txt("Supported workflows", "Flujos soportados")) + '</h3>' +
       '<ul class="ob-points">' + (ba.supported_workflows || []).map(function (w) { return '<li><strong>' + esc(w.name) + '</strong></li>'; }).join("") + '</ul>' +
-      '</section>';
+      '</details></section>';
   }
 
   function renderAutomation() {
@@ -852,6 +868,18 @@
       api("routing/apply-recommended", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({}) })
         .then(function (r) { return r.json(); })
         .then(function () { st.simResult = null; window.HireframeCtx.toast(txt("Recommended routing restored.", "Enrutado recomendado restaurado.")); refreshAll(); });
+      return true;
+    }
+    if (act === "st-browser-mode") {
+      var mode = el.dataset.mode || "hireframe_browser";
+      api("browser/preference", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ browser_mode: mode }) })
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          if (st.settings) st.settings.browser_mode = d.browser_mode || mode;
+          st.browserPref = d;
+          window.HireframeCtx.toast(mode === "my_browser" ? txt("Switched to Use my browser.", "Cambiado a Usar mi navegador.") : txt("Switched to Use Hireframe browser.", "Cambiado a Usar navegador Hireframe."));
+          window.HireframeCtx.render();
+        });
       return true;
     }
     if (act === "st-browser-test") {

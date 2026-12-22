@@ -4,7 +4,7 @@
 (function () {
   "use strict";
 
-  var S = { status: null, review: [], busy: false, err: "", confirming: "", timer: null, loaded: false, sched: { time: "", freq: "" } };
+  var S = { status: null, review: [], sessions: [], busy: false, err: "", confirming: "", timer: null, loaded: false, sched: { time: "", freq: "" } };
 
   function esc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
   function txt(en, es) { return (window.HireframeCtx && window.HireframeCtx.lang) === "es" ? es : en; }
@@ -24,9 +24,10 @@
     if (!window.HireframeCtx || !window.HireframeCtx.hasToken()) return Promise.resolve();
     return Promise.all([
       api("engine/status").then(function (r) { return r.json(); }),
-      api("review").then(function (r) { return r.json(); })
+      api("review").then(function (r) { return r.json(); }),
+      api("agent-sessions").then(function (r) { return r.json(); }).catch(function () { return { sessions: [] }; })
     ]).then(function (res) {
-      S.status = res[0]; S.review = (res[1] && res[1].items) || []; S.loaded = true; S.err = "";
+      S.status = res[0]; S.review = (res[1] && res[1].items) || []; S.sessions = (res[2] && res[2].sessions) || []; S.loaded = true; S.err = "";
       if (!S.sched.time && S.status.schedule) { S.sched.time = S.status.schedule.time || "08:30"; S.sched.freq = S.status.schedule.frequency || "daily"; }
     }).catch(function (e) { S.err = (e && e.message) || "Error"; S.loaded = true; }).then(function () {
       clearTimeout(S.timer);
@@ -58,13 +59,20 @@
 
   function reviewCard(it) {
     var cf = S.confirming, id = it.id, tagCls = it.status === "approved" ? "calm" : it.status === "submitted" ? "calm" : "";
-    var h = '<li class="card" style="margin-bottom:10px"><div class="card-head" style="margin:0"><h3 style="margin:0">' + esc(it.company) + ' · ' + esc(it.role) + '</h3>' +
-      '<p><span class="tag ' + tagCls + '">' + esc(it.status.replace(/_/g, " ")) + '</span></p></div>';
+    var rLabel = {
+      ready_to_review_and_send: txt("Ready to review and send", "Lista para revisar y enviar"),
+      partially_completed: txt("Partially completed", "Completada parcialmente"),
+      form_found_needs_input: txt("Form found — needs your input", "Formulario encontrado — faltan datos"),
+      cv_ready_form_not_opened: txt("CV ready — form not opened", "CV listo — formulario sin abrir"),
+      manual_step_required: txt("Manual step required", "Requiere paso manual")
+    }[it.readiness || ""] || it.status.replace(/_/g, " ");
+    var h = '<li class="card"><div class="card-head"><h3>' + esc(it.company) + ' · ' + esc(it.role) + '</h3>' +
+      '<p><span class="tag ' + tagCls + '">' + esc(rLabel) + '</span></p></div>';
     if (it.handoff) h += '<p><strong>' + esc(txt("Manual handoff", "Hazlo tú")) + ':</strong> ' + esc(it.handoff) + '</p>';
     if ((it.filled || []).length) h += '<p class="small"><strong>' + esc(txt("Filled", "Rellenado")) + ':</strong> ' + it.filled.map(function (f) { return esc(f.field) + ' <span class="muted">(' + esc(f.source) + ')</span>'; }).join(", ") + '</p>';
     if ((it.needs_you || []).length) h += '<p class="small"><strong>' + esc(txt("Needs you", "Te toca")) + ':</strong> ' + it.needs_you.map(function (f) { return esc(f.field) + ' <span class="muted">(' + esc(f.reason) + ')</span>'; }).join("; ") + '</p>';
     if ((it.left_blank || []).length) h += '<p class="muted small">' + esc(txt("Left blank", "En blanco")) + ': ' + it.left_blank.map(function (f) { return esc(f.field); }).join(", ") + '</p>';
-    if (it.cv) h += '<p class="muted small">CV: ' + esc(it.cv) + '</p>';
+    if (it.cv) h += '<p class="muted small">CV: <a href="/api/file?name=' + encodeURIComponent(it.cv) + '" target="_blank" rel="noopener noreferrer">' + esc(it.cv) + '</a></p>';
     h += '<p class="fd-actions">';
     if (/^https?:\/\//.test(it.url || "")) h += '<button type="button" class="btn sm accent" data-act="eng-open-browser" data-id="' + esc(id) + '">' + esc(txt("Review and send", "Revisar y enviar")) + '</button> ';
     function btn(act, label, primary) {
@@ -165,6 +173,19 @@
       S.confirming = "";
       done(post("review/" + encodeURIComponent(el.dataset.id) + "/" + el.dataset.do, { actor: "user", confirm: true })); return true;
     }
+    if (act === "eng-session-reply") {
+      var inp = document.getElementById("engSessReply-" + el.dataset.id);
+      var val = inp ? inp.value.trim() : "";
+      if (!val) return true;
+      S.busy = true;
+      done(post("agent-sessions/" + encodeURIComponent(el.dataset.id) + "/reply", { reply: val }));
+      return true;
+    }
+    if (act === "eng-session-cancel") {
+      S.busy = true;
+      done(post("agent-sessions/" + encodeURIComponent(el.dataset.id) + "/cancel", {}));
+      return true;
+    }
     if (act === "eng-open-browser") {
       S.busy = true; S.err = "";
       done(post("review/" + encodeURIComponent(el.dataset.id) + "/open-browser", {}).then(function (r) {
@@ -209,7 +230,7 @@
     h += '<div class="card-head"><div><h2>' + esc(txt("Application workflow", "Flujo de candidaturas")) + '</h2><p class="muted small">' + modeTxt + '</p></div>';
     h += '<button type="button" class="btn accent" data-act="eng-run-forms"' + dis + '>' + esc(running ? txt("Workflow running...", "Flujo en marcha...") : txt("Start application workflow", "Iniciar flujo de candidaturas")) + '</button></div>';
     if (running && run) h += progress(run);
-    h += '<div class="kpis" style="margin:12px 0">' +
+    h += '<div class="kpis">' +
       '<div class="card kpi"><div class="n">' + esc(f.discovered || 0) + '</div><div class="label">' + esc(txt("Found", "Encontradas")) + '</div></div>' +
       '<div class="card kpi"><div class="n">' + esc(f.shortlisted || 0) + '</div><div class="label">' + esc(txt("Worth applying", "Preseleccionadas")) + '</div></div>' +
       '<div class="card kpi"><div class="n">' + esc(ready) + '</div><div class="label">' + esc(txt("Ready to review", "Listas para revisar")) + '</div></div>' +
@@ -234,18 +255,64 @@
     h += '<div class="st-kv"><span>' + esc(txt("Next run", "Próxima ejecución")) + '</span><span>' + esc(on ? (sch.next_run || "-") : txt("Not scheduled", "Sin programar")) + '</span></div>';
     if (run) h += '<div class="st-kv"><span>' + esc(txt("Last run", "Última ejecución")) + '</span><span>' + when(run.created_at) + ' · ' + esc((run.outcome || run.status || "").replace(/_/g, " ")) + '</span></div>';
     if (run && run.error) h += '<p class="callout caution" style="margin-top:8px">' + esc(run.error) + '</p>';
-    h += '<p class="fd-actions" style="margin-top:10px"><button type="button" class="btn sm accent" data-act="eng-run-forms"' + dis + '>' + esc(txt("Run now", "Ejecutar ahora")) + '</button> ' +
+    h += '<p class="fd-actions"><button type="button" class="btn sm accent" data-act="eng-run-forms"' + dis + '>' + esc(txt("Run now", "Ejecutar ahora")) + '</button> ' +
       '<a class="btn sm ghost" href="#settings">' + esc(txt("Configure schedule", "Configurar horario")) + '</a></p>';
     h += '</section>';
     return h;
+  }
+
+  function sessionCard(s) {
+    var stCls = s.status === "waiting_user" ? "caution" : (s.status === "completed" ? "calm" : "");
+    var phaseKey = s.phase || s.status;
+    var stLabel = {
+      generating_cv: txt("Generating CV", "Generando CV"),
+      validating_docs: txt("Validating documents", "Validando documentos"),
+      drafting_answers: txt("Preparing answers", "Preparando respuestas"),
+      waiting_browser: txt("Waiting for browser", "Esperando navegador"),
+      filling_form: txt("Filling form", "Rellenando formulario"),
+      verifying: txt("Verifying application", "Verificando candidatura"),
+      running: txt("Preparing", "Preparando"),
+      waiting_user: txt("Needs your input", "Necesita tu respuesta"),
+      ready_for_review: txt("Ready for review", "Lista para revisar"),
+      completed: txt("Ready for review", "Lista para revisar"),
+      cancelled: txt("Cancelled", "Cancelada"),
+      blocked: txt("Blocked", "Bloqueada"),
+      failed: txt("Needs attention", "Requiere atención")
+    }[phaseKey] || String(phaseKey).replace(/_/g, " ");
+    var meta = s.metadata || {};
+    var docs = s.documents || {};
+    var docLink = docs.pdf || docs.docx || meta.out_pdf || meta.out_docx || meta.cv || "";
+    var ansLink = s.answers_file || meta.answers_file || "";
+    var costTxt = (s.cost_usd && Number(s.cost_usd) > 0) ? ' · $' + Number(s.cost_usd).toFixed(3) : "";
+    var caps = s.capabilities || {};
+    var capList = ["workspace_rw", "browser_access", "session_resume"].filter(function (k) { return !!caps[k]; }).map(function (k) { return k.replace(/_rw|_access|_resume/g, ""); });
+    var capTxt = capList.length ? ' <span class="muted small">[' + esc(capList.join(", ")) + ']</span>' : "";
+    var h = '<li class="card"><div class="card-head"><h4>' + esc(meta.company || s.task_kind) + ' · ' + esc((s.agent_id || s.provider_id || "") + costTxt) + capTxt + '</h4>' +
+      '<span class="tag ' + stCls + '">' + esc(stLabel) + '</span></div>';
+    if (docLink) h += '<p class="muted small">' + esc(txt("Document", "Documento")) + ': <a href="/api/file?name=' + encodeURIComponent(docLink) + '" target="_blank" rel="noopener noreferrer">' + esc(docLink) + '</a></p>';
+    if (ansLink) h += '<p class="muted small">' + esc(txt("Answers", "Respuestas")) + ': <a href="/api/file?name=' + encodeURIComponent(ansLink) + '" target="_blank" rel="noopener noreferrer">' + esc(ansLink) + '</a></p>';
+    if (s.blocked_reason) h += '<p class="callout caution">' + esc(s.blocked_reason) + '</p>';
+    if (s.pending_question) {
+      h += '<p class="callout info"><strong>' + esc(txt("Question", "Pregunta")) + ':</strong> ' + esc(s.pending_question) + '</p>';
+      h += '<div class="fd-actions"><input type="text" id="engSessReply-' + esc(s.id) + '" placeholder="' + esc(txt("Your answer...", "Tu respuesta...")) + '" /> ' +
+        '<button type="button" class="btn sm accent" data-act="eng-session-reply" data-id="' + esc(s.id) + '">' + esc(txt("Send reply", "Enviar respuesta")) + '</button> ' +
+        '<button type="button" class="btn sm ghost" data-act="eng-session-cancel" data-id="' + esc(s.id) + '">' + esc(txt("Cancel", "Cancelar")) + '</button></div>';
+    } else if (s.last_output) {
+      h += '<p class="muted small">' + esc(String(s.last_output).slice(0, 180)) + '</p>';
+    }
+    return h + '</li>';
   }
 
   function reviewQueueCard() {
     if (!window.HireframeCtx || !window.HireframeCtx.hasToken()) return "";
     if (!S.loaded) { load(); return ""; }
     var items = (S.review || []).filter(function (i) { return i.status !== "submitted" && i.status !== "dismissed"; });
+    var activeSess = (S.sessions || []).filter(function (s) { return s.status !== "cancelled"; }).slice(-5);
     var h = '<section class="card eng-review-queue" aria-label="' + esc(txt("Human review queue", "Cola de revisión")) + '">';
     h += '<div class="card-head"><h3>' + esc(txt("Ready for your review", "Listas para tu revisión")) + '</h3><span class="tag ' + (items.length ? "accent" : "") + '">' + items.length + '</span></div>';
+    if (activeSess.length) {
+      h += '<ul style="list-style:none;padding:0;margin:0 0 10px">' + activeSess.map(sessionCard).join("") + '</ul>';
+    }
     if (!items.length) {
       h += '<p class="muted small">' + esc(txt("No applications waiting for review. Start the workflow to prepare new ones.", "No hay candidaturas esperando revisión. Inicia el flujo para preparar nuevas.")) + '</p>';
     } else {

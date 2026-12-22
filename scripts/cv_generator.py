@@ -61,6 +61,144 @@ def select_relevant_hooks(data_dir, role, job_text, limit=5):
     return [x[2] for x in scored[:limit]]
 
 
+_SUMMARY_HEADINGS = {
+    "summary", "professional summary", "profile", "about", "about me",
+    "objective", "career objective", "resumen", "resumen profesional", "perfil",
+}
+
+
+def tailor_docx_structured(master_path, out_docx_path, replacements, summary_text):
+    """Clone a .docx master verbatim and tailor either {{...}} placeholders or the Summary body paragraph.
+    Returns (ok, method, reason)."""
+    import shutil
+    import subprocess
+    import sys
+    import xml.etree.ElementTree as ET
+
+    master_path = Path(master_path)
+    out_docx_path = Path(out_docx_path)
+    with zipfile.ZipFile(master_path, "r") as z:
+        master_xml = z.read("word/document.xml").decode("utf-8") if "word/document.xml" in z.namelist() else ""
+    present = [k for k in replacements if k in master_xml]
+    if present:
+        clone_and_tailor_docx(master_path, out_docx_path, replacements)
+        return True, "docx_placeholders", ""
+
+    W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    ET.register_namespace("w", W_NS)
+    try:
+        root = ET.fromstring(master_xml)
+    except ET.ParseError as e:
+        return False, "unrecognized_docx_structure", "Could not parse word/document.xml: %s" % e
+
+    body = root.find("{%s}body" % W_NS)
+    if body is None:
+        return False, "unrecognized_docx_structure", "Master .docx has no w:body element."
+
+    children = list(body)
+    target_p = None
+    for idx, el in enumerate(children):
+        if el.tag != "{%s}p" % W_NS:
+            continue
+        txt = "".join(t.text or "" for t in el.iter("{%s}t" % W_NS)).strip().rstrip(":").lower()
+        if txt in _SUMMARY_HEADINGS:
+            for nxt in children[idx + 1:]:
+                if nxt.tag == "{%s}p" % W_NS:
+                    target_p = nxt
+                    break
+            break
+
+    if target_p is None:
+        return False, "unrecognized_docx_structure", (
+            "Master .docx has no {{TARGET_ROLE}}/{{SUMMARY}} placeholders and no Summary/Profile heading."
+        )
+
+    ppr = target_p.find("{%s}pPr" % W_NS)
+    first_r = target_p.find("{%s}r" % W_NS)
+    rpr = first_r.find("{%s}rPr" % W_NS) if first_r is not None else None
+    for child in list(target_p):
+        if child is not ppr:
+            target_p.remove(child)
+    new_r = ET.Element("{%s}r" % W_NS)
+    if rpr is not None:
+        new_r.append(rpr)
+    new_t = ET.Element("{%s}t" % W_NS)
+    new_t.set("{http://www.w3.org/XML/1998/namespace}space", "preserve")
+    new_t.text = summary_text
+    new_r.append(new_t)
+    target_p.append(new_r)
+
+    new_xml = ET.tostring(root, encoding="utf-8", xml_declaration=True)
+    out_docx_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = out_docx_path.with_suffix(".docx.tmp")
+    with zipfile.ZipFile(master_path, "r") as zin, zipfile.ZipFile(tmp, "w", compression=zipfile.ZIP_DEFLATED) as zout:
+        for item in zin.infolist():
+            data = new_xml if item.filename == "word/document.xml" else zin.read(item.filename)
+            zout.writestr(item, data)
+    os.replace(tmp, out_docx_path)
+    return True, "docx_summary_section", ""
+
+
+def convert_docx_to_pdf(docx_path, out_pdf):
+    """Convert a tailored .docx directly to PDF preserving layout. Never falls back to Markdown."""
+    import shutil
+    import subprocess
+    import sys
+
+    docx_path = Path(docx_path).resolve()
+    out_pdf = Path(out_pdf).resolve()
+    soffice = os.environ.get("HIREFRAME_SOFFICE_BIN") or shutil.which("soffice") or shutil.which("libreoffice")
+    if soffice:
+        try:
+            subprocess.run(
+                [soffice, "--headless", "--convert-to", "pdf", "--outdir", str(out_pdf.parent), str(docx_path)],
+                check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30,
+            )
+            produced = out_pdf.parent / (docx_path.stem + ".pdf")
+            if produced.is_file() and produced != out_pdf:
+                os.replace(produced, out_pdf)
+            if out_pdf.is_file() and not validate_pdf(out_pdf):
+                return Path(soffice).name
+        except Exception as e:
+            raise CvGenerationError("DOCX-to-PDF conversion via %s failed: %s" % (soffice, e))
+
+    if sys.platform == "darwin" and os.environ.get("HIREFRAME_DISABLE_OSASCRIPT_PDF") != "1":
+        word_app = Path("/Applications/Microsoft Word.app")
+        pages_app = Path("/Applications/Pages.app")
+        if word_app.exists():
+            script = (
+                f'tell application "Microsoft Word"\n'
+                f'  open POSIX file "{docx_path}"\n'
+                f'  save as active document file name POSIX file "{out_pdf}" file format format PDF\n'
+                f'  close active document saving no\n'
+                f'end tell'
+            )
+            try:
+                subprocess.run(["osascript", "-e", script], check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=25)
+                if out_pdf.is_file() and not validate_pdf(out_pdf):
+                    return "microsoft_word"
+            except Exception:
+                pass
+        if pages_app.exists():
+            script = (
+                f'tell application "Pages"\n'
+                f'  set doc to open POSIX file "{docx_path}"\n'
+                f'  export doc to POSIX file "{out_pdf}" as PDF\n'
+                f'  close doc saving no\n'
+                f'end tell'
+            )
+            try:
+                subprocess.run(["osascript", "-e", script], check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=25)
+                if out_pdf.is_file() and not validate_pdf(out_pdf):
+                    return "pages"
+            except Exception:
+                pass
+
+    raise CvGenerationError(
+        "No layout-preserving DOCX-to-PDF converter succeeded (install LibreOffice `soffice` or export the tailored DOCX to PDF manually in Word/Pages)."
+    )
+
+
 def clone_and_tailor_docx(master_path, out_docx_path, replacements):
     """Clone a .docx master verbatim and safely replace placeholder tokens in word/document.xml."""
     master_path = Path(master_path)
@@ -292,37 +430,35 @@ def generate_tailored_cv(data_dir, job, master_cv_path=None, export_pdf=False):
     md_path = cv_dir / (base + ".md")
     hfcore.write_text_atomic(md_path, md_text)
 
-    docx_rel, master_sha, docx_tailored = "", "", False
+    docx_rel, master_sha, docx_tailored, tailoring_method, pdf_converter = "", "", False, "markdown_only", ""
     if master_cv_path:
         mp = Path(master_cv_path)
-        if mp.is_file() and mp.suffix.lower() == ".docx":
-            master_sha = sha256_file(mp)
-            repl = {"{{TARGET_ROLE}}": role, "{{COMPANY}}": company, "{{HEADLINE}}": prof.get("headline") or role,
-                    "{{SUMMARY}}": _plain(md_text)[:1200]}
-            with zipfile.ZipFile(mp) as z:
-                master_xml = z.read("word/document.xml").decode("utf-8") if "word/document.xml" in z.namelist() else ""
-            present = [k for k in repl if k in master_xml]
-            if not present:
-                warnings.append("Master .docx has no {{TARGET_ROLE}}, {{COMPANY}}, {{HEADLINE}} or {{SUMMARY}} placeholder (Word may also have split them across runs), "
-                                "so no tailored .docx was written. Use the Markdown version or add placeholders to a copy of the master.")
-            else:
-                out_docx = cv_dir / (base + ".docx")
-                if clone_and_tailor_docx(mp, out_docx, repl):
-                    if sha256_file(mp) != master_sha:
-                        raise RuntimeError("Master CV integrity check failed: master file was modified.")
-                    bad = validate_docx(out_docx, expect_tokens=[repl[k] for k in present if k in ("{{TARGET_ROLE}}", "{{COMPANY}}")])
-                    if bad:
-                        out_docx.unlink()
-                        return _fail(["docx validation failed: " + "; ".join(bad)])
-                    docx_rel, docx_tailored = str(out_docx.relative_to(data_dir)), True
-                if sha256_file(mp) != master_sha:
-                    raise RuntimeError("Master CV integrity check failed: master file was modified.")
+        if not mp.is_file() or mp.suffix.lower() != ".docx":
+            return _fail(["Master CV file not found or not a .docx: %s" % master_cv_path])
+        master_sha = sha256_file(mp)
+        repl = {"{{TARGET_ROLE}}": role, "{{COMPANY}}": company, "{{HEADLINE}}": prof.get("headline") or role,
+                "{{SUMMARY}}": _plain(md_text)[:1200]}
+        out_docx = cv_dir / (base + ".docx")
+        ok_docx, tailoring_method, reason = tailor_docx_structured(mp, out_docx, repl, _plain(md_text)[:1200])
+        if sha256_file(mp) != master_sha:
+            raise RuntimeError("Master CV integrity check failed: master file was modified.")
+        if not ok_docx:
+            return _fail([reason], md_path=str(md_path.relative_to(data_dir)), master_sha256=master_sha, fact_warnings=warnings)
+        bad = validate_docx(out_docx)
+        if bad:
+            out_docx.unlink()
+            return _fail(["docx validation failed: " + "; ".join(bad)])
+        docx_rel, docx_tailored = str(out_docx.relative_to(data_dir)), True
 
     pdf_rel, pdf_generated = "", False
     if export_pdf:
         out_pdf = cv_dir / (base + ".pdf")
         try:
-            _render_pdf(data_dir, md_text, out_pdf, "%s - %s" % (prof.get("name") or "", role))
+            if master_cv_path and docx_tailored:
+                pdf_converter = convert_docx_to_pdf(cv_dir / (base + ".docx"), out_pdf)
+            else:
+                _render_pdf(data_dir, md_text, out_pdf, "%s - %s" % (prof.get("name") or "", role))
+                pdf_converter = "playwright_markdown"
             bad = validate_pdf(out_pdf)
             if bad:
                 out_pdf.unlink()
@@ -335,7 +471,7 @@ def generate_tailored_cv(data_dir, job, master_cv_path=None, export_pdf=False):
     prov_rel = _write_provenance(data_dir, base, {
         "generated_at": date.today().isoformat(), "target": {"company": company, "role": role, "url": job.get("url") or "",
                                                               "listing_text_sha256": hashlib.sha256(job_text.encode("utf-8")).hexdigest()},
-        "generator": generator, "fallback_reason": fallback_reason,
+        "generator": generator, "tailoring_method": tailoring_method, "pdf_converter": pdf_converter, "fallback_reason": fallback_reason,
         "sources": {n: sha256_file(data_dir / n) for n in ("career-context.md", "profile.yml", "hooks.csv") if (data_dir / n).is_file()},
         "master": {"file": Path(master_cv_path).name if master_cv_path else "", "sha256": master_sha, "modified": False},
         "evidence_used": [{"id": h["id"], "label": h["label"]} for h in hooks],

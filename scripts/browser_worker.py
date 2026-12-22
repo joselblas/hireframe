@@ -219,8 +219,16 @@ def main():
                         elif cmd == "upload_file":
                             sel = str(cargs.get("selector") or "")
                             fpath = str(cargs.get("file_path") or "")
-                            page.locator(sel).first.set_input_files(fpath, timeout=8000)
-                            _write_resp({"id": req_id, "ok": True, "result": {"selector": sel, "uploaded": True}})
+                            fidx = int(cargs.get("frame_index") or 0)
+                            target = page.frames[fidx] if 0 <= fidx < len(page.frames) else page
+                            loc = target.locator(sel).first
+                            loc.set_input_files(fpath, timeout=8000)
+                            files = loc.evaluate("el => Array.from(el.files || []).map(f => f.name)")
+                            expected_name = fpath.replace("\\", "/").split("/")[-1]
+                            if expected_name not in files:
+                                _write_resp({"id": req_id, "ok": False, "error": "File upload verification failed: %s not in %s" % (expected_name, files)})
+                            else:
+                                _write_resp({"id": req_id, "ok": True, "result": {"selector": sel, "uploaded": True, "verified": True, "files": files}})
                         elif cmd == "render_pdf":
                             # Render supplied HTML in a throwaway page; never the person's open tab.
                             out_p = str(cargs.get("output_path") or "")
@@ -259,17 +267,42 @@ def main():
                             _write_resp({"id": req_id, "ok": True, "result": {"url": page.url, "title": page.title()}})
                         elif cmd == "inspect":
                             data = page.evaluate(INSPECT_JS)
+                            for fm in data.get("forms") or []:
+                                fm["frame_index"] = 0
+                                for fld in fm.get("fields") or []:
+                                    fld["frame_index"] = 0
+                            for fidx, fr in enumerate(page.frames):
+                                if fidx == 0 or fr.is_detached():
+                                    continue
+                                f_url = fr.url or ""
+                                if not f_url or f_url == "about:blank":
+                                    continue
+                                try:
+                                    fdata = fr.evaluate(INSPECT_JS)
+                                    for fm in fdata.get("forms") or []:
+                                        fm["frame_index"] = fidx
+                                        for fld in fm.get("fields") or []:
+                                            fld["frame_index"] = fidx
+                                        data.setdefault("forms", []).append(fm)
+                                except Exception:
+                                    pass
                             _write_resp({"id": req_id, "ok": True, "result": data})
                         elif cmd == "fill":
                             sel = str(cargs.get("selector") or "")
                             val = str(cargs.get("value") or "")
-                            loc = page.locator(sel).first
+                            fidx = int(cargs.get("frame_index") or 0)
+                            target = page.frames[fidx] if 0 <= fidx < len(page.frames) else page
+                            loc = target.locator(sel).first
                             itype = (loc.get_attribute("type", timeout=3000) or "").lower()
                             if itype == "password":
                                 _write_resp({"id": req_id, "ok": False, "error": "Password fields cannot be filled by automation."})
                             else:
                                 loc.fill(val, timeout=8000)
-                                _write_resp({"id": req_id, "ok": True, "result": {"selector": sel, "filled": True}})
+                                actual = loc.input_value(timeout=3000)
+                                if actual != val:
+                                    _write_resp({"id": req_id, "ok": False, "error": "Post-fill verification mismatch"})
+                                else:
+                                    _write_resp({"id": req_id, "ok": True, "result": {"selector": sel, "filled": True, "verified": True, "actual_value": actual}})
                         elif cmd == "click":
                             sel = str(cargs.get("selector") or "")
                             page.locator(sel).first.click(timeout=8000)

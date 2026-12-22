@@ -763,7 +763,7 @@ body.no-agents .office-inspector { grid-column: 1 / -1; }
 @media (max-width: 680px) { .diff-block { grid-template-columns: 1fr; } }
 
 /* Opportunities, CV & Interview Workspaces */
-.opp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: var(--s-3); align-items: start; }
+.opp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); gap: var(--s-3); align-items: start; }
 .office-ops-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-4); align-items: start; margin-bottom: var(--s-4); }
 @media (max-width: 1024px) { .office-ops-grid { grid-template-columns: 1fr; } }
 @media (max-width: 900px) { .opp-grid { grid-template-columns: 1fr; } }

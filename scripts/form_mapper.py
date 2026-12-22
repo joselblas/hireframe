@@ -73,10 +73,14 @@ def map_field(field, profile, cv_path=""):
                 return {"action": "fill", "value": val, "source": "profile." + pfield, "reason": "", "kind": ""}
             return _skip("your profile has no verified %s" % pfield, "needs_you" if required else "optional_blank")
     if _FIRST.search(hay) or _LAST.search(hay):
+        is_first = bool(_FIRST.search(hay))
+        explicit = str(profile.get("first_name" if is_first else "last_name") or "").strip()
+        if explicit:
+            return {"action": "fill", "value": explicit, "source": "profile." + ("first_name" if is_first else "last_name"), "reason": "", "kind": ""}
         parts = str(profile.get("name") or "").split()
         if len(parts) == 2:
-            idx = 0 if _FIRST.search(hay) else 1
-            return {"action": "fill", "value": parts[idx], "source": "profile.name", "reason": "", "kind": ""}
+            val = parts[0] if is_first else parts[1]
+            return {"action": "fill", "value": val, "source": "profile.name", "reason": "", "kind": ""}
         return _skip("your name is not exactly two words, so splitting it would be a guess", "needs_you" if required else "optional_blank")
     if _FULL_NAME.search(hay) and not _NOT_PERSON_NAME.search(hay):
         val = str(profile.get("name") or "").strip()
@@ -84,5 +88,8 @@ def map_field(field, profile, cv_path=""):
             return {"action": "fill", "value": val, "source": "profile.name", "reason": "", "kind": ""}
         return _skip("your profile has no verified name")
     if re.search(r" (phone|tel[eé]fono|mobile|m[oó]vil|telephone) ", hay):
+        pval = str(profile.get("phone") or "").strip()
+        if pval:
+            return {"action": "fill", "value": pval, "source": "profile.phone", "reason": "", "kind": ""}
         return _skip("no verified phone number in your profile", "needs_you" if required else "optional_blank")
     return _skip("not recognised; left empty rather than guessed", "needs_you" if required else "optional_blank")

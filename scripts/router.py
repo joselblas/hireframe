@@ -125,6 +125,7 @@ def route_task(
     cli_scheduled_allowed=False,
     data_dir=None,
     registry_override=None,
+    required_capabilities=None,
 ):
     tier = TASK_TIERS.get(task, "light")
     reg = registry_override if isinstance(registry_override, dict) else providers.load_registry()
@@ -144,6 +145,44 @@ def route_task(
     cli_permitted = bool(allow_cli_agents) and (
         trigger_source == "user" or (trigger_source == "scheduled" and bool(cli_scheduled_allowed))
     )
+    req_caps = tuple(required_capabilities or ())
+    if req_caps:
+        if not cli_permitted:
+            return _decorate({
+                "mode": "blocked",
+                "provider": None,
+                "reason": "CLI agent execution is required for %s (%s) but not permitted" % (task, ", ".join(req_caps)),
+                "policy": pol,
+                "escalated": False,
+                "required_capabilities": list(req_caps),
+            }, task)
+        import cli_agent_runner as _car
+        for p in reg.get("providers", []):
+            if not p.get("enabled", True) or p.get("type") != "cli_agent":
+                continue
+            caps = _car.get_agent_capabilities(p.get("cli_agent") or p.get("provider") or p.get("id"))
+            if not all(caps.get(c) for c in req_caps):
+                continue
+            st, code, msg = _evaluate_cli_agent(p, privacy)
+            if st == "ok":
+                return _decorate({
+                    "mode": "cli_agent",
+                    "provider": p,
+                    "capabilities": caps,
+                    "required_capabilities": list(req_caps),
+                    "reason": "routed to capability-compatible CLI agent (%s)" % p.get("name", p.get("id")),
+                    "policy": pol,
+                    "escalated": False,
+                }, task)
+        return _decorate({
+            "mode": "blocked",
+            "provider": None,
+            "reason": "No authenticated CLI agent satisfies required capabilities: %s" % ", ".join(req_caps),
+            "policy": pol,
+            "escalated": False,
+            "required_capabilities": list(req_caps),
+        }, task)
+
     if cli_permitted:
         wr = reg.get("workflow_routing") or {}
         alias = {"analyze_job": "job_analysis", "prepare_application": "cv_tailoring"}.get(task, task)

@@ -58,7 +58,10 @@ import os_scheduler  # noqa: E402
 import provider_setup  # noqa: E402
 import remote_ai  # noqa: E402
 import review_queue  # noqa: E402
+import agent_sessions
+import agent_workflows
 import csv
+import cv_generator
 import email_sweep
 import hfcore  # noqa: E402
 import hireframe  # noqa: E402
@@ -1010,7 +1013,10 @@ class Handler(BaseHTTPRequestHandler):
         if rest == "engine/run" and method == "POST":
             body = self.read_json() or {}
             return self._engine_start(lambda: daily_engine.run_daily(
-                data, trigger="dashboard", options={"prepare_forms": bool(body.get("prepare_forms"))}))
+                data, trigger="dashboard", options={
+                    "prepare_forms": bool(body.get("prepare_forms")),
+                    "use_agent": bool(body.get("use_agent", False)),
+                }))
         if rest == "engine/resume" and method == "POST":
             body = self.read_json() or {}
             run_id = str(body.get("run_id") or "")
@@ -1103,6 +1109,122 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(200, {"ok": True, "configured": True, "scanned": scanned, "proposals": found_props})
         if rest == "review" and method == "GET":
             return self.send_json(200, {"items": review_queue.list_items(data)})
+        if rest == "agent-sessions" and method == "GET":
+            return self.send_json(200, {"ok": True, "sessions": agent_sessions.list_sessions(data)})
+        if rest == "agent-sessions/start" and method == "POST":
+            body = self.read_json() or {}
+            res = agent_sessions.start_session(
+                data,
+                str(body.get("task_kind") or "application_prep"),
+                str(body.get("prompt") or ""),
+                required_capabilities=tuple(body.get("required_capabilities") or ("workspace_rw",)),
+                metadata=body.get("metadata") or {},
+            )
+            return self.send_json(200 if res.get("ok") else 409, res)
+        if rest.startswith("agent-sessions/") and rest.endswith("/reply") and method == "POST":
+            sid = rest.split("/")[1]
+            body = self.read_json() or {}
+            try:
+                res = agent_sessions.reply_session(data, sid, str(body.get("reply") or ""))
+                return self.send_json(200, res)
+            except LookupError as e:
+                return self.send_json(404, {"ok": False, "error": str(e)})
+            except ValueError as e:
+                return self.send_json(409, {"ok": False, "error": str(e)})
+        if rest.startswith("agent-sessions/") and rest.endswith("/cancel") and method == "POST":
+            sid = rest.split("/")[1]
+            try:
+                sess = agent_sessions.cancel_session(data, sid)
+                return self.send_json(200, {"ok": True, "session": sess})
+            except LookupError as e:
+                return self.send_json(404, {"ok": False, "error": str(e)})
+        if rest.startswith("agent-sessions/") and method == "GET":
+            sid = rest.split("/")[1]
+            sess = agent_sessions.get_session(data, sid)
+            return self.send_json(200, {"ok": True, "session": sess}) if sess else self.send_json(404, {"ok": False, "error": "Not found"})
+        if rest == "browser/preference" and method == "GET":
+            sp = Path(data) / "settings.json"
+            cfg = json.loads(sp.read_text(encoding="utf-8")) if sp.exists() else {}
+            mode = cfg.get("browser_mode") or "hireframe_browser"
+            cdp_url = cfg.get("cdp_url") or "http://127.0.0.1:9222"
+            return self.send_json(200, {
+                "ok": True,
+                "browser_mode": mode,
+                "cdp_url": cdp_url,
+                "cdp": browser_runtime.detect_cdp(cdp_url),
+            })
+        if rest == "browser/preference" and method in ("PUT", "POST"):
+            body = self.read_json() or {}
+            mode = str(body.get("browser_mode") or "hireframe_browser")
+            if mode not in ("hireframe_browser", "my_browser"):
+                return self.send_json(400, {"ok": False, "error": "Invalid browser_mode."})
+            cdp_url = str(body.get("cdp_url") or "http://127.0.0.1:9222").strip()
+            sp = Path(data) / "settings.json"
+            with hfcore.locked_file(str(sp)):
+                cfg = json.loads(sp.read_text(encoding="utf-8")) if sp.exists() else {}
+                cfg["browser_mode"] = mode
+                cfg["cdp_url"] = cdp_url
+                sp.write_text(json.dumps(cfg, indent=2), encoding="utf-8")
+            hfcore.log(data, "dashboard", "browser preference", f"mode={mode}", "settings.json")
+            return self.send_json(200, {
+                "ok": True,
+                "browser_mode": mode,
+                "cdp_url": cdp_url,
+                "cdp": browser_runtime.detect_cdp(cdp_url),
+            })
+        if rest == "opportunities/prepare-full-application" and method == "POST":
+            body = self.read_json() or {}
+            job = {
+                "company": str(body.get("company") or "").strip(),
+                "role": str(body.get("role") or "").strip(),
+                "url": str(body.get("url") or "").strip(),
+                "text": str(body.get("text") or body.get("notes") or "").strip(),
+            }
+            res = agent_workflows.run_full_application_prep(data, job, master_cv_path=body.get("master_cv_path"))
+            return self.send_json(200 if res.get("ok") else 409, res)
+        if rest == "opportunities/prepare-cv-agent" and method == "POST":
+            body = self.read_json() or {}
+            job = {
+                "company": str(body.get("company") or "").strip(),
+                "role": str(body.get("role") or "").strip(),
+                "url": str(body.get("url") or "").strip(),
+                "text": str(body.get("text") or body.get("notes") or "").strip(),
+            }
+            res = agent_workflows.run_cv_tailoring_session(data, job, master_cv_path=body.get("master_cv_path"))
+            return self.send_json(200 if res.get("ok") else 409, res)
+        if rest == "opportunities/prepare-application-agent" and method == "POST":
+            body = self.read_json() or {}
+            job = {
+                "company": str(body.get("company") or "").strip(),
+                "role": str(body.get("role") or "").strip(),
+                "url": str(body.get("url") or "").strip(),
+            }
+            res = agent_workflows.run_application_prep_session(data, job, cv_path=str(body.get("cv_path") or "").strip())
+            return self.send_json(200 if res.get("ok") else 409, res)
+        if rest == "opportunities/prepare-cv" and method == "POST":
+            body = self.read_json() or {}
+            company = str(body.get("company") or "").strip()
+            role = str(body.get("role") or "").strip()
+            url = str(body.get("url") or "").strip()
+            job_text = str(body.get("text") or body.get("notes") or "").strip()
+            cv_dir = Path(data) / "cv"
+            master_cv = None
+            if (cv_dir / "master-cv.docx").is_file():
+                master_cv = str(cv_dir / "master-cv.docx")
+            elif cv_dir.is_dir():
+                cands = sorted(cv_dir.glob("*master*.docx"))
+                if cands:
+                    master_cv = str(cands[0])
+            missing = []
+            if not master_cv:
+                missing.append("master CV (.docx in cv/)")
+            if not job_text:
+                missing.append("job description text")
+            if missing:
+                return self.send_json(200, {"ok": False, "error": "Cannot tailor CV: missing " + " and ".join(missing) + "."})
+            job = {"company": company, "role": role, "url": url, "text": job_text, "notes": job_text}
+            cv_res = cv_generator.generate_tailored_cv(data, job, master_cv_path=master_cv, export_pdf=True)
+            return self.send_json(200, cv_res)
         if rest == "opportunities/fill-form" and method == "POST":
             body = self.read_json() or {}
             url = str(body.get("url") or "").strip()
@@ -1111,18 +1233,54 @@ class Handler(BaseHTTPRequestHandler):
             company = str(body.get("company") or "").strip()
             role = str(body.get("role") or "").strip()
             cv_path = str(body.get("cv_path") or "").strip()
+            job_text = str(body.get("text") or body.get("notes") or "").strip()
+            job = {"company": company, "role": role, "url": url, "text": job_text, "notes": job_text}
             cv_by_job = {}
-            if cv_path:
-                cv_by_job[(hfcore.norm(company), hfcore.norm(role))] = {"ok": True, "pdf_path": cv_path if cv_path.endswith(".pdf") else "", "docx_path": cv_path if cv_path.endswith(".docx") else "", "docx_tailored": cv_path.endswith(".docx")}
-            job = {"company": company, "role": role, "url": url}
-            res = daily_engine.prepare_forms_for_jobs(data, [job], cv_by_job, opts={"headless": bool(body.get("headless", False))})
+            cv_result = None
+            if not cv_path:
+                cv_dir = Path(data) / "cv"
+                master_cv = None
+                if (cv_dir / "master-cv.docx").is_file():
+                    master_cv = str(cv_dir / "master-cv.docx")
+                elif cv_dir.is_dir():
+                    cands = sorted(cv_dir.glob("*master*.docx"))
+                    if cands:
+                        master_cv = str(cands[0])
+                if master_cv and job_text:
+                    try:
+                        cv_result = cv_generator.generate_tailored_cv(data, job, master_cv_path=master_cv, export_pdf=True)
+                        if cv_result.get("ok"):
+                            cv_by_job[(hfcore.norm(company), hfcore.norm(role))] = cv_result
+                    except Exception:
+                        cv_result = None
+                else:
+                    missing = []
+                    if not master_cv:
+                        missing.append("master CV (.docx in cv/)")
+                    if not job_text:
+                        missing.append("job description text")
+                    cv_result = {"ok": False, "error": "Tailored CV skipped: missing " + " and ".join(missing) + "."}
+            else:
+                cv_by_job[(hfcore.norm(company), hfcore.norm(role))] = {
+                    "ok": True,
+                    "pdf_path": cv_path if cv_path.endswith(".pdf") else "",
+                    "docx_path": cv_path if cv_path.endswith(".docx") else "",
+                    "docx_tailored": cv_path.endswith(".docx"),
+                }
+            sp = Path(data) / "settings.json"
+            cfg = json.loads(sp.read_text(encoding="utf-8")) if sp.exists() else {}
+            opts = {"headless": bool(body.get("headless", False))}
+            if cfg.get("browser_mode") == "my_browser":
+                opts["cdp_url"] = cfg.get("cdp_url") or "http://127.0.0.1:9222"
+                opts["require_authenticated_browser"] = True
+            res = daily_engine.prepare_forms_for_jobs(data, [job], cv_by_job, opts=opts)
             if res.get("skipped"):
-                return self.send_json(200, {"ok": False, "skipped": res["skipped"], "item": None})
+                return self.send_json(200, {"ok": False, "skipped": res["skipped"], "item": None, "cv": cv_result})
             prep = (res.get("prepared") or [None])[0]
             if prep:
                 review_queue.add_prepared(data, prep, run_id="manual")
             iid = review_queue.item_id(company, role, url)
-            return self.send_json(200, {"ok": True, "item": prep, "review_item": review_queue.get(data, iid)})
+            return self.send_json(200, {"ok": True, "item": prep, "review_item": review_queue.get(data, iid), "cv": cv_result})
         if rest.startswith("review/") and rest.endswith("/open-browser") and method == "POST":
             parts = rest.split("/")
             if len(parts) != 3:
@@ -1131,8 +1289,14 @@ class Handler(BaseHTTPRequestHandler):
             it = review_queue.get(data, iid)
             if not it:
                 return self.send_json(404, {"ok": False, "error": "Review item not found."})
+            body = self.read_json() or {}
+            sp = Path(data) / "settings.json"
+            cfg = json.loads(sp.read_text(encoding="utf-8")) if sp.exists() else {}
+            cdp_url = cfg.get("cdp_url") or "http://127.0.0.1:9222" if cfg.get("browser_mode") == "my_browser" else None
             st = browser_runtime.BROWSER.status(data)
             switched = False
+            rehydrated = False
+            rehydrated_fields = 0
             if st.get("running") and it.get("tab_index") is not None:
                 try:
                     browser_runtime.BROWSER.switch_tab(data, int(it["tab_index"]))
@@ -1141,10 +1305,68 @@ class Handler(BaseHTTPRequestHandler):
                     switched = False
             if not switched:
                 try:
-                    browser_runtime.BROWSER.start(data, headless=False, url=it.get("url") or None, agent_id="user")
+                    browser_runtime.BROWSER.start(
+                        data,
+                        headless=bool(body.get("headless", False)),
+                        url=it.get("url") or None,
+                        agent_id="user",
+                        cdp_url=cdp_url,
+                        require_authenticated=bool(cdp_url),
+                    )
+                    if it.get("replay_fields") or it.get("cv"):
+                        import form_mapper as _fm
+                        import profile_store as _ps
+                        import time as _time
+                        insp = browser_runtime.BROWSER.inspect(data, actor="milo")
+                        sess = insp.get("session") or {}
+                        page_data = insp.get("inspection") or {}
+                        if sess.get("status") == "waiting_user":
+                            return self.send_json(200, {
+                                "ok": True, "rehydrated": False, "rehydrated_fields": 0,
+                                "restored_fields": [], "failed_fields": [], "manual_required": True,
+                                "handoff": sess.get("attention_reason") or "Manual login or verification required.",
+                                "item": it, "session": sess,
+                            })
+                        forms = daily_engine._real_forms(page_data)
+                        if not forms:
+                            _time.sleep(1.5)
+                            insp = browser_runtime.BROWSER.inspect(data, actor="milo")
+                            page_data = insp.get("inspection") or page_data
+                            forms = daily_engine._real_forms(page_data)
+                        prof = _ps.load_profile(data)
+                        cv_rel = it.get("cv") or ""
+                        restored_list, failed_list = [], []
+                        for fm in forms:
+                            for f in fm.get("fields") or []:
+                                if not f.get("selector") or f.get("is_submit"):
+                                    continue
+                                m = _fm.map_field(f, prof, cv_path=cv_rel)
+                                if m.get("action") == "skip":
+                                    continue
+                                fidx = int(f.get("frame_index") or 0)
+                                label = f.get("label") or f.get("name") or f.get("selector")
+                                try:
+                                    if m["action"] == "upload_cv":
+                                        up_res = browser_runtime.BROWSER.upload_file(data, f["selector"], Path(data) / m["value"], actor="milo", frame_index=fidx)
+                                        if ((up_res or {}).get("result") or {}).get("verified") is False:
+                                            raise browser_runtime.BrowserRuntimeError("Upload verification failed", error_code="upload_verify_failed")
+                                    else:
+                                        fl_res = browser_runtime.BROWSER.fill(data, f["selector"], m["value"], actor="milo", field_meta=f, frame_index=fidx)
+                                        if ((fl_res or {}).get("result") or {}).get("verified") is False:
+                                            raise browser_runtime.BrowserRuntimeError("Post-fill verification mismatch", error_code="fill_verify_failed")
+                                    restored_list.append({"field": label, "selector": f["selector"], "frame_index": fidx, "source": m.get("source") or ""})
+                                except browser_runtime.BrowserRuntimeError as e:
+                                    failed_list.append({"field": label, "selector": f["selector"], "frame_index": fidx, "reason": str(e)})
+                        rehydrated_fields = len(restored_list)
+                        rehydrated = rehydrated_fields > 0
+                        return self.send_json(200, {
+                            "ok": True, "rehydrated": rehydrated, "rehydrated_fields": rehydrated_fields,
+                            "restored_fields": restored_list, "failed_fields": failed_list,
+                            "manual_required": len(failed_list) > 0, "item": it, "session": browser_runtime.BROWSER.status(data),
+                        })
                 except browser_runtime.BrowserRuntimeError as e:
                     return self.send_json(409, {"ok": False, "error": str(e), "error_code": e.error_code})
-            return self.send_json(200, {"ok": True, "item": it, "session": browser_runtime.BROWSER.status(data)})
+            return self.send_json(200, {"ok": True, "rehydrated": rehydrated, "rehydrated_fields": rehydrated_fields, "item": it, "session": browser_runtime.BROWSER.status(data)})
         if rest.startswith("review/") and method == "POST":
             parts = rest.split("/")
             if len(parts) != 3 or parts[2] not in ("approve", "request_changes", "dismiss", "mark_submitted"):
@@ -1284,7 +1506,7 @@ class Handler(BaseHTTPRequestHandler):
             res = self.provider_setup_api(method, rest)
             if res is not None:
                 return res
-        if rest.startswith(("engine/", "review", "schedule", "notifications/", "opportunities/", "mailbox/")):
+        if rest.startswith(("engine/", "review", "schedule", "notifications/", "opportunities/", "mailbox/", "browser/preference", "agent-sessions")):
             res = self.engine_api(method, rest)
             if res is not None:
                 return res

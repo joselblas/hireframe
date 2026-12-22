@@ -24,7 +24,7 @@ import threading
 import time
 from pathlib import Path
 
-ALLOWED_MODES = ("text_only",)
+ALLOWED_MODES = ("text_only", "agent_execution")
 DEFAULT_TIMEOUT_SEC = 120
 MAX_TIMEOUT_SEC = 600
 MAX_OUTPUT_BYTES = 256 * 1024  # 256 KiB per stream
@@ -57,7 +57,12 @@ AGENT_CONTRACTS = {
         "name": "Claude Code",
         "executable": "claude",
         "supported": True,
-        "modes": ("text_only",),
+        "modes": ("text_only", "agent_execution"),
+        "capabilities": {
+            "text_only": True, "workspace_rw": True, "browser_access": True,
+            "interactive": True, "session_resume": True, "file_generation": True,
+            "streaming": True, "user_input": True,
+        },
         "restrictions_enforceable": True,
         "prompt_via": "stdin",
         "supports_model": True,
@@ -69,7 +74,12 @@ AGENT_CONTRACTS = {
         "name": "Codex CLI",
         "executable": "codex",
         "supported": True,
-        "modes": ("text_only",),
+        "modes": ("text_only", "agent_execution"),
+        "capabilities": {
+            "text_only": True, "workspace_rw": True, "browser_access": False,
+            "interactive": True, "session_resume": True, "file_generation": True,
+            "streaming": True, "user_input": True,
+        },
         "restrictions_enforceable": True,
         "prompt_via": "stdin",
         "supports_model": True,
@@ -81,7 +91,12 @@ AGENT_CONTRACTS = {
         "name": "Gemini CLI",
         "executable": "gemini",
         "supported": True,
-        "modes": ("text_only",),
+        "modes": ("text_only", "agent_execution"),
+        "capabilities": {
+            "text_only": True, "workspace_rw": True, "browser_access": False,
+            "interactive": True, "session_resume": False, "file_generation": True,
+            "streaming": True, "user_input": True,
+        },
         "restrictions_enforceable": True,
         "prompt_via": "stdin",
         "supports_model": True,
@@ -159,6 +174,21 @@ def get_agent_contract(agent_id):
     key = AGENT_ALIASES.get(str(agent_id or "").strip().lower(), str(agent_id or "").strip().lower())
     c = AGENT_CONTRACTS.get(key)
     return key, (dict(c) if c else None)
+
+
+def get_agent_capabilities(agent_id):
+    _k, c = get_agent_contract(agent_id)
+    if not c:
+        return {}
+    caps = c.get("capabilities")
+    if isinstance(caps, dict):
+        return dict(caps)
+    sup = bool(c.get("supported"))
+    return {
+        "text_only": sup, "workspace_rw": False, "browser_access": False,
+        "interactive": False, "session_resume": False, "file_generation": False,
+        "streaming": bool(c.get("supports_streaming")), "user_input": False,
+    }
 
 
 def _augmented_path(path_val=""):
@@ -242,8 +272,39 @@ def _agent_env(agent_key, base_env):
     return env
 
 
-def _build_argv(agent_key, exe_path, mode, model=None, streaming=False, prompt="", workdir=""):
+def _build_argv(agent_key, exe_path, mode, model=None, streaming=False, prompt="", workdir="", repo_dir="", resume_id="", enable_chrome=False, allowed_tools=None):
     m = str(model or "").strip()
+    if mode == "agent_execution":
+        if agent_key == "claude":
+            argv = [exe_path, "-p", "--output-format", "json", "--permission-mode", "acceptEdits"]
+            if enable_chrome:
+                argv.append("--chrome")
+            if allowed_tools:
+                argv.extend(["--allowedTools", ",".join(allowed_tools)])
+            if repo_dir:
+                argv.extend(["--add-dir", str(repo_dir)])
+            if resume_id:
+                argv.extend(["--resume", str(resume_id)])
+            if m:
+                argv.extend(["--model", m])
+            return argv
+        if agent_key == "codex":
+            argv = [exe_path, "exec", "--sandbox", "workspace-write", "--skip-git-repo-check", "--json"]
+            if m:
+                argv.extend(["-m", m])
+            argv.append("-")
+            return argv
+        if agent_key == "gemini":
+            argv = [exe_path, "--approval-mode", "auto_edit", "--output-format", "json", "-p", ""]
+            if m:
+                argv.extend(["-m", m])
+            return argv
+        if agent_key == "opencode":
+            argv = [exe_path, "run", "--format", "json"]
+            if m:
+                argv.extend(["-m", m])
+            argv.append(prompt if not prompt.startswith("-") else " " + prompt)
+            return argv
     if agent_key == "opencode" and mode == "text_only":
         argv = [exe_path, "run", "--standalone", "--agent", OPENCODE_TEXT_AGENT, "--format", "json"]
         if m:
@@ -647,7 +708,7 @@ def _write_stdin(stream, payload_bytes):
             pass
 
 
-def run_agent_prompt(agent_id, prompt, mode="text_only", timeout=DEFAULT_TIMEOUT_SEC, cancel_event=None, config=None, model=None, on_chunk=None):
+def run_agent_prompt(agent_id, prompt, mode="text_only", timeout=DEFAULT_TIMEOUT_SEC, cancel_event=None, config=None, model=None, on_chunk=None, workdir="", repo_dir="", resume_id="", enable_chrome=False, allowed_tools=None):
     """Execute a restricted non-interactive prompt on a supported CLI agent."""
     t0 = time.monotonic()
     if config is not None and not isinstance(config, dict):
@@ -695,11 +756,12 @@ def run_agent_prompt(agent_id, prompt, mode="text_only", timeout=DEFAULT_TIMEOUT
     err_res = ["", False]
 
     with tempfile.TemporaryDirectory(prefix="hf-agent-cwd-") as tmp_cwd:
-        argv = _build_argv(agent_key, exe_path, mode, model=eff_model, streaming=bool(on_chunk), prompt=prompt, workdir=tmp_cwd)
+        run_cwd = workdir if (mode == "agent_execution" and workdir and os.path.isdir(workdir)) else tmp_cwd
+        argv = _build_argv(agent_key, exe_path, mode, model=eff_model, streaming=bool(on_chunk), prompt=prompt, workdir=run_cwd, repo_dir=repo_dir, resume_id=resume_id, enable_chrome=enable_chrome, allowed_tools=allowed_tools)
         try:
             proc = subprocess.Popen(
                 argv,
-                cwd=tmp_cwd,
+                cwd=run_cwd,
                 stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
@@ -774,6 +836,18 @@ def run_agent_prompt(agent_id, prompt, mode="text_only", timeout=DEFAULT_TIMEOUT
             if not clean_output:
                 return _err(agent_key, mode, "empty_output", "Agent returned empty output.", duration_ms=dur, exit_code=rc, stderr=stderr_txt, truncated=truncated)
 
+            psid = ""
+            cost_usd = None
+            for _line in reversed(stdout_txt.strip().splitlines()):
+                try:
+                    _obj = json.loads(_line)
+                    if isinstance(_obj, dict):
+                        if not psid and (_obj.get("session_id") or _obj.get("thread_id")):
+                            psid = str(_obj.get("session_id") or _obj.get("thread_id"))
+                        if cost_usd is None and _obj.get("total_cost_usd") is not None:
+                            cost_usd = float(_obj.get("total_cost_usd"))
+                except Exception:
+                    pass
             return {
                 "ok": True,
                 "output": clean_output,
@@ -788,6 +862,8 @@ def run_agent_prompt(agent_id, prompt, mode="text_only", timeout=DEFAULT_TIMEOUT
                 "meta": meta,
                 "agent_id": agent_key,
                 "mode": mode,
+                "provider_session_id": psid,
+                "cost_usd": cost_usd,
             }
         except OSError as e:
             dur = int((time.monotonic() - t0) * 1000)

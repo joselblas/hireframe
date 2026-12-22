@@ -213,8 +213,8 @@
   --s-8: 72px;
 
   --side-w: 228px;
-  --content-max: 1680px;
-  --gutter: clamp(16px, 2.5vw, 36px);
+  --content-max: 1440px;
+  --gutter: clamp(20px, 3vw, 40px);
   --grid-gap: var(--s-5);
   --stack-gap: var(--s-5);
   --card-pad: var(--s-5);

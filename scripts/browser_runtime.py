@@ -514,7 +514,7 @@ class BrowserSessionManager:
         hfcore.log(data_dir, actor, "browser inspect", s.url[:200], "browser-profile")
         return {"session": s.to_dict(), "inspection": res}
 
-    def fill(self, data_dir, selector, value, actor="agent", field_meta=None):
+    def fill(self, data_dir, selector, value, actor="agent", field_meta=None, frame_index=0):
         s = self._get(data_dir)
         if not s or not s.proc or s.proc.poll() is not None:
             raise BrowserRuntimeError("Browser session is not running.", error_code="not_running")
@@ -529,7 +529,7 @@ class BrowserSessionManager:
                 error_code="sensitive_field_blocked",
                 action_blocked="enter_password",
             )
-        res = s.rpc("fill", {"selector": sel, "value": str(value or "")}, timeout=15.0)
+        res = s.rpc("fill", {"selector": sel, "value": str(value or ""), "frame_index": int(frame_index or 0)}, timeout=15.0)
         s.updated_at = _now()
         # Never log field values
         hfcore.log(data_dir, actor, "browser fill", "selector=%s" % sel[:100], "browser-profile")
@@ -588,7 +588,7 @@ class BrowserSessionManager:
         s.updated_at = _now()
         return {"session": s.to_dict(), "tab": res}
 
-    def upload_file(self, data_dir, selector, file_path, actor="agent"):
+    def upload_file(self, data_dir, selector, file_path, actor="agent", frame_index=0):
         data_dir = Path(data_dir)
         s = self._get(data_dir)
         if not s or not s.proc or s.proc.poll() is not None:
@@ -598,7 +598,7 @@ class BrowserSessionManager:
         candidate = Path(file_path).resolve()
         if os.path.commonpath([str(cv_root), str(candidate)]) != str(cv_root) or not candidate.is_file():
             raise BrowserRuntimeError("Upload file must exist inside workspace cv/ directory.", error_code="invalid_upload_path")
-        res = s.rpc("upload_file", {"selector": str(selector), "file_path": str(candidate)}, timeout=15.0)
+        res = s.rpc("upload_file", {"selector": str(selector), "file_path": str(candidate), "frame_index": int(frame_index or 0)}, timeout=15.0)
         s.updated_at = _now()
         hfcore.log(data_dir, actor, "browser upload cv", candidate.name, "browser-profile")
         return {"session": s.to_dict(), "result": res}

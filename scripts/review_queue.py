@@ -11,6 +11,7 @@ import json
 from datetime import date, datetime
 from pathlib import Path
 
+import browser_runtime
 import hfcore
 
 STATUSES = ("ready_for_review", "changes_requested", "approved", "submitted", "dismissed")
@@ -60,6 +61,27 @@ def get(data_dir, iid):
     return next((i for i in _load(data_dir)["items"] if i.get("id") == iid), None)
 
 
+def compute_readiness(prepared):
+    """Honest application readiness: never claim ready_to_review_and_send unless form was reached,
+    safely answerable fields were filled, and no manual handoff is blocking."""
+    stage = prepared.get("stage") or ""
+    handoff = prepared.get("handoff") or ""
+    filled = prepared.get("filled") or []
+    needs_you = prepared.get("needs_you") or []
+    seen = int(prepared.get("form_fields_seen") or 0)
+    if handoff or stage in ("needs_login", "not_opened", "not_attempted", "opened_no_form"):
+        return "manual_step_required"
+    if seen > 0 and filled and not needs_you:
+        return "ready_to_review_and_send"
+    if seen > 0 and filled and needs_you:
+        return "partially_completed"
+    if seen > 0:
+        return "form_found_needs_input"
+    if prepared.get("cv"):
+        return "cv_ready_form_not_opened"
+    return "manual_step_required"
+
+
 def add_prepared(data_dir, prepared, run_id=""):
     """Idempotent: the same listing prepared again refreshes an item still waiting for review,
     and never reopens one the person already decided on."""
@@ -67,14 +89,28 @@ def add_prepared(data_dir, prepared, run_id=""):
     with hfcore.locked_file(_path(data_dir)):
         d = _load(data_dir)
         cur = next((i for i in d["items"] if i["id"] == iid), None)
+        replay = [
+            {
+                "selector": f.get("selector"),
+                "frame_index": int(f.get("frame_index") or 0),
+                "action": f.get("action") or ("upload_cv" if f.get("type") == "file" else "fill"),
+                "value": f.get("value") or "",
+                "label": f.get("label") or "",
+                "source": f.get("source") or "",
+            }
+            for f in (prepared.get("fields") or [])
+            if f.get("outcome") == "filled" and f.get("selector") and not browser_runtime.is_sensitive_field(f.get("selector") or "", f)
+        ]
         entry = {
             "id": iid, "status": "ready_for_review", "run_id": run_id, "company": prepared.get("company") or "",
             "role": prepared.get("role") or "", "url": prepared.get("url") or "", "cv": prepared.get("cv") or "",
             "filled": prepared.get("filled") or [], "needs_you": prepared.get("needs_you") or [],
             "left_blank": prepared.get("left_blank") or [], "blocked_actions": ["submit_application"],
             "handoff": prepared.get("handoff") or "", "stage": prepared.get("stage") or "",
+            "readiness": compute_readiness(prepared),
             "form_fields_seen": int(prepared.get("form_fields_seen") or 0),
             "tab_index": prepared.get("tab_index"),
+            "replay_fields": replay,
             "prepared_at": _now(), "history": [],
         }
         if cur is None:
