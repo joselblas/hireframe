@@ -1,3 +1,9 @@
+## [0.19.0] - 2026-12-23
+
+- **Adaptive multi-source job discovery:** Added `scripts/adaptive_discovery.py`, `GET /api/engine/sources`, and `POST /api/engine/adaptive-search` with honest source capability/availability reporting, coverage classification (`sufficient`, `filtered_only`, `incomplete`, `empty`), contextual fallback actions (`retry_unavailable`, `expand_public_sources`, `search_with_browser`), and assisted ingestion (`ingest_assisted_listings`).
+- **Browser-based discovery & LinkedIn URL canonicalization:** Integrated `search_with_browser` with `agent_sessions` and Claude Code + Claude in Chrome (`user_chrome_extension`) / Hireframe Browser MCP, canonicalizing LinkedIn job URLs (`/jobs/view/<id>/`), routing URL-less matches to `needs_url`, enforcing a 60s discovery timeout budget with partial-result persistence, and distinguishing `timeout`, `browser_disconnected`, `authentication_required`, `human_verification_required`, `provider_error`, and `no_results`.
+- **Strict `ready_for_review` lifecycle invariants:** `agent_sessions.py` no longer promotes `full_application_prep` on raw process exit, `agent_workflows.reply_full_application_prep()` validates DOCX, PDF, provenance, and `review_queue` persistence on resumed turns, `profile_store.merge_never_apply()` enforces case/whitespace-insensitive exclusions uniformly across all ingestion paths, and Dashboard surfaces `S.err`, `PDF verified`, and `Needs URL` states cleanly.
+
 ## [0.18.2] - 2026-12-22
 
 - **Dashboard discovery-to-application continuity:** `#engPrepProvider` (`Auto`, `Claude Code (User Chrome)`, `Codex CLI (Managed Browser)`) remains visible in the Dashboard header even when no opportunities pass the matching threshold, with clear feedback when discovered opportunities fall below threshold. Both `Discovered & worth applying` and `Actions today` pass the selected `provider` to `POST /api/opportunities/prepare-full-application`.

@@ -3,7 +3,9 @@ import sys
 import tempfile
 import unittest
 import zipfile
+from datetime import date
 from pathlib import Path
+from unittest import mock
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "scripts"))
@@ -12,6 +14,12 @@ import agent_sessions  # noqa: E402
 import agent_workflows  # noqa: E402
 import cli_agent_runner  # noqa: E402
 import review_queue  # noqa: E402
+
+
+class _FixedDate(date):
+    @classmethod
+    def today(cls):
+        return cls(2026, 12, 22)
 
 
 def _make_docx(path):
@@ -71,13 +79,14 @@ class BrowserSessionPersistenceTests(unittest.TestCase):
             }
 
         job = {"company": "Acme", "role": "Designer", "url": "https://jobs.example/listing", "notes": "Design role"}
-        r1 = agent_workflows.run_full_application_prep(self.ws, job, master_cv_path=self.master, runner=fake_runner, registry_override=self.reg, privacy="cloud-ok")
-        self.assertTrue(r1["ok"])
-        self.assertEqual(r1["phase"], "human_verification_required")
-        self.assertEqual(r1["browser_context"]["attention_tab_id"], 42)
+        with mock.patch.object(agent_workflows, "date", _FixedDate):
+            r1 = agent_workflows.run_full_application_prep(self.ws, job, master_cv_path=self.master, runner=fake_runner, registry_override=self.reg, privacy="cloud-ok")
+            self.assertTrue(r1["ok"])
+            self.assertEqual(r1["phase"], "human_verification_required")
+            self.assertEqual(r1["browser_context"]["attention_tab_id"], 42)
 
-        # Second call for same opportunity must resume the same session, not create a new one
-        r2 = agent_workflows.run_full_application_prep(self.ws, job, master_cv_path=self.master, runner=fake_runner, registry_override=self.reg, privacy="cloud-ok")
+            # Second call for same opportunity must resume the same session, not create a new one
+            r2 = agent_workflows.run_full_application_prep(self.ws, job, master_cv_path=self.master, runner=fake_runner, registry_override=self.reg, privacy="cloud-ok")
         self.assertTrue(r2["ok"])
         self.assertTrue(r2["resumed"])
         self.assertEqual(r2["phase"], "ready_for_review")

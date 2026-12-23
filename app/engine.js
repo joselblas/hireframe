@@ -4,7 +4,13 @@
 (function () {
   "use strict";
 
-  var S = { status: null, review: [], sessions: [], busy: false, err: "", confirming: "", timer: null, loaded: false, sched: { time: "", freq: "" } };
+  var S = { status: null, review: [], sessions: [], busy: false, err: "", confirming: "", timer: null, loaded: false, sched: { time: "", freq: "" }, prepProvider: "" };
+  try { S.prepProvider = (typeof localStorage !== "undefined" && localStorage.getItem("hf.prepProvider")) || ""; } catch (_) {}
+  function setProvider(v) {
+    S.prepProvider = String(v || "");
+    try { if (typeof localStorage !== "undefined") localStorage.setItem("hf.prepProvider", S.prepProvider); } catch (_) {}
+  }
+  function getProvider() { return S.prepProvider || ""; }
 
   function esc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
   function txt(en, es) { return (window.HireframeCtx && window.HireframeCtx.lang) === "es" ? es : en; }
@@ -72,13 +78,20 @@
       cv_ready_form_not_opened: txt("CV ready — form not opened", "CV listo — formulario sin abrir"),
       manual_step_required: txt("Manual step required", "Requiere paso manual")
     }[it.readiness || ""] || it.status.replace(/_/g, " ");
-    var h = '<li class="card"><div class="card-head"><h3>' + esc(it.company) + ' · ' + esc(it.role) + '</h3>' +
+    var bm = it.browser_mode === "user_chrome_extension" || it.browser_mode === "claude_in_chrome"
+      ? txt("Your Chrome (Extension)", "Tu Chrome (Extensión)")
+      : it.browser_mode === "user_chrome_cdp"
+        ? txt("Your Chrome (CDP)", "Tu Chrome (CDP)")
+        : (it.browser_mode === "hireframe_managed_browser" ? txt("Hireframe browser", "Navegador Hireframe") : "");
+    var provTxt = (it.agent_id || it.provider_id || "") + (bm ? " · " + bm : "");
+    var h = '<li class="card"><div class="card-head"><h3>' + esc(it.company) + ' · ' + esc(it.role) + (provTxt ? ' <span class="muted small">(' + esc(provTxt) + ')</span>' : '') + '</h3>' +
       '<p><span class="tag ' + tagCls + '">' + esc(rLabel) + '</span></p></div>';
     if (it.handoff) h += '<p><strong>' + esc(txt("Manual handoff", "Hazlo tú")) + ':</strong> ' + esc(it.handoff) + '</p>';
-    if ((it.filled || []).length) h += '<p class="small"><strong>' + esc(txt("Filled", "Rellenado")) + ':</strong> ' + it.filled.map(function (f) { return esc(f.field) + ' <span class="muted">(' + esc(f.source) + ')</span>'; }).join(", ") + '</p>';
+    if ((it.filled || []).length) h += '<p class="small"><strong>' + esc(it.verified ? txt("Verified", "Verificado") : txt("Filled", "Rellenado")) + ':</strong> ' + it.filled.map(function (f) { return esc(f.field) + ' <span class="muted">(' + esc(f.source) + ')</span>'; }).join(", ") + '</p>';
     if ((it.needs_you || []).length) h += '<p class="small"><strong>' + esc(txt("Needs you", "Te toca")) + ':</strong> ' + it.needs_you.map(function (f) { return esc(f.field) + ' <span class="muted">(' + esc(f.reason) + ')</span>'; }).join("; ") + '</p>';
     if ((it.left_blank || []).length) h += '<p class="muted small">' + esc(txt("Left blank", "En blanco")) + ': ' + it.left_blank.map(function (f) { return esc(f.field); }).join(", ") + '</p>';
-    if (it.cv) h += '<p class="muted small">CV: <a href="/api/file?name=' + encodeURIComponent(it.cv) + '" target="_blank" rel="noopener noreferrer">' + esc(it.cv) + '</a></p>';
+    if (it.cv) h += '<p class="muted small">CV: <a href="/api/file?name=' + encodeURIComponent(it.cv) + '" target="_blank" rel="noopener noreferrer">' + esc(it.cv) + '</a>' + (it.pdf_valid ? ' <span class="tag calm">' + esc(txt("PDF verified", "PDF verificado")) + '</span>' : '') + '</p>';
+    if (it.answers_file) h += '<p class="muted small">' + esc(txt("Answers", "Respuestas")) + ': <a href="/api/file?name=' + encodeURIComponent(it.answers_file) + '" target="_blank" rel="noopener noreferrer">' + esc(it.answers_file) + '</a></p>';
     h += '<p class="fd-actions">';
     if (/^https?:\/\//.test(it.url || "")) h += '<button type="button" class="btn sm accent" data-act="eng-open-browser" data-id="' + esc(id) + '">' + esc(txt("Review and send", "Revisar y enviar")) + '</button> ';
     function btn(act, label, primary) {
@@ -168,6 +181,36 @@
 
   function handleAction(act, el) {
     function done(p) { return p.then(function () { S.busy = false; return load(); }).catch(function (e) { S.busy = false; S.err = (e && e.message) || "Error"; rerender(); }); }
+    if (act === "eng-adaptive" || act === "eng-adaptive-browser") {
+      var actName = act === "eng-adaptive-browser" ? "search_with_browser" : (el.dataset.action || "");
+      var srcIds = el.dataset.sourceId ? el.dataset.sourceId.split(",").filter(Boolean) : [];
+      S.busy = true; S.err = ""; S.adaptiveNotice = ""; S.adaptiveResult = null;
+      if (act === "eng-adaptive-browser") {
+        S.adaptiveNotice = txt("Searching in your browser...", "Buscando en tu navegador...");
+        rerender();
+      }
+      done(post("engine/adaptive-search", {
+        action: actName,
+        source_ids: srcIds,
+        authorized: act === "eng-adaptive-browser",
+        provider: S.prepProvider || ""
+      }).then(function (r) {
+        if (r && (r.status === "needs_user_intervention" || r.status === "authentication_required" || r.status === "human_verification_required")) {
+          S.adaptiveNotice = r.reason || txt("Complete login or verification in your browser, then retry.", "Completa el acceso o verificación en tu navegador y reintenta.");
+          S.adaptiveResult = { status: r.status, tab_id: r.tab_id, browser_mode: r.browser_mode, source: r.source };
+        } else if (r && r.status === "timeout") {
+          S.adaptiveNotice = txt("Browser search timed out", "La búsqueda en el navegador superó el tiempo límite") + (r.accepted ? (" (" + r.accepted + " " + txt("partial listing(s) saved", "oferta(s) parcial(es) guardada(s)") + ").") : ". ") + txt("You can retry or search another source.", "Puedes reintentar o buscar en otra fuente.");
+          S.adaptiveResult = r;
+        } else if (r && (r.status === "browser_disconnected" || r.status === "provider_error" || r.status === "search_not_executed")) {
+          S.adaptiveNotice = r.reason || txt("Browser connection interrupted. Reconnect and retry, or search another source.", "Conexión del navegador interrumpida. Reconecta y reintenta, o busca en otra fuente.");
+          S.adaptiveResult = r;
+        } else if (r && (r.status === "completed" || r.status === "no_results")) {
+          S.adaptiveNotice = r.status === "no_results" ? txt("Search completed with 0 matching listings.", "Búsqueda completada con 0 ofertas.") : "";
+          S.adaptiveResult = r;
+        }
+      }));
+      return true;
+    }
     if (act === "eng-run" || act === "eng-run-forms") {
       S.busy = true; S.err = "";
       done(post("engine/run", { prepare_forms: act === "eng-run-forms" })); return true;
@@ -212,7 +255,8 @@
         return true;
       }
       var provSel = document.getElementById("engPrepProvider");
-      var provider = provSel ? provSel.value : "";
+      var provider = provSel ? provSel.value : getProvider();
+      setProvider(provider);
       S.busy = true; S.err = "";
       done(post("opportunities/prepare-full-application", { company: company, role: role, url: url, notes: notes, provider: provider, async: true }).then(function (r) {
         if (r && r.error) throw new Error(r.error);
@@ -267,12 +311,13 @@
     var h = '<section class="card c12 eng-action-centre" aria-label="' + esc(txt("Application workflow", "Flujo de candidaturas")) + '">';
     h += '<div class="card-head"><div><h2>' + esc(txt("Application workflow", "Flujo de candidaturas")) + '</h2><p class="muted small">' + modeTxt + '</p></div>';
     h += '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">' +
-      '<label class="muted small">' + esc(txt("Agent", "Agente")) + ': <select id="engPrepProvider" style="font-size:12px;padding:4px 8px">' +
-      '<option value="">' + esc(txt("Auto (Claude · User Chrome)", "Auto (Claude · Chrome usuario)")) + '</option>' +
-      '<option value="claude">' + esc(txt("Claude Code (User Chrome)", "Claude Code (Chrome usuario)")) + '</option>' +
-      '<option value="codex">' + esc(txt("Codex CLI (Managed Browser)", "Codex CLI (Navegador Hireframe)")) + '</option>' +
+      '<label class="muted small">' + esc(txt("Agent", "Agente")) + ': <select id="engPrepProvider" onchange="window.HireframeEngine&&window.HireframeEngine.setProvider(this.value)" style="font-size:12px;padding:4px 8px">' +
+      '<option value=""' + (!S.prepProvider ? ' selected' : '') + '>' + esc(txt("Auto (Claude · User Chrome)", "Auto (Claude · Chrome usuario)")) + '</option>' +
+      '<option value="claude"' + (S.prepProvider === "claude" ? ' selected' : '') + '>' + esc(txt("Claude Code (User Chrome)", "Claude Code (Chrome usuario)")) + '</option>' +
+      '<option value="codex"' + (S.prepProvider === "codex" ? ' selected' : '') + '>' + esc(txt("Codex CLI (Managed Browser)", "Codex CLI (Navegador Hireframe)")) + '</option>' +
       '</select></label>' +
       '<button type="button" class="btn accent" data-act="eng-run-forms"' + dis + '>' + esc(running ? txt("Workflow running...", "Flujo en marcha...") : txt("Start application workflow", "Iniciar flujo de candidaturas")) + '</button></div></div>';
+    if (S.err) h += '<p class="callout warn" style="margin:8px 0"><i>!</i><span>' + esc(S.err) + '</span></p>';
     if (running && run) h += progress(run);
     h += '<div class="kpis">' +
       '<div class="card kpi"><div class="n">' + esc(f.discovered || 0) + '</div><div class="label">' + esc(txt("Found", "Encontradas")) + '</div></div>' +
@@ -282,6 +327,56 @@
       '<div class="card kpi"><div class="n">' + esc(submitted) + '</div><div class="label">' + esc(txt("Submitted", "Enviadas")) + '</div></div>' +
       '</div>';
     h += '<p class="callout info"><i>→</i><span><strong>' + esc(txt("Next action", "Siguiente paso")) + ':</strong> ' + esc(nextAct) + '</span></p>';
+    var adp = st.adaptive || null;
+    if (adp && (adp.sources || []).length) {
+      var adpSum = txt(adp.summary || "", adp.summary_es || adp.summary || "");
+      h += '<div style="margin-top:10px;padding:10px 12px;border:1px solid var(--line);border-radius:8px">';
+      h += '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
+        '<strong>' + esc(txt("Search coverage & sources", "Cobertura de búsqueda y fuentes")) + '</strong>' +
+        '<span class="tag ' + (adp.coverage === "sufficient" ? "calm" : "caution") + '">' + esc(adp.coverage || "incomplete") + '</span></div>';
+      if (adp.coverage !== "sufficient" && adpSum) {
+        h += '<p class="muted small" style="margin:6px 0">' + esc(adpSum) + '</p>';
+      }
+      if (S.adaptiveNotice) {
+        h += '<p class="callout warn" style="margin:6px 0"><i>!</i><span>' + esc(S.adaptiveNotice) + '</span></p>';
+      }
+      if (S.adaptiveResult && S.adaptiveResult.status === "completed" && S.adaptiveResult.listings_extracted !== undefined) {
+        var ar = S.adaptiveResult;
+        h += '<p class="callout info" style="margin:6px 0"><i>✓</i><span>' + esc(txt(
+          "Browser search (" + (ar.source || "Browser") + (ar.tab_id ? " · Tab #" + ar.tab_id : "") + "): " +
+          (ar.listings_observed || 0) + " observed, " + (ar.listings_extracted || 0) + " extracted, " +
+          (ar.accepted || 0) + " added to shortlist, " + (ar.duplicates || 0) + " duplicate(s).",
+          "Búsqueda en navegador (" + (ar.source || "Navegador") + (ar.tab_id ? " · Pestaña #" + ar.tab_id : "") + "): " +
+          (ar.listings_observed || 0) + " vistas, " + (ar.listings_extracted || 0) + " extraídas, " +
+          (ar.accepted || 0) + " añadidas, " + (ar.duplicates || 0) + " duplicada(s)."
+        )) + '</span></p>';
+      }
+      h += '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">';
+      (adp.sources || []).slice(0, 6).forEach(function (src) {
+        var outLbl = src.outcome === "source_unavailable" ? txt("Unavailable", "No disponible")
+          : src.outcome === "zero_results" ? txt("Zero results", "Sin resultados")
+          : src.outcome === "filtered_out" ? txt("Filtered out", "Filtradas")
+          : src.outcome === "requires_browser" ? txt("Requires browser", "Requiere navegador")
+          : src.outcome === "standby" ? txt("Available", "Disponible")
+          : src.outcome === "ok_with_matches" ? txt("Matched", "Con resultados")
+          : src.outcome;
+        h += '<span class="tag" title="' + esc(src.reason || "") + '">' + esc(src.name + ": " + outLbl) + '</span>';
+      });
+      h += '</div>';
+      if (adp.coverage !== "sufficient" && (adp.actions || []).length) {
+        h += '<div class="fd-actions" style="margin-top:8px">';
+        (adp.actions || []).forEach(function (a) {
+          var lbl = txt(a.label || a.action, a.label_es || a.label || a.action);
+          if (a.action === "search_with_browser") {
+            h += '<button type="button" class="btn sm ghost" data-act="eng-adaptive-browser" data-source-id="' + esc((a.source_ids || []).join(",")) + '"' + dis + '>' + esc(lbl) + '</button> ';
+          } else if (a.action === "retry_unavailable" || a.action === "expand_public_sources") {
+            h += '<button type="button" class="btn sm accent" data-act="eng-adaptive" data-action="' + esc(a.action) + '" data-source-id="' + esc((a.source_ids || []).join(",")) + '"' + dis + '>' + esc(lbl) + '</button> ';
+          }
+        });
+        h += '</div>';
+      }
+      h += '</div>';
+    }
     var shortlist = (run && run.shortlist) || [];
     if (shortlist.length) {
       h += '<div style="margin-top:12px"><h4>' + esc(txt("Discovered & worth applying", "Descubiertas y preseleccionadas")) + '</h4><ul style="list-style:none;margin:6px 0 0;padding:0">';
@@ -298,8 +393,11 @@
           '<div><strong>' + esc(j.company) + ' · ' + esc(j.role) + '</strong> <span class="tag accent">' + esc(j.score != null ? j.score : "—") + '</span> ' + stTag +
           '<br><span class="muted small">' + esc(j.source || "") + (j.gate_result ? " · " + esc(j.gate_result) : "") + '</span></div>' +
           '<div class="fd-actions" style="margin:0">' +
-          (jUrl && (!rev || rev.status !== "submitted")
-            ? '<button type="button" class="btn sm accent" data-act="eng-prepare-opp" data-idx="' + idx + '" data-company="' + esc(j.company || "") + '" data-role="' + esc(j.role || "") + '" data-url="' + esc(jUrl) + '">' + esc(txt("Prepare & fill", "Preparar y rellenar")) + '</button> '
+          (jUrl && j.readiness !== "needs_url" && (!rev || rev.status !== "submitted")
+            ? (sess && sess.status === "running"
+                ? '<button type="button" class="btn sm ghost" disabled>' + esc(txt("In progress...", "En curso...")) + '</button> '
+                : '<button type="button" class="btn sm accent" data-act="eng-prepare-opp" data-idx="' + idx + '" data-company="' + esc(j.company || "") + '" data-role="' + esc(j.role || "") + '" data-url="' + esc(jUrl) + '">' +
+                  esc(sess && (sess.status === "waiting_user" || sess.status === "failed") ? txt("Resume preparation", "Reanudar preparación") : txt("Prepare & fill", "Preparar y rellenar")) + '</button> ')
             : "") +
           (rev && rev.status !== "submitted"
             ? '<button type="button" class="btn sm ghost" data-act="eng-open-browser" data-id="' + esc(rev.id) + '">' + esc(txt("Review and send", "Revisar y enviar")) + '</button> '
@@ -310,13 +408,31 @@
           '</div></li>';
       });
       h += '</ul></div>';
-    } else if (run && (run.rejected || []).length) {
-      h += '<p class="muted small" style="margin-top:8px">' + esc(txt(
-        run.rejected.length + " discovered opportunity(ies) did not meet your fit threshold.",
-        run.rejected.length + " oferta(s) descubierta(s) no superaron tu umbral de encaje."
-      )) + '</p>';
     }
-    var activeSess = (S.sessions || []).filter(function (s) { return s.status !== "cancelled"; }).slice(-3);
+    if (run && (run.needs_url || []).length) {
+      h += '<details style="margin-top:8px"><summary class="muted small">' + esc(txt(
+        run.needs_url.length + " matching opportunity(ies) need an original URL before Prepare & fill",
+        run.needs_url.length + " oferta(s) compatible(s) necesitan URL original antes de Preparar y rellenar"
+      )) + '</summary><ul style="margin:6px 0 0;padding-left:18px">' + run.needs_url.slice(0, 10).map(function (nu) {
+        return '<li class="muted small">' + esc((nu.company || "") + " · " + (nu.role || "")) + ' — ' + esc(nu.reason || "Needs URL") + '</li>';
+      }).join("") + '</ul></details>';
+    }
+    if (run && (run.rejected || []).length) {
+      h += '<details style="margin-top:8px"><summary class="muted small">' + esc(txt(
+        run.rejected.length + " discovered opportunity(ies) below fit threshold",
+        run.rejected.length + " oferta(s) descubierta(s) por debajo del umbral"
+      )) + '</summary><ul style="margin:6px 0 0;padding-left:18px">' + run.rejected.slice(0, 10).map(function (rj) {
+        return '<li class="muted small">' + esc((rj.company || "") + " · " + (rj.role || "")) + ' — ' + esc(rj.reason || "") +
+          (/^https?:\/\//.test(rj.url || "") ? ' <a href="' + esc(rj.url) + '" target="_blank" rel="noopener noreferrer">' + esc(txt("Open", "Abrir")) + '</a>' : '') + '</li>';
+      }).join("") + '</ul></details>';
+    }
+    var revIds = {};
+    (S.review || []).forEach(function (i) { if (i.status !== "submitted" && i.status !== "dismissed" && i.id) revIds[i.id] = true; });
+    var activeSess = (S.sessions || []).filter(function (s) {
+      if (s.status === "cancelled") return false;
+      if (s.status === "completed" && s.review_id && revIds[s.review_id]) return false;
+      return true;
+    }).slice(-3);
     if (activeSess.length) {
       h += '<div style="margin-top:12px"><h4>' + esc(txt("Preparation sessions", "Sesiones de preparación")) + '</h4><ul style="list-style:none;padding:0;margin:6px 0 0">' + activeSess.map(sessionCard).join("") + '</ul></div>';
     }
@@ -351,23 +467,23 @@
     var phaseKey = s.phase || s.status;
     var stCls = (s.status === "waiting_user" || phaseKey === "human_verification_required") ? "caution" : (s.status === "completed" ? "calm" : "");
     var stLabel = {
-      generating_cv: txt("Generating CV", "Generando CV"),
-      validating_docs: txt("Validating documents", "Validando documentos"),
+      generating_cv: txt("Preparing CV", "Preparando CV"),
+      validating_docs: txt("Preparing CV", "Preparando CV"),
       drafting_answers: txt("Preparing answers", "Preparando respuestas"),
-      connecting_browser: txt("Connecting browser", "Conectando navegador"),
-      inspecting_tabs: txt("Inspecting tabs", "Inspeccionando pestañas"),
-      locating_application_form: txt("Locating application form", "Localizando formulario"),
-      human_verification_required: txt("Human verification required", "Verificación humana requerida"),
-      waiting_browser: txt("Waiting for browser", "Esperando navegador"),
-      filling_form: txt("Filling form", "Rellenando formulario"),
+      connecting_browser: txt("Reconnecting to browser", "Conectando al navegador"),
+      inspecting_tabs: txt("Finding application form", "Buscando formulario"),
+      locating_application_form: txt("Finding application form", "Buscando formulario"),
+      human_verification_required: txt("Waiting for browser verification", "Esperando verificación en navegador"),
+      waiting_browser: txt("Reconnecting to browser", "Conectando al navegador"),
+      filling_form: txt("Filling application", "Rellenando candidatura"),
       verifying: txt("Verifying application", "Verificando candidatura"),
       running: txt("Preparing", "Preparando"),
-      waiting_user: txt("Needs your input", "Necesita tu respuesta"),
+      waiting_user: txt("Waiting for your information", "Esperando tu información"),
       ready_for_review: txt("Ready for review", "Lista para revisar"),
       completed: txt("Ready for review", "Lista para revisar"),
       cancelled: txt("Cancelled", "Cancelada"),
-      blocked: txt("Blocked", "Bloqueada"),
-      failed: txt("Needs attention", "Requiere atención")
+      blocked: txt("Unable to continue", "No se puede continuar"),
+      failed: txt("Unable to continue", "No se puede continuar")
     }[phaseKey] || String(phaseKey).replace(/_/g, " ");
     var meta = s.metadata || {};
     var docs = s.documents || {};
@@ -378,10 +494,7 @@
     var docLink = docs.pdf || docs.docx || meta.out_pdf || meta.out_docx || meta.cv || "";
     var ansLink = s.answers_file || meta.answers_file || "";
     var costTxt = (s.cost_usd && Number(s.cost_usd) > 0) ? ' · $' + Number(s.cost_usd).toFixed(3) : "";
-    var caps = s.capabilities || {};
-    var capList = ["workspace_rw", "browser_access", "session_resume"].filter(function (k) { return !!caps[k]; }).map(function (k) { return k.replace(/_rw|_access|_resume/g, ""); });
-    var capTxt = capList.length ? ' <span class="muted small">[' + esc(capList.join(", ")) + ']</span>' : "";
-    var h = '<li class="card"><div class="card-head"><h4>' + esc(meta.company || s.task_kind) + ' · ' + esc((s.agent_id || s.provider_id || "") + costTxt + tabTxt + resTxt) + capTxt + '</h4>' +
+    var h = '<li class="card"><div class="card-head"><h4>' + esc(meta.company || s.task_kind) + ' · ' + esc((s.agent_id || s.provider_id || "") + costTxt + tabTxt + resTxt) + '</h4>' +
       '<span class="tag ' + stCls + '">' + esc(stLabel) + '</span></div>';
     if (bc.mode && bc.mode !== "none") {
       var modeLbl = bc.mode === "claude_in_chrome" || bc.mode === "user_chrome_extension"
@@ -404,14 +517,18 @@
       h += '<div class="fd-actions"><button type="button" class="btn sm accent" data-act="eng-session-resume" data-id="' + esc(s.id) + '">' + esc(txt("I completed verification — Resume", "Ya completé la verificación — Reanudar")) + '</button> ' +
         '<button type="button" class="btn sm ghost" data-act="eng-session-cancel" data-id="' + esc(s.id) + '">' + esc(txt("Cancel", "Cancelar")) + '</button></div>';
     } else {
-      if (s.blocked_reason) h += '<p class="callout caution">' + esc(s.blocked_reason) + '</p>';
-      if (s.pending_question) {
+      if (s.blocked_reason) {
+        h += '<p class="callout caution">' + esc(s.blocked_reason) + '</p>';
+        h += '<div class="fd-actions"><button type="button" class="btn sm accent" data-act="eng-session-resume" data-id="' + esc(s.id) + '">' + esc(txt("Resume / Retry", "Reanudar / Reintentar")) + '</button> ' +
+          '<button type="button" class="btn sm ghost" data-act="eng-session-cancel" data-id="' + esc(s.id) + '">' + esc(txt("Cancel", "Cancelar")) + '</button></div>';
+      } else if (s.pending_question) {
         h += '<p class="callout info"><strong>' + esc(txt("Question", "Pregunta")) + ':</strong> ' + esc(s.pending_question) + '</p>';
         h += '<div class="fd-actions"><input type="text" id="engSessReply-' + esc(s.id) + '" placeholder="' + esc(txt("Your answer...", "Tu respuesta...")) + '" /> ' +
           '<button type="button" class="btn sm accent" data-act="eng-session-reply" data-id="' + esc(s.id) + '">' + esc(txt("Send reply", "Enviar respuesta")) + '</button> ' +
           '<button type="button" class="btn sm ghost" data-act="eng-session-cancel" data-id="' + esc(s.id) + '">' + esc(txt("Cancel", "Cancelar")) + '</button></div>';
       } else if (s.last_output) {
-        h += '<p class="muted small">' + esc(String(s.last_output).slice(0, 180)) + '</p>';
+        var cleanOut = String(s.last_output).replace(/VERIFIED_FORM_FILL:\s*\{[\s\S]*$/m, "").trim();
+        if (cleanOut) h += '<p class="muted small">' + esc(cleanOut.slice(0, 180)) + '</p>';
       }
     }
     return h + '</li>';
@@ -448,6 +565,7 @@
   window.HireframeEngine = {
     card: card, scheduleCard: scheduleCard, actionCentreCard: actionCentreCard,
     schedulerSummaryCard: schedulerSummaryCard, reviewQueueCard: reviewQueueCard,
-    handleAction: handleAction, reload: load, getReviewItems: getReviewItems, findReviewItem: findReviewItem
+    handleAction: handleAction, reload: load, getReviewItems: getReviewItems, findReviewItem: findReviewItem,
+    setProvider: setProvider, getProvider: getProvider
   };
 })();

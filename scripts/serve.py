@@ -1027,6 +1027,28 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send_json(404, {"ok": False, "error": "Nothing to resume."})
                 run_id = cand["id"]
             return self._engine_start(lambda: daily_engine.resume_run(data, run_id))
+        if rest == "engine/sources" and method == "GET":
+            import adaptive_discovery
+            st = daily_engine.engine_status(data)
+            return self.send_json(200, adaptive_discovery.evaluate_sources(data, last_run=st.get("last_run")))
+        if rest == "engine/adaptive-search" and method == "POST":
+            import adaptive_discovery
+            body = self.read_json() or {}
+            srv_url = f"http://127.0.0.1:{self.server.server_port}" if hasattr(self.server, "server_port") else ""
+            srv_tok = getattr(self.server, "token", "") or ""
+            privacy = str((hfcore.read_json_safe(Path(data) / "settings.json") or {}).get("privacy") or "cloud-ok") if hasattr(hfcore, "read_json_safe") else "cloud-ok"
+            res = adaptive_discovery.run_adaptive_search(
+                data,
+                action=str(body.get("action") or ""),
+                source_ids=body.get("source_ids") or [],
+                authorized=bool(body.get("authorized", False)),
+                provider=body.get("provider"),
+                privacy=privacy,
+                server_url=srv_url,
+                server_token=srv_tok,
+                jobs=body.get("jobs"),
+            )
+            return self.send_json(200 if res.get("ok") else 400, res)
         if rest.startswith("engine/runs/") and method == "GET":
             run = daily_engine.get_run(data, rest[len("engine/runs/"):])
             return self.send_json(200, daily_engine.summarize_run(run)) if run else self.send_json(404, {"error": "No such run"})
@@ -1126,8 +1148,12 @@ class Handler(BaseHTTPRequestHandler):
             sid = rest.split("/")[1]
             body = self.read_json() or {}
             try:
-                res = agent_sessions.reply_session(data, sid, str(body.get("reply") or ""))
-                return self.send_json(200, res)
+                sess = agent_sessions.get_session(data, sid)
+                if sess and sess.get("task_kind") == "full_application_prep":
+                    res = agent_workflows.reply_full_application_prep(data, sid, str(body.get("reply") or ""))
+                else:
+                    res = agent_sessions.reply_session(data, sid, str(body.get("reply") or ""))
+                return self.send_json(200 if res.get("ok") else 409, res)
             except LookupError as e:
                 return self.send_json(404, {"ok": False, "error": str(e)})
             except ValueError as e:

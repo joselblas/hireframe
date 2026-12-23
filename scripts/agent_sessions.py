@@ -100,12 +100,12 @@ def find_resumable_session(data_dir, company="", role="", url=""):
     return None
 
 
-def _default_runner(agent_id, prompt, workdir, repo_dir, resume_id="", model=None, enable_chrome=False, allowed_tools=None, extra_dirs=None, mcp_argv=None):
+def _default_runner(agent_id, prompt, workdir, repo_dir, resume_id="", model=None, enable_chrome=False, allowed_tools=None, extra_dirs=None, mcp_argv=None, timeout=240):
     return cli_agent_runner.run_agent_prompt(
         agent_id,
         prompt,
         mode="agent_execution",
-        timeout=240,
+        timeout=timeout or 240,
         model=model,
         workdir=workdir,
         repo_dir=repo_dir,
@@ -130,6 +130,7 @@ def start_session(
     preferred_provider="",
     mcp_server_url="",
     mcp_token="",
+    timeout=None,
 ):
     pref = str(preferred_provider or "").strip().lower()
     mcp_argv = []
@@ -214,7 +215,7 @@ def start_session(
 
     run_fn = runner or _default_runner
     if runner is None:
-        res = run_fn(agent_id, prompt, str(data_dir), str(hfcore.REPO), resume_id="", model=prov.get("model"), enable_chrome=enable_chrome, allowed_tools=allowed_tools, extra_dirs=extra_dirs_list, mcp_argv=mcp_argv)
+        res = run_fn(agent_id, prompt, str(data_dir), str(hfcore.REPO), resume_id="", model=prov.get("model"), enable_chrome=enable_chrome, allowed_tools=allowed_tools, extra_dirs=extra_dirs_list, mcp_argv=mcp_argv, timeout=timeout)
     else:
         res = run_fn(agent_id, prompt, str(data_dir), str(hfcore.REPO), resume_id="", model=prov.get("model"))
     return _apply_turn_result(data_dir, sid, res)
@@ -281,7 +282,7 @@ def _apply_turn_result(data_dir, sid, res):
                 sess["events"].append({"at": _now(), "event": "waiting_user", "question": q})
             else:
                 sess["status"] = "completed"
-                sess["phase"] = "ready_for_review"
+                sess["phase"] = "verifying_deliverables" if sess.get("task_kind") == "full_application_prep" else "ready_for_review"
                 sess["pending_question"] = ""
                 sess["blocked_reason"] = ""
                 sess["events"].append({"at": _now(), "event": "completed"})
@@ -290,7 +291,7 @@ def _apply_turn_result(data_dir, sid, res):
     return {"ok": sess["status"] != "failed", "session": sess}
 
 
-def reply_session(data_dir, sid, user_reply, runner=None, allow_resume_failed=False):
+def reply_session(data_dir, sid, user_reply, runner=None, allow_resume_failed=False, timeout=None):
     with hfcore.locked_file(_path(data_dir)):
         d = _load(data_dir)
         sess = next((i for i in d["sessions"] if i.get("id") == sid), None)
@@ -327,6 +328,7 @@ def reply_session(data_dir, sid, user_reply, runner=None, allow_resume_failed=Fa
             allowed_tools=sess.get("allowed_tools"),
             extra_dirs=sess.get("extra_dirs"),
             mcp_argv=sess.get("mcp_argv"),
+            timeout=timeout,
         )
     else:
         res = run_fn(sess["agent_id"], prompt, str(data_dir), str(hfcore.REPO), resume_id=resume_id, model=None)

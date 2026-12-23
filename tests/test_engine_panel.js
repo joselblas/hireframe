@@ -75,8 +75,9 @@ const item = { id: "rv-1", status: "ready_for_review", company: "Acme", role: "D
   });
   const ac = boot(statusWithUrl, [item]);
   ac.E.actionCentreCard(); await new Promise((r) => setImmediate(r)); await new Promise((r) => setImmediate(r));
+  ac.E.setProvider("codex");
   const acHtml = ac.E.actionCentreCard();
-  assert(acHtml.includes("Discovered &amp; worth applying") && acHtml.includes("engPrepProvider") && acHtml.includes("eng-prepare-opp") && acHtml.includes("Prepare &amp; fill"), "Dashboard actionCentreCard renders Prepare & fill and provider selector");
+  assert(acHtml.includes("Discovered &amp; worth applying") && acHtml.includes("engPrepProvider") && acHtml.includes('value="codex" selected') && acHtml.includes("eng-prepare-opp") && acHtml.includes("Prepare &amp; fill"), "Dashboard actionCentreCard renders Prepare & fill and persists provider");
   assert(acHtml.includes("Ready for your review") && acHtml.includes("eng-open-browser"), "Dashboard actionCentreCard renders Review and send");
   assert(ac.E.handleAction("eng-prepare-opp", { dataset: { idx: "0", company: "Acme", role: "Designer", url: "https://x.example/apply" } }));
   const prepCalls = ac.calls.filter((c) => c[0] === "opportunities/prepare-full-application");

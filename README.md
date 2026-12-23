@@ -4,9 +4,9 @@
 
 **A personal, AI-assisted job-search desktop application for macOS, Windows, and Linux — built around a local-first Recruitment Office, structured opportunity tracking, and transparent Web Intelligence.**
 
-Hireframe (`v0.18.2`) helps you run your entire job search from your own computer: discovering and verifying opportunities, tracking applications across a unified workspace, tailoring fact-checked CVs, preparing for interviews, and managing follow-ups. **You review every proposed change and press Submit yourself.**
+Hireframe (`v0.19.0`) helps you run your entire job search from your own computer: discovering and verifying opportunities, tracking applications across a unified workspace, tailoring fact-checked CVs, preparing for interviews, and managing follow-ups. **You review every proposed change and press Submit yourself.**
 
-[Release v0.18.2](https://github.com/joselblas/hireframe/releases/tag/v0.18.2) · [GitHub Pages](https://joselblas.github.io/hireframe/) · [Set up](https://joselblas.github.io/hireframe/setup/) · [Changelog](CHANGELOG.md) · [Español](README.es.md) · [Application Preparation](docs/application-preparation.md) · [Recruitment Office](docs/recruitment-office.md) · [Architecture](docs/architecture.md) · [Privacy](docs/privacy.md) · [Models](docs/models.md)
+[Release v0.19.0](https://github.com/joselblas/hireframe/releases/tag/v0.19.0) · [GitHub Pages](https://joselblas.github.io/hireframe/) · [Set up](https://joselblas.github.io/hireframe/setup/) · [Changelog](CHANGELOG.md) · [Español](README.es.md) · [Application Preparation](docs/application-preparation.md) · [Recruitment Office](docs/recruitment-office.md) · [Architecture](docs/architecture.md) · [Privacy](docs/privacy.md) · [Models](docs/models.md)
 
 ![Hireframe v0.9.0 Recruitment Office in Light Mode](docs/screenshots/v0.9.0/office-light.png)
 
@@ -14,9 +14,9 @@ Hireframe (`v0.18.2`) helps you run your entire job search from your own compute
 
 ---
 
-## What's new in v0.18.2
+## What's new in v0.19.0
 
-- **v0.18.2:** Dashboard discovery-to-application continuity with persistent `#engPrepProvider` selector, shared Hireframe Browser MCP Service (`Codex CLI` + `Claude Code` parity across separate CLI processes), silent background DOCX→PDF conversion (no Word/Pages GUI), and `human_verification_required` pause/resume.
+- **v0.19.0:** Adaptive multi-source job discovery (`scripts/adaptive_discovery.py`), browser-based discovery via Claude Code + Claude in Chrome with canonical LinkedIn URL extraction and `needs_url` readiness gating, explicit 60s discovery timeout budgets with partial-result persistence, uniform `never_apply` merging, and strict `ready_for_review` lifecycle invariants.
 - **v0.18.1:** Fixes real Claude in Chrome form filling from `Prepare & fill` (`ToolSearch` + full `Bash` in `allowed_tools`, parent-directory master CV discovery + `--add-dir`, `--chrome`/`allowed_tools` preserved on `--resume`, `review_queue` registration, and non-blocking `async: true` UI execution).
 - **v0.18.0:** Native end-to-end **Application Preparation** (`Prepare & fill` → `POST /api/opportunities/prepare-full-application`): capability-based provider routing, persistent interactive agent sessions (`--resume`, live phases, inline user replies, real cost tracking), master-preserving DOCX/PDF tailoring with strict validation, browser mode preference (`Use my browser` vs `Use Hireframe browser`), safe live-rediscovery rehydration, and strict human-in-control (`ready_for_review`, never clicks Submit). See [docs/application-preparation.md](docs/application-preparation.md).
 - **v0.17.0:** End-to-end application workflow, Dashboard action centre, responsive 4K/1080p/laptop layout, mailbox discovery, and simplified AI setup.

@@ -3246,7 +3246,8 @@
       if (!frow || !furl) { toast(state.lang === "es" ? "Esta oferta no tiene URL de candidatura." : "This opportunity has no application URL."); return; }
       toast(state.lang === "es" ? "Preparando CV, respuestas y formulario..." : "Preparing tailored CV, answers, and form...");
       var provEl = document.getElementById("engPrepProvider");
-      var selProv = provEl ? provEl.value : "";
+      var selProv = provEl ? provEl.value : (window.HireframeEngine && window.HireframeEngine.getProvider ? window.HireframeEngine.getProvider() : "");
+      if (window.HireframeEngine && window.HireframeEngine.setProvider) window.HireframeEngine.setProvider(selProv);
       srvApi("opportunities/prepare-full-application", {
         method: "POST",
         headers: { "Content-Type": "application/json" },

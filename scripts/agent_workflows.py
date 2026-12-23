@@ -21,6 +21,13 @@ import workspace_discovery
 
 def _find_master_cv(data_dir, job_text=""):
     data_dir = Path(data_dir)
+    prof = hfcore.load_yaml(data_dir / "profile.yml") if (data_dir / "profile.yml").is_file() else {}
+    if isinstance(prof, dict) and prof.get("master_cv"):
+        mp = Path(str(prof["master_cv"])).expanduser()
+        if not mp.is_absolute():
+            mp = (data_dir / mp).resolve()
+        if mp.is_file() and mp.suffix.lower() == ".docx":
+            return mp
     cv_dir = data_dir / "cv"
     if (cv_dir / "master-cv.docx").is_file():
         return cv_dir / "master-cv.docx"
@@ -205,8 +212,12 @@ def _finalize_full_prep_turn(
         agent_sessions.update_session(data_dir, sess["id"], status="failed", phase="blocked", blocked_reason="Tailored DOCX missing or invalid.")
         return {"ok": False, "phase": "blocked", "error": "Tailored DOCX missing or invalid.", "resumed": resumed, "session": agent_sessions.get_session(data_dir, sess["id"])}
     if not pdf_rel or cv_generator.validate_pdf(out_pdf):
-        agent_sessions.update_session(data_dir, sess["id"], status="failed", phase="blocked", blocked_reason="Tailored PDF missing or invalid (0 bytes or truncated).")
-        return {"ok": False, "phase": "blocked", "error": "Tailored PDF missing or invalid (0 bytes or truncated).", "resumed": resumed, "session": agent_sessions.get_session(data_dir, sess["id"])}
+        reason = "Tailored DOCX is saved, but PDF conversion could not finish in the background."
+        agent_sessions.update_session(
+            data_dir, sess["id"], status="failed", phase="blocked", blocked_reason=reason,
+            documents={"docx": docx_rel, "pdf": "", "pdf_valid": False},
+        )
+        return {"ok": False, "phase": "blocked", "error": reason, "docx_path": docx_rel, "resumed": resumed, "session": agent_sessions.get_session(data_dir, sess["id"])}
 
     verification = {}
     for line in last_out.splitlines():
@@ -248,6 +259,10 @@ def _finalize_full_prep_turn(
         "cv_docx": docx_rel,
         "answers_file": ans_rel,
         "provenance": prov_rel,
+        "pdf_valid": True,
+        "verified": bool(verification.get("browser_connected")),
+        "browser_mode": bc.get("mode") or "",
+        "form_tab_id": bc.get("form_tab_id"),
         "stage": "filled",
         "form_fields_seen": max(len(filled_list), 1),
         "filled": [{"field": f, "source": "agent_verified"} for f in filled_list],
@@ -257,6 +272,11 @@ def _finalize_full_prep_turn(
         "provider_id": sess.get("provider_id"),
         "agent_id": sess.get("agent_id"),
     }, run_id=sess["id"])
+    rev_id = (rev_item or {}).get("id", "")
+    if not rev_id or not review_queue.get(data_dir, rev_id):
+        reason = "Review queue persistence failed; deliverables not confirmed."
+        agent_sessions.update_session(data_dir, sess["id"], status="failed", phase="blocked", blocked_reason=reason)
+        return {"ok": False, "phase": "blocked", "error": reason, "resumed": resumed, "session": agent_sessions.get_session(data_dir, sess["id"])}
     updated = agent_sessions.update_session(
         data_dir, sess["id"], phase="ready_for_review",
         documents={"docx": docx_rel, "pdf": pdf_rel, "provenance": prov_rel},
@@ -369,7 +389,7 @@ def run_full_application_prep(
         + f"   - If Chrome/browser is not connected, output `CHROME_BLOCKED: <reason>` and STOP.\n"
         f"   - If Cloudflare ('Verify you are human'), CAPTCHA, or login blocks access, STOP immediately (no retry loops, no bypass, no switching browsers) and output `HUMAN_VERIFICATION_REQUIRED: {{\"tab_id\": <tabId>, \"url\": \"<url>\", \"reason\": \"<what user must complete>\"}}`.\n"
         + fill_step
-        + f"5. NEVER click Submit. NEVER touch tracker.csv. Only output `QUESTION: ...` if personal undocumented data or a real decision is required.\n"
+        + f"5. NEVER click Submit. NEVER touch tracker.csv. Check career-context.md, profile.yml, and the master CV thoroughly before asking; only output `QUESTION: ...` if genuinely missing undocumented data or a real decision is required.\n"
         f"6. End with a single-line JSON summary: `VERIFIED_FORM_FILL: {{\"browser_connected\": true, \"listing_tab_id\": <id_or_null>, \"form_tab_id\": <id>, \"form_url\": \"<url>\", \"fields_filled\": [\"...\"], \"answers_filled\": [\"...\"], \"cv_uploaded\": \"<filename>\", \"submit_clicked\": false}}`"
     )
 
@@ -380,6 +400,11 @@ def run_full_application_prep(
         required_capabilities=("workspace_rw", "file_generation", "browser_access", "interactive"),
         metadata={
             "company": company, "role": role, "url": url,
+            "job_text": job_text[:4000],
+            "master_cv_path": str(master),
+            "master_sha256": master_sha,
+            "stamp": stamp,
+            "slug": slug,
             "out_docx": str(out_docx.relative_to(data_dir)),
             "out_pdf": str(out_pdf.relative_to(data_dir)),
             "answers_file": str(answers_file.relative_to(data_dir)),
@@ -400,4 +425,35 @@ def run_full_application_prep(
     return _finalize_full_prep_turn(
         data_dir, res["session"], master, master_sha, out_docx, out_pdf, answers_file,
         company, role, url, job_text, stamp, slug, resumed=False,
+    )
+
+
+def reply_full_application_prep(data_dir, sid, user_reply, runner=None):
+    """Resume a full_application_prep session and enforce all deliverable/review_queue invariants."""
+    data_dir = Path(data_dir)
+    res = agent_sessions.reply_session(data_dir, sid, user_reply, runner=runner, allow_resume_failed=True)
+    sess = res.get("session") or {}
+    if not res.get("ok"):
+        return {"ok": False, "phase": "blocked", "error": res.get("error") or "Agent session reply failed", "resumed": True, "session": sess}
+    meta = sess.get("metadata") or {}
+    company = str(meta.get("company") or "Company")
+    role = str(meta.get("role") or "Role")
+    url = str(meta.get("url") or "")
+    job_text = str(meta.get("job_text") or "")
+    stamp = str(meta.get("stamp") or date.today().isoformat())
+    slug = str(meta.get("slug") or ("%s-%s-%s" % (cv_generator._slug(company), cv_generator._slug(role), stamp)))
+    master = Path(meta["master_cv_path"]) if meta.get("master_cv_path") else _find_master_cv(data_dir, job_text=job_text)
+    if not master or not master.is_file():
+        reason = "Missing master CV (.docx) during session finalization."
+        agent_sessions.update_session(data_dir, sid, status="failed", phase="blocked", blocked_reason=reason)
+        return {"ok": False, "phase": "blocked", "error": reason, "resumed": True, "session": agent_sessions.get_session(data_dir, sid)}
+    master_sha = str(meta.get("master_sha256") or cv_generator.sha256_file(master))
+    if cv_generator.sha256_file(master) != master_sha:
+        raise RuntimeError("Master CV integrity check failed: master file was modified by agent.")
+    out_docx = data_dir / (meta.get("out_docx") or ("cv/%s-tailored.docx" % slug))
+    out_pdf = data_dir / (meta.get("out_pdf") or ("cv/%s-tailored.pdf" % slug))
+    answers_file = data_dir / (meta.get("answers_file") or ("cv/answers-%s.md" % slug))
+    return _finalize_full_prep_turn(
+        data_dir, sess, master, master_sha, out_docx, out_pdf, answers_file,
+        company, role, url, job_text, stamp, slug, resumed=True,
     )

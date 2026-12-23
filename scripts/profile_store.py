@@ -286,6 +286,18 @@ def _update_career_context(existing, payload):
     return text.rstrip() + "\n"
 
 
+def merge_never_apply(existing, extra):
+    """Merge never_apply lists case-insensitively while preserving existing entries."""
+    out, seen = [], set()
+    for item in (_parse_list(existing) + _parse_list(extra)):
+        clean = str(item or "").strip()
+        key = clean.lower()
+        if clean and key not in seen:
+            seen.add(key)
+            out.append(clean)
+    return out
+
+
 def load_profile(data_dir):
     data_dir = Path(data_dir)
     prof = hfcore.load_yaml(data_dir / "profile.yml") or {}
@@ -326,7 +338,7 @@ def load_profile(data_dir):
         "languages": langs,
         "seniority_band": _parse_list(prof.get("seniority_band")),
         "apply_threshold": float(prof.get("apply_threshold") or 4.0),
-        "never_apply": _parse_list(prof.get("never_apply")),
+        "never_apply": merge_never_apply(prof.get("never_apply"), (prof.get("gates") or {}).get("never_apply") if isinstance(prof.get("gates"), dict) else []),
         "extraction_meta": basics["extraction_meta"],
         "fingerprints": {
             "profile.yml": hfcore.file_fingerprint(data_dir / "profile.yml"),

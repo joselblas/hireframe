@@ -1013,10 +1013,12 @@ def summarize_run(run_obj):
                 "error": (stages.get(n) or {}).get("error") or ""} for n in STAGES}},
         "funnel": _funnel(run_obj),
         "sources": a.get("sources_checked") or [],
+        "sources_checked": a.get("sources_checked") or [],
         "shortlist": [{"company": j.get("company"), "role": j.get("role"), "score": j.get("score"), "url": j.get("url"),
                        "source": j.get("source"), "gate_result": j.get("gate_result"),
                        "evidence": (j.get("assessment") or {}).get("match") or ""} for j in (a.get("qualified_jobs") or [])],
         "rejected": a.get("rejected") or [],
+        "needs_url": a.get("needs_url") or [],
         "cvs": [{"company": c.get("company"), "role": c.get("role"), "ok": bool(c.get("ok")),
                  "path": c.get("docx_path") or c.get("md_path") or "", "pdf": c.get("pdf_path") or "",
                  "error": c.get("error") or "; ".join(c.get("fact_errors") or [])} for c in (a.get("generated_cvs") or [])],
@@ -1025,6 +1027,30 @@ def summarize_run(run_obj):
         "resumable": run_obj.get("status") in ("interrupted", "failed"),
         "resumed": run_obj.get("resumed") or [],
     }
+
+
+def merge_adaptive_results(data_dir, ingested, source_report):
+    """Merge adaptive discovery results into the latest run so Dashboard reflects them immediately."""
+    data_dir = Path(data_dir)
+    runs = list_runs(data_dir, limit=1)
+    if not runs:
+        return None
+    run_obj = runs[0]
+    a = run_obj.setdefault("artifacts", {})
+    checked = [s for s in (a.get("sources_checked") or []) if (s.get("name") or "").lower() != (source_report.get("name") or "").lower()]
+    checked.append(source_report)
+    a["sources_checked"] = checked
+    q = list(a.get("qualified_jobs") or [])
+    q.extend(ingested.get("shortlist") or [])
+    a["qualified_jobs"] = q
+    rej = list(a.get("rejected") or [])
+    rej.extend(ingested.get("rejected") or [])
+    a["rejected"] = rej
+    nu = list(a.get("needs_url") or [])
+    nu.extend(ingested.get("needs_url") or [])
+    a["needs_url"] = nu
+    _save_run(data_dir, run_obj)
+    return run_obj
 
 
 def engine_status(data_dir, next_run=None, history=10):
@@ -1042,10 +1068,17 @@ def engine_status(data_dir, next_run=None, history=10):
     last = next((r for r in runs if r.get("status") in ("completed", "failed", "interrupted")), None)
     resumable = latest_resumable(data_dir)
     state = "running" if busy else ("needs_attention" if resumable else "idle")
+    last_sum = summarize_run(last)
+    try:
+        import adaptive_discovery
+        adaptive = adaptive_discovery.build_adaptive_plan(data_dir, last_sum)
+    except Exception:
+        adaptive = {"coverage": "empty", "summary": "", "summary_es": "", "sources": [], "actions": []}
     return {
         "state": state,
         "current": summarize_run(live),
-        "last_run": summarize_run(last),
+        "last_run": last_sum,
+        "adaptive": adaptive,
         "resumable_run_id": resumable["id"] if resumable else "",
         "next_run": next_run or "",
         "history": [{"id": r["id"], "trigger": r.get("trigger"), "status": r.get("status"), "outcome": r.get("outcome") or r.get("status"),
