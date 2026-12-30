@@ -37,6 +37,7 @@ from urllib.parse import urljoin
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import hfcore  # noqa: E402
 import llm  # noqa: E402
+import source_finder  # noqa: E402
 import web_intel  # noqa: E402
 
 UA = {"User-Agent": "hireframe/1.0 (personal job search; +https://github.com/joselblas/hireframe)"}
@@ -125,6 +126,17 @@ def fetch_source(src):
                 continue
             out.append(dict(company=x.get("company", ""), role=x.get("position", ""), url=x.get("url", ""),
                             location=x.get("location", ""), text=text_of(x.get("description", "")), remote_flag=True))
+    elif kind == "jobicy":
+        j = json.loads(get("https://jobicy.com/api/jobs?count=50&" + target))
+        for x in j.get("jobs") or []:
+            pay = " Salary: %s-%s %s." % (x.get("salaryMin"), x.get("salaryMax"), x.get("salaryCurrency") or "") if x.get("salaryMin") else ""
+            out.append(dict(company=x.get("companyName", ""), role=html.unescape(x.get("jobTitle", "")), url=x.get("url", ""),
+                            location=re.sub(r"\s+", " ", x.get("jobGeo", "")), text=text_of(x.get("jobDescription", "")) + pay, remote_flag=True))
+    elif kind == "arbeitnow":
+        j = json.loads(get("https://www.arbeitnow.com/api/job-board-api"))
+        for x in j.get("data") or []:
+            out.append(dict(company=x.get("company_name", ""), role=x.get("title", ""), url=x.get("url", ""),
+                            location=x.get("location", ""), text=text_of(html.unescape(x.get("description", ""))), remote_flag=bool(x.get("remote"))))
     elif kind == "rss":
         body = get(target)
         head = body[:400].lstrip().lower()
@@ -139,7 +151,14 @@ def fetch_source(src):
             comp = name
             if ":" in title and name.lower().startswith(("we work remotely", "wwr", "rss")):
                 comp, title = [s.strip() for s in title.split(":", 1)]
-            out.append(dict(company=comp, role=title, url=f.get("link", ""), location=f.get("region", ""),
+            comp = (f.get("companyName") or f.get("company") or "").strip() or comp
+            place = f.get("region") or f.get("locationRestriction") or f.get("location") or ""
+            if "tecnoempleo.com" in target:  # company and province only exist inside the description there
+                labels = dict(re.findall(r"<b>\s*([^<:]+):?\s*</b>\s*:?\s*([^<]+)", html.unescape(f.get("description", ""))))
+                comp = html.unescape(labels.get("Empresa", "")).strip() or comp
+                place = html.unescape(labels.get("Provincia", "")).strip() or "Spain"
+                place += "" if "spain" in place.lower() else ", Spain"
+            out.append(dict(company=comp, role=title, url=f.get("link", ""), location=place,
                             text=text_of(f.get("description") or f.get("summary") or f.get("content", "")), remote_flag=None))
     elif kind == "mail-alerts":
         import alerts
@@ -227,6 +246,9 @@ def fetch_dream_company(dream_row, errors=None):
 
 
 # ---------- gates ----------
+TITLE_EXCLUDE = ["engineer", "developer", "intern", "internship", "junior", "graphic designer", "interior"]
+
+
 def words(v):
     if isinstance(v, (list, tuple)):
         return [str(x) for x in v if x]
@@ -241,16 +263,19 @@ def gate(job, prof):
         if hfcore.norm(c) and hfcore.norm(c) == company:
             return "fail: never apply list"
     scout = prof.get("scout") or {}
+    roles = words(prof.get("target_roles"))
     inc = [hfcore.norm(x) for x in words(scout.get("title_include"))]
+    by_role = not inc and bool(roles)
     if not inc:
-        for r in words(prof.get("target_roles")):
+        for r in roles:
             n = hfcore.norm(r)
             inc.append(n)
             inc.extend(w for w in n.split() if w in ("designer", "ux", "ui", "product", "design"))
-    exc = [hfcore.norm(x) for x in words(scout.get("title_exclude")) or ["engineer", "developer", "intern", "internship", "junior", "graphic designer", "interior"]]
-    if any(e and e in title for e in exc):
+    # Defaults never exclude a word the person is looking for, and design exclusions only apply to design searches.
+    exc = [hfcore.norm(x) for x in words(scout.get("title_exclude")) or source_finder.excluded_words(roles, TITLE_EXCLUDE)]
+    if any(e and re.search(r"(?<![a-z])%s" % re.escape(e) if e in ("intern", "interior") else re.escape(e), title) for e in exc if not (e == "intern" and "internal" in title)):
         return "fail: title outside your targets"
-    if inc and not any(i and i in title for i in inc):
+    if inc and not any(i and i in title for i in inc) and not (by_role and source_finder.title_matches(job["role"], roles)):
         return "fail: title outside your targets"
 
     mode = str(prof.get("work_mode") or "remote_only")
@@ -270,8 +295,14 @@ def gate(job, prof):
     blob = loc + " " + body[:6000]
     hit_bad = next((w for w in NOT_ELIGIBLE if w in blob), None)
     hit_ok = next((e for e in eligible if e and re.search(r"\b%s\b" % re.escape(e), blob)), None)
+    home = source_finder.country_of(geo.get("based_in"), " ".join(eligible))
+    covers = bool(home and home["europe"] and re.search(r"\b(europe|emea|eu)\b", loc))  # wide enough to include a European country
     if hit_bad and not hit_ok:
         return "fail: region (%r)" % hit_bad
+    if not hit_ok and not covers and eligible and home and not any(w in loc for w in WORLD):
+        other = source_finder.country_of(loc)
+        if other and other["geo"] != home["geo"]:
+            return "fail: region (location: %s)" % (job.get("location") or "")[:40]
     if not hit_ok and not any(w in loc for w in WORLD):
         if geo.get("need_explicit_country_list", True):
             return "unclear: your region is not named (location: %s)" % (job.get("location") or "none given")
@@ -279,6 +310,8 @@ def gate(job, prof):
     mine = {hfcore.norm(l.get("lang") if isinstance(l, dict) else l) for l in (prof.get("languages") or [])}
     for m in re.finditer(r"(fluent|fluency|native|proficien\w*|c1|c2|business[- ]level|excellent)\W+(?:\w+\W+){0,4}?(%s)\b" % "|".join(OTHER_LANGS), body):
         lang = OTHER_LANGS[m.group(2)]
+        if not mine:
+            return "unclear: asks for %s and your languages are not set" % lang
         if hfcore.norm(lang) not in mine and not any(hfcore.norm(lang) in x for x in mine):
             return "fail: language (%r)" % m.group(0)[:60]
     return "pass"
@@ -305,8 +338,21 @@ def in_facts(w, facts_low):
     return any(x in facts_low for x in SAME.get(w, []))
 
 
-def rough_score(job, facts_low):
+def own_skills(facts, roles):
+    """The person's confirmed skills, used instead of the built-in design vocabulary for any other kind of work."""
+    fams = source_finder.families_for(roles)
+    if not fams or any(f["id"] == "design" for f in fams):
+        return None
+    import profile_store
+    return [s.lower() for s in profile_store._extract_basics(facts)["skills"] if 1 < len(s) <= 40]
+
+
+def rough_score(job, facts_low, own=None):
     body = (job["role"] + " " + job.get("text", "")).lower()
+    if own is not None:
+        have = [w for w in own if re.search(r"(?<!\w)%s(?!\w)" % re.escape(w), body)]
+        gap = "" if have else "none of your listed skills are named in the text"
+        return round(min(4.0, 2.5 + 0.4 * len(have)), 1), ", ".join(have[:4]), gap, []
     asked = [w for w in SKILL_WORDS if re.search(r"\b%s\b" % re.escape(w), body)]
     if "design systems" in asked and "design system" in asked:
         asked.remove("design system")
@@ -318,8 +364,8 @@ def rough_score(job, facts_low):
     return round(min(4.0, s), 1), ", ".join(have[:4]), ("missing: " + ", ".join(miss[:3])) if miss else "", miss
 
 
-def score(job, facts, cfg, use_model, data_dir=None, meta_out=None):
-    rs, rm, rg, rmiss = rough_score(job, facts.lower())
+def score(job, facts, cfg, use_model, data_dir=None, meta_out=None, own=None):
+    rs, rm, rg, rmiss = rough_score(job, facts.lower(), own)
     if use_model and facts:
         if rs < 2.2 and not job.get("dream"):
             return rs, "rough-prefilter", rm, rg, rmiss
@@ -451,6 +497,7 @@ def run(data, cfg, dry=False, max_score=40):
     watched_dreams = [d for d in dreams if str(d.get("watch_feed") or "").strip().lower() in ("1", "true", "yes")]
     if not enabled_sources and not watched_dreams:
         return {"error": "no sources", "new": 0, "candidates": []}
+    own = own_skills(facts, words(prof.get("target_roles")))
 
     tracker_p = data / "tracker.csv"
     rows = hfcore.read_csv(tracker_p)
@@ -522,7 +569,7 @@ def run(data, cfg, dry=False, max_score=40):
                 st["passed"] += 1
                 if len(cands) < max_score:
                     s_meta = {}
-                    s, who, m, gap, miss = score(job, facts, cfg, use_model, data_dir=data, meta_out=s_meta)
+                    s, who, m, gap, miss = score(job, facts, cfg, use_model, data_dir=data, meta_out=s_meta, own=own)
                     row["score"] = s
                     row["notes"] = ("%s; score %s; %s" % ("dream watch suggestion" if is_dream_watch else "auto scout", who, gap)).strip("; ")
                     ai_meta = {

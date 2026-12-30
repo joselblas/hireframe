@@ -405,7 +405,28 @@ def _parse_hooks(data_dir):
 
 
 def _try_ai(data_dir, prompt, system="", provider_id=None, workflow="job_analysis"):
-    """Attempt AI enrichment via provider_id or router; returns (text, meta) or (None, reason)."""
+    """Attempt AI enrichment; returns (text, meta) or (None, reason).
+
+    When the routed provider fails, the next provider that already works is tried (free or included only).
+    A provider the caller named explicitly is never replaced."""
+    tried = {}
+    text, meta = _try_ai_once(data_dir, prompt, system, provider_id, workflow, tried)
+    if text is not None or provider_id or not tried.get("id"):
+        return text, meta
+    import ai_switch
+    import automation
+    cfg = hfcore.settings(data_dir, hfcore.read_config())
+    auto = automation.load_automation(data_dir)
+    for alt in ai_switch.alternatives(data_dir, tried["id"], (cfg.get("PRIVACY") or "local-only").strip().lower(), bool(auto.get("cli_agent_execution_enabled"))):
+        t2, m2 = _try_ai_once(data_dir, prompt, system, alt["id"], workflow, {})
+        if t2 is not None:
+            m2 = dict(m2, fallback_from=tried.get("name") or tried["id"])
+            hfcore.log(data_dir, "router", "AI fallback", "%s failed, %s answered" % (m2["fallback_from"], m2.get("provider") or alt["id"]))
+            return t2, m2
+    return text, meta
+
+
+def _try_ai_once(data_dir, prompt, system="", provider_id=None, workflow="job_analysis", tried=None):
     if provider_id == "deterministic":
         return None, "Deterministic local mode."
     cfg = hfcore.settings(data_dir, hfcore.read_config())
@@ -447,6 +468,8 @@ def _try_ai(data_dir, prompt, system="", provider_id=None, workflow="job_analysi
 
     if not prov:
         return None, decision.get("reason") or "Running in deterministic local mode."
+    if tried is not None:
+        tried.update(id=prov.get("id"), name=prov.get("name"))
 
     if prov.get("type") == "cli_agent":
         if not auto.get("cli_agent_execution_enabled", False):

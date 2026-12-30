@@ -21,7 +21,7 @@ import web_intel
 
 PUBLIC_SOURCE_TYPES = {
     "rss", "greenhouse", "lever", "ashby", "remotive", "remoteok",
-    "jsonld", "workable", "smartrecruiters", "recruitee", "mail-alerts",
+    "jsonld", "workable", "smartrecruiters", "recruitee", "mail-alerts", "jobicy", "arbeitnow",
 }
 BROWSER_SOURCE_TYPES = {"browser"}
 BROWSER_DISCOVERY_TIMEOUTS = {
@@ -38,9 +38,9 @@ def _source_id(src, idx):
 
 
 def _contextual_linkedin_url(prof):
-    roles = prof.get("roles") or []
+    roles = prof.get("target_roles") or prof.get("roles") or []
     kw = quote_plus(str(roles[0]) if roles else "product designer")
-    remote_val = prof.get("remote_only") if prof.get("remote_only") is not None else prof.get("remote")
+    remote_val = prof.get("work_mode") or (prof.get("remote_only") if prof.get("remote_only") is not None else prof.get("remote"))
     remote_q = "&f_WT=2" if (remote_val is True or str(remote_val or "").lower() in ("yes", "true", "only", "remote_only")) else ""
     return "https://www.linkedin.com/jobs/search/?keywords=%s%s&f_TPR=r604800" % (kw, remote_q)
 

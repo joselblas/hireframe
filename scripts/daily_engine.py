@@ -402,7 +402,7 @@ def _stage_cv_generation(data_dir, run_obj, opts):
                     data_dir, j, master_cv_path=docx_master,
                     runner=opts.get("agent_runner"),
                     registry_override=opts.get("registry_override"),
-                    privacy=opts.get("privacy") or "cloud-ok",
+                    privacy=opts.get("privacy") or hfcore.settings(data_dir, hfcore.read_config()).get("PRIVACY", "local-only"),
                 )
             if not res.get("ok"):
                 run_obj.setdefault("warnings", []).append("%s · %s: %s" % (j.get("company") or "", j.get("role") or "", res.get("error") or "Agent CV tailoring failed"))
@@ -453,7 +453,7 @@ def _stage_form_preparation(data_dir, run_obj, opts):
                     cv_path=it.get("cv") or "",
                     runner=opts.get("agent_runner"),
                     registry_override=opts.get("registry_override"),
-                    privacy=opts.get("privacy") or "cloud-ok",
+                    privacy=opts.get("privacy") or hfcore.settings(data_dir, hfcore.read_config()).get("PRIVACY", "local-only"),
                 )
     return res["message"]
 

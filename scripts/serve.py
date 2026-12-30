@@ -52,6 +52,9 @@ import browser_service  # noqa: E402
 import cache_store  # noqa: E402
 import chatpack  # noqa: E402
 import cli_agent_runner  # noqa: E402
+import concierge  # noqa: E402
+import cv_import  # noqa: E402
+import ai_switch  # noqa: E402
 import daily_engine  # noqa: E402
 import free_starter  # noqa: E402
 import notifier  # noqa: E402
@@ -1036,7 +1039,7 @@ class Handler(BaseHTTPRequestHandler):
             body = self.read_json() or {}
             srv_url = f"http://127.0.0.1:{self.server.server_port}" if hasattr(self.server, "server_port") else ""
             srv_tok = getattr(self.server, "token", "") or ""
-            privacy = str((hfcore.read_json_safe(Path(data) / "settings.json") or {}).get("privacy") or "cloud-ok") if hasattr(hfcore, "read_json_safe") else "cloud-ok"
+            privacy = hfcore.settings(data, hfcore.read_config()).get("PRIVACY", "local-only")
             res = adaptive_discovery.run_adaptive_search(
                 data,
                 action=str(body.get("action") or ""),
@@ -1546,6 +1549,72 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(200, free_starter.estimate(data))
         return None
 
+    def nora_api(self, method, rest):
+        """The Home conversation: messages, CV and portfolio import, confirmations and the AI switch."""
+        data = self.data_dir
+        q = parse_qs(urlsplit(self.path).query)
+        lang = "es" if (q.get("lang") or [""])[0] == "es" else "en"
+        if method == "GET":
+            if rest == "nora/home":
+                return self.send_json(200, concierge.home(data, lang))
+            if rest == "nora/ai":
+                return self.send_json(200, ai_switch.status(data))
+            return self.send(404, "Not found")
+        if method != "POST":
+            return self.send(405, "Method not allowed")
+        try:
+            if rest == "nora/cv":  # the file itself, not JSON: a designer's PDF is often over 5 MB
+                try:
+                    length = int(self.headers.get("Content-Length") or "-1")
+                except ValueError:
+                    length = -1
+                if length < 0 or length > cv_import.MAX_FILE:
+                    self.close_connection = True
+                    return self.send_json(413, {"ok": False, "error": "That file is over 15 MB. Export a lighter version of your CV."})
+                name = unquote(self.headers.get("X-File-Name") or "cv.pdf").replace("\\", "/").split("/")[-1][:120]
+                draft = cv_import.stage(data, name, self.rfile.read(length))
+                turns = concierge.append(data, concierge.turn("you", name, card={"type": "file", "name": name}), concierge.cv_turn(draft, lang))
+                return self.send_json(200, {"ok": True, "turns": turns})
+            body = self.read_json()
+            if not isinstance(body, dict):
+                return self.send(400, "Bad body")
+            if rest == "nora/say":
+                msg = str(body.get("message") or "").strip()
+                if not msg:
+                    return self.send_json(400, {"ok": False, "error": "Write something first."})
+                return self.send_json(200, concierge.handle(data, msg[:60000], lang, auto_execute=body.get("auto_execute", True) is not False,
+                                                             pick=body.get("pick") if isinstance(body.get("pick"), dict) else None))
+            if rest == "nora/confirm-profile":
+                t, res = concierge.confirm_profile(data, body.get("fields") if isinstance(body.get("fields"), dict) else {}, lang)
+                self._update_settings_json(lambda s: s.__setitem__("onboarding_completed", True))
+                concierge.append(data, t)
+                return self.send_json(200, {"ok": True, "turns": [t], "feeds": res["sources"]["feeds"]})
+            if rest == "nora/prefs":
+                t = concierge.save_prefs(data, body.get("changes") if isinstance(body.get("changes"), dict) else {}, lang)
+                concierge.append(data, t)
+                return self.send_json(200, {"ok": True, "turns": [t]})
+            if rest == "nora/portfolio":
+                t = concierge.save_portfolio(data, str(body.get("url") or ""), body.get("projects") if isinstance(body.get("projects"), list) else [], lang)
+                concierge.append(data, t)
+                return self.send_json(200, {"ok": True, "turns": [t]})
+            if rest == "nora/dismiss":
+                kind = str(body.get("card") or "")
+                if kind == "profile":
+                    cv_import.discard(data)
+                concierge.close_card(data, kind, "dismissed")
+                return self.send_json(200, {"ok": True})
+            if rest == "nora/new":
+                concierge.reset(data)
+                return self.send_json(200, {"ok": True})
+            if rest == "nora/ai":
+                res = ai_switch.choose(data, body.get("choice"), allow_cloud=body.get("allow_cloud") is True, allow_paid=body.get("allow_paid") is True)
+                return self.send_json(200, res)
+        except cv_import.ImportProblem as e:
+            return self.send_json(422, {"ok": False, "error": str(e)})
+        except hfcore.ConflictError as e:
+            return self.send_json(409, {"ok": False, "error": str(e)})
+        return self.send(404, "Not found")
+
     def _engine_start(self, fn):
         """Run the engine on a background thread; answer at once so the dashboard can poll progress."""
         data = self.data_dir
@@ -1563,6 +1632,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def api(self, method, rest):
         head = method == "HEAD"
+        if rest.startswith("nora/"):
+            return self.nora_api(method, rest)
         if rest.startswith(("provider-setup/", "free-starter", "usage/plan", "usage/quota", "remote-ai/")):
             res = self.provider_setup_api(method, rest)
             if res is not None:
@@ -1654,6 +1725,8 @@ def main():
     if not data.is_dir():
         if args.ensure_data:
             data.mkdir(parents=True, exist_ok=True)
+            # A desktop install lands here without the installer: create the same starter files.
+            hireframe.setup_private(data, hfcore.read_config())
         else:
             print("Your folder does not exist: %s" % data)
             print("Run ./install.sh first, or pass --data with the folder that holds tracker.csv.")

@@ -270,23 +270,12 @@ def _submit_requested(message):
     return _has(plain, tokens, "submit")
 
 
-def default_ask(data_dir, system, user, cfg, privacy):
-    """Route through the Smart Router. Returns (text, provider_name, info) or (None, "", reason).
-    Honours automation level (no AI at level 1), privacy, routing policy and budgets; CLI agents only
-    when the user enabled them. Never selects a paid provider by itself."""
+def _ask_provider(data_dir, system, user, cfg, prov, mode):
+    """One request to one provider. Returns (text, name, "") or (None, name, reason)."""
     import cli_agent_runner
     import llm
-    import router
     import usage
-    auto = automation.load_automation(data_dir)
-    lpol = automation.get_level_policy(auto)
-    if not lpol["allow_ai"]:
-        return None, "", "Level 1 (Manual): no AI interpretation."
-    allow_cli = bool(lpol["allow_cli"] and auto.get("cli_agent_execution_enabled", False))
-    r = router.route_task("reception_interpretation", privacy=privacy, allow_cli_agents=allow_cli,
-                          trigger_source="user", data_dir=data_dir)
-    prov = r.get("provider")
-    if r.get("mode") == "model" and prov:
+    if mode == "model":
         try:
             raw, u = llm.ask_with_usage(user, system=system, cfg=cfg, max_tokens=700, timeout=30, json_mode=True, provider_obj=prov)
         except Exception as e:  # provider down, key missing, privacy block
@@ -300,11 +289,34 @@ def default_ask(data_dir, system, user, cfg, privacy):
             "summary": "Interpreted a reception request",
         })
         return raw, prov.get("name") or "", ""
-    if r.get("mode") == "cli_agent" and prov:
-        res = cli_agent_runner.run_agent_prompt(prov["provider"], system + "\n\n" + user, mode="text_only", model=prov.get("model") or None)
-        if res.get("ok"):
-            return res.get("output") or "", prov.get("name") or "", ""
-        return None, prov.get("name") or "", "CLI agent failed: %s" % str(res.get("error") or "")[:140]
+    res = cli_agent_runner.run_agent_prompt(prov["provider"], system + "\n\n" + user, mode="text_only", model=prov.get("model") or None)
+    if res.get("ok"):
+        return res.get("output") or "", prov.get("name") or "", ""
+    return None, prov.get("name") or "", "CLI agent failed: %s" % str(res.get("error") or "")[:140]
+
+
+def default_ask(data_dir, system, user, cfg, privacy):
+    """Route through the Smart Router. Returns (text, provider_name, info) or (None, "", reason).
+    Honours automation level (no AI at level 1), privacy, routing policy and budgets; CLI agents only
+    when the user enabled them. Never selects a paid provider by itself."""
+    import router
+    auto = automation.load_automation(data_dir)
+    lpol = automation.get_level_policy(auto)
+    if not lpol["allow_ai"]:
+        return None, "", "Level 1 (Manual): no AI interpretation."
+    allow_cli = bool(lpol["allow_cli"] and auto.get("cli_agent_execution_enabled", False))
+    r = router.route_task("reception_interpretation", privacy=privacy, allow_cli_agents=allow_cli,
+                          trigger_source="user", data_dir=data_dir)
+    prov = r.get("provider")
+    if r.get("mode") in ("model", "cli_agent") and prov:
+        text, name, why = _ask_provider(data_dir, system, user, cfg, prov, r["mode"])
+        if text is None:  # move to the next AI that already works, so a failure does not end the conversation
+            import ai_switch
+            for alt in ai_switch.alternatives(data_dir, prov.get("id"), privacy, allow_cli):
+                t2, n2, _w = _ask_provider(data_dir, system, user, cfg, alt, "cli_agent" if alt.get("type") == "cli_agent" else "model")
+                if t2 is not None:
+                    return t2, n2, "%s did not answer, so %s did." % (name or "The first AI", n2)
+        return text, name, why
     return None, "", r.get("fallback_reason") or r.get("reason") or "No model available."
 
 
@@ -444,6 +456,9 @@ def fallback_interpret(message, history=None, lang="en", context=None):
         add("check_today")
     if has("record") and not goals:
         add("record_update")
-    if has("analyze") and not any(g["goal"] in ("diagnose_pipeline", "review_cv", "pipeline_review") for g in goals):
+    # "Find jobs that fit me" describes the search. It is not a request to analyse one job, unless a link is given.
+    describes = any(g["goal"] in ("discover_jobs", "prepare_applications", "compare_opportunities") for g in goals) and not _URL_RE.search(message)
+    explicit = any(t.startswith(("analy", "analiz", "evalu", "assess")) for t in tokens)
+    if has("analyze") and not (describes and not explicit) and not any(g["goal"] in ("diagnose_pipeline", "review_cv", "pipeline_review") for g in goals):
         add("analyze_job")
     return {"language": lang, "outcome": "", "goals": goals, "missing": [], "asks_to_submit": _submit_requested(message)}

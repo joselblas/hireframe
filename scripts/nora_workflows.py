@@ -72,7 +72,9 @@ def rank_opportunities(data_dir, params):
     never = {hfcore.norm(x) for x in (prof.get("never_apply") or []) if x}
     rows = hfcore.read_csv(data_dir / "tracker.csv")
 
-    count = params.get("count")
+    # One job the person picked on a card. Their choice replaces the score, not their own exclusions.
+    pick = params.get("pick") if isinstance(params.get("pick"), dict) else None
+    count = 1 if pick else params.get("count")
     count_note = ""
     if not count and params.get("source") in ("previous_plan", "previous_selection") and params.get("previous_selection"):
         count = len(params["previous_selection"])
@@ -86,8 +88,11 @@ def rank_opportunities(data_dir, params):
     if params.get("source") in ("previous_plan", "previous_selection") and params.get("previous_selection"):
         restrict = {_key(x.get("company"), x.get("role")) for x in params["previous_selection"]}
 
+    if pick:
+        restrict = {_key(pick.get("company"), pick.get("role"))}
+
     excluded = {"already_moved_on": 0, "below_score": 0, "gate_failed": 0, "never_apply": 0, "no_url": 0, "no_score": 0, "filtered": 0}
-    eligible = []
+    eligible, below = [], []
     for r in rows:
         co, ro = (r.get("company") or "").strip(), (r.get("role") or "").strip()
         if not co or not ro:
@@ -106,12 +111,12 @@ def rank_opportunities(data_dir, params):
             excluded["gate_failed"] += 1
             continue
         sc = _num(r.get("score"))
-        if sc is None:
+        if sc is None and not pick:
             excluded["no_score"] += 1
             continue
-        if sc < min_score:
+        low = not pick and sc < min_score
+        if low:
             excluded["below_score"] += 1
-            continue
         if not (r.get("url") or "").strip():
             excluded["no_url"] += 1
             continue
@@ -119,7 +124,7 @@ def rank_opportunities(data_dir, params):
         if params.get("remote") and "remote" not in hay and "remoto" not in hay:
             excluded["filtered"] += 1
             continue
-        eligible.append((sc, r.get("date_found") or "", r))
+        (below if low else eligible).append((sc or 0.0, r.get("date_found") or "", r))
 
     eligible.sort(key=lambda t: t[1], reverse=True)  # newest first; the stable sorts below keep it as tie-break
     if params.get("better_pay"):
@@ -127,12 +132,14 @@ def rank_opportunities(data_dir, params):
         eligible.sort(key=lambda t: (-(_salary_figure(t[2].get("salary")) or 0), -t[0]))
     else:
         eligible.sort(key=lambda t: -t[0])
-    chosen = eligible[:count]
+    below.sort(key=lambda t: -t[0])
+    under = bool(params.get("compare") and not eligible and below)  # reading is harmless: compare the closest and say so
+    chosen = (below if under else eligible)[:count]
     items = []
     for sc, _d, r in chosen:
         co, ro = r.get("company").strip(), r.get("role").strip()
         unc = daily_engine._uncertainties({"gate_result": r.get("gate_result"), "location": r.get("location"), "salary": r.get("salary"), "text": r.get("notes")})
-        reasons = ["score %.1f is at or above your threshold %.1f" % (sc, min_score)]
+        reasons = ["you chose it"] if pick else ["score %.1f is %s your threshold %.1f" % (sc, "below" if under else "at or above", min_score)]
         if r.get("gate_result"):
             reasons.append("gate: %s" % r["gate_result"])
         if r.get("match"):
@@ -147,13 +154,19 @@ def rank_opportunities(data_dir, params):
     short = max(0, count - len(items))
     summary = "Selected %d of %d requested opportunit%s from your tracker (%d eligible)." % (
         len(items), count, "y" if count == 1 else "ies", len(eligible))
-    if short:
+    if pick:
+        summary = "Using the job you chose." if items else "That job can no longer be prepared: it is closed, excluded by your own rules, or you already moved it on."
+    elif under:
+        summary = "Nothing reaches your minimum of %.1f, so these are the closest %d." % (min_score, len(items))
+    elif short:
         summary += " Only %d meet your requirements (minimum score %.1f, your gates and never-apply list); none were added or relaxed to reach %d." % (len(items), min_score, count)
     return {
         "ok": True, "requested": count, "eligible": len(eligible), "selection": items, "items": items, "shortfall": short,
         "constraints": {"min_score": min_score, "max_daily_applications": max_apps, "remote_only": bool(params.get("remote")),
                         "sorted_by_pay": bool(params.get("better_pay"))},
         "excluded": excluded, "count_note": count_note, "summary": summary,
+        "near": [{"company": r.get("company"), "role": r.get("role"), "url": r.get("url") or "", "location": r.get("location") or "", "score": sc, "match": r.get("match") or ""}
+                 for sc, _d, r in below[:3]] if not items and not pick else [],
     }
 
 
@@ -194,6 +207,11 @@ def generate_cvs(data_dir, items):
             continue
         job = {"company": it["company"], "role": it["role"], "url": it["url"], "text": " ".join(x for x in (it.get("match"), it.get("gap")) if x)}
         res = cv_generator.generate_tailored_cv(data_dir, job, master_cv_path=docx_master, export_pdf=export_pdf)
+        if not res.get("ok") and export_pdf and "PDF" in str(res.get("error") or "") and res.get("md_path"):
+            # Nobody asked for the PDF by name: a browser that will not start must not cost them the CV.
+            res = cv_generator.generate_tailored_cv(data_dir, job, master_cv_path=docx_master, export_pdf=False)
+            if res.get("ok"):
+                it["uncertainties"] = list(it.get("uncertainties") or []) + ["no PDF was made, because the browser did not start"]
         it["cv"] = {k: res.get(k) for k in ("ok", "error", "fact_errors", "md_path", "docx_path", "pdf_path", "docx_tailored", "provenance_path", "evidence_used")}
         if res.get("ok"):
             ok_n += 1

@@ -109,6 +109,15 @@ def _clean_key(k):
     return s.lower()
 
 
+# Every spelling _extract_basics reads into a managed field, so a rewrite does not leave the old line behind.
+_BASICS_ALIASES = {
+    "name", "nombre", "headline", "titular", "current role", "puesto actual", "years of experience", "años de experiencia",
+    "location", "ubicación", "ubicacion", "contact email", "email", "correo", "phone", "teléfono", "telefono", "mobile",
+    "first name", "nombre de pila", "last name", "apellidos", "portfolio", "portafolio", "website", "linkedin",
+    "availability / notice period", "availability", "disponibilidad", "preaviso",
+}
+
+
 def _extract_basics(text):
     out = {
         "name": "",
@@ -236,6 +245,15 @@ def _update_career_context(existing, payload):
         "LinkedIn: %s" % pick("linkedin"),
         "Availability / notice period: %s" % pick("availability"),
     ]
+    # Phone and names are written only when known, and any other line the person keeps in Basics stays there.
+    for key, label in (("phone", "Phone"), ("first_name", "First name"), ("last_name", "Last name")):
+        if pick(key):
+            basics_lines.append("%s: %s" % (label, pick(key)))
+    old = re.search(r"(?ms)^## Basics\b[^\n]*\n(.*?)(?=^## |\Z)", existing)
+    known = {_clean_key(x.split(":", 1)[0]) for x in basics_lines[1:]} | _BASICS_ALIASES
+    for line in (old.group(1).splitlines() if old else []):
+        if line.strip() and not (":" in line and _clean_key(line.split(":", 1)[0]) in known):
+            basics_lines.append(line.rstrip())
     basics_block = "\n".join(basics_lines)
 
     # Replace ## Basics section if present, else append

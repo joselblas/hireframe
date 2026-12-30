@@ -105,6 +105,7 @@ SPECIALIST_CAPABILITIES = {
 }
 
 MAX_SESSIONS = 30
+TASK_WAIT_SEC = 900.0
 _FOLLOWUP_GOALS = ("show_item", "skip_item", "explain_ranking")
 _NEW_GOALS = ("prepare_applications", "compare_opportunities", "diagnose_pipeline", "attention_overview", "resume_last") + _FOLLOWUP_GOALS
 _CANCEL_EVENTS = {}
@@ -234,6 +235,28 @@ def _workspace_snapshot(data_dir):
     }
 
 
+_NOT_A_NAME = {"remote", "remoto", "jobs", "job", "work", "apply", "career", "careers", "design", "product", "data", "next", "open", "match", "best", "fit"}
+
+
+def _named_row(text, rows):
+    """The tracker row a message is about. Whole words only: "Ro" is a company, but it is not in "Product"."""
+    text, best, rank = text or "", None, None
+    low = text.lower()
+    for r in rows:
+        co = (r.get("company") or "").strip()
+        if not co or co.lower() not in low:
+            continue
+        exact = re.search(r"(?<!\w)%s(?!\w)" % re.escape(co), text)
+        loose = len(co) > 3 and co.lower() not in _NOT_A_NAME and re.search(r"(?<!\w)%s(?!\w)" % re.escape(co.lower()), low)
+        if not (exact or loose):
+            continue
+        ro = (r.get("role") or "").strip().lower()
+        k = (len(ro) if ro and ro in low else 0, len(co))
+        if rank is None or k > rank:
+            best, rank = r, k
+    return best
+
+
 def _match_company_role(text, rows, context):
     ctx = context or {}
     company = str(ctx.get("company") or "").strip()
@@ -242,17 +265,12 @@ def _match_company_role(text, rows, context):
     m_url = _URL_RE.search(text or "")
     if m_url:
         url = m_url.group(0).rstrip(".,);]")
-    low = (text or "").lower()
     if not company:
-        for r in rows:
-            rc = (r.get("company") or "").strip()
-            if rc and rc.lower() in low:
-                company = rc
-                if not role:
-                    role = (r.get("role") or "").strip()
-                if not url:
-                    url = (r.get("url") or "").strip()
-                break
+        r = _named_row(text, rows)
+        if r:
+            company = (r.get("company") or "").strip()
+            role = role or (r.get("role") or "").strip()
+            url = url or (r.get("url") or "").strip()
     return {"company": company, "role": role, "url": url, "text": str(ctx.get("text") or "").strip()}
 
 
@@ -432,7 +450,7 @@ def _build_steps(intents, target, message, caps, privacy, provider_id=None, data
                 warnings.append("Discovery runs your configured sources and your own gates. Remote / pay preferences narrow the ranking afterwards; they never relax your requirements.")
             continue
         if intent == "prepare_applications":
-            pp = {k: gp[k] for k in ("count", "remote", "better_pay", "source", "pending") if gp.get(k)}
+            pp = {k: gp[k] for k in ("count", "remote", "better_pay", "source", "pending", "pick") if gp.get(k)}
             if gp.get("source") in ("previous_plan", "previous_selection"):
                 prev = ctx.get("previous_selection") or []
                 if prev:
@@ -753,7 +771,12 @@ def plan_request(data_dir, message, context=None, lang=None, provider_id=None, a
     caps = get_live_capabilities(data_dir)
     snap = _workspace_snapshot(data_dir)
     target = _match_company_role(msg, snap["tracker_rows"], context)
-    intent = nora_interpreter.interpret(data_dir, msg, snapshot=snap, history=history, lang=use_lang, ask=ask, context=context)
+    pick = (context or {}).get("pick") if isinstance((context or {}).get("pick"), dict) else None
+    if pick:  # a button on a job card already says exactly what is wanted
+        target = {"company": "", "role": "", "url": "", "text": ""}
+        intent = {"source": "card", "provider": "", "goals": [{"goal": "prepare_applications", "params": {"pick": {k: str(pick.get(k) or "")[:400] for k in ("company", "role", "url")}}}]}
+    else:
+        intent = nora_interpreter.interpret(data_dir, msg, snapshot=snap, history=history, lang=use_lang, ask=ask, context=context)
     if intent.get("language") in ("en", "es") and intent["source"] == "model" and not lang:
         use_lang = intent["language"]
     registry = nora_interpreter.capability_registry(data_dir)
@@ -770,9 +793,15 @@ def plan_request(data_dir, message, context=None, lang=None, provider_id=None, a
         if goals:
             intent["interpreter_note"] = (intent.get("interpreter_note") or "") + " Matched by the older single-job rules."
 
+    # From the chat, naming a job you already track means the same as pressing Prepare on it: CV and form.
+    if (context or {}).get("front_desk") and not pick and target.get("company"):
+        row = _named_row(msg, snap["tracker_rows"])
+        if row and (row.get("url") or "").strip():
+            chosen = {k: str(row.get(k) or "")[:400] for k in ("company", "role", "url")}
+            goals = [(g, {"pick": chosen}) if g == "prepare_applications" and not p.get("count") and not p.get("pending") else (g, p) for g, p in goals]
     # A named job (company or link) means one application, not a ranked batch.
     named = bool(target.get("company") or target.get("url"))
-    goals = [("prepare_application", p) if (g == "prepare_applications" and named and not p.get("count") and not p.get("pending")) else (g, p) for g, p in goals]
+    goals = [("prepare_application", p) if (g == "prepare_applications" and named and not p.get("count") and not p.get("pending") and not p.get("pick")) else (g, p) for g, p in goals]
     unfinished = None
     if any(g == "resume_last" for g, _ in goals):
         unfinished = _unfinished(history)
@@ -950,15 +979,24 @@ def _execute_single_step(data_dir, plan, step, has_dependents, cancel_ev):
         except RuntimeError as e:
             return {"status": "error", "error": str(e)}
         tid = task["id"]
+
+        def _link(pl):  # visible at once, so the office shows who is working and Cancel reaches the task
+            for s in pl["steps"]:
+                if s["id"] == step["id"]:
+                    s["task_id"] = tid
+        _mutate_plan(data_dir, plan["id"], _link)
         if not has_dependents:
-            # Poll briefly (up to 4s) in case task finishes fast (e.g., deterministic/mocked)
-            deadline = time.monotonic() + 4.0
+            # This runs on the plan's own thread, so wait for the real end: a search takes longer than a few
+            # seconds, and a plan that stopped watching would say "working" forever.
+            deadline = time.monotonic() + TASK_WAIT_SEC
             cur = task
             while time.monotonic() < deadline and not cancel_ev.is_set():
                 cur = task_store.get_task(data_dir, tid) or cur
                 if cur.get("status") not in task_store.ACTIVE_STATUSES:
                     break
                 time.sleep(0.2)
+            if cancel_ev.is_set():
+                return {"status": "cancelled", "task_id": tid, "error": "Cancelled by user"}
             st = cur.get("status")
             if st == "paused_for_approval":
                 return {"status": "waiting_approval", "task_id": tid, "result": cur.get("result")}
@@ -1027,7 +1065,7 @@ def _consolidate_plan(plan):
             elif not any(d["step_id"] == st["id"] for d in decisions):
                 decisions.append({
                     "step_id": st["id"], "task_id": st.get("task_id") or "", "agent_id": st["agent_id"], "type": "approval",
-                    "message": "Review and approve draft before manual submission.",
+                    "message": ("El borrador está listo. Léelo y cambia lo que quieras." if plan.get("lang") == "es" else "The draft is ready. Read it and change what you need."),
                 })
         elif sst == "waiting_user":
             decisions.append({"step_id": st["id"], "agent_id": st["agent_id"], "type": "browser_attention",
@@ -1059,9 +1097,56 @@ def _consolidate_plan(plan):
     else:
         plan["status"] = "completed"
     plan["decisions_needed"] = decisions
-    plan["consolidated_summary"] = " | ".join(parts) if parts else "Plan finished."
+    done_line = ("Nada se ha enviado." if plan.get("lang") == "es" else "Nothing has been sent.") if decisions else ("Hecho." if plan.get("lang") == "es" else "Done.")
+    plan["consolidated_summary"] = " | ".join(parts) if parts else done_line
     plan["headline"] = _headline(plan, decisions)
     return plan
+
+
+def min_of(rank):
+    return float((rank.get("constraints") or {}).get("min_score") or 0)
+
+
+def _search_headline(res, es):
+    """What a search found, in one or two sentences. Counts come from the run's own report."""
+    if "no sources" in (res.get("errors") or []):
+        return ("No tengo fuentes automáticas para tu tipo de trabajo, así que no he buscado nada. Puedes pegarme el enlace de cualquier oferta, o abrir las búsquedas preparadas en Ofertas."
+                if es else "I have no automatic sources for your kind of work, so nothing was searched. You can paste me any job link, or open the ready-made searches in Jobs.")
+    tot = (res.get("discovery_report") or {}).get("totals") or {}
+    srcs = (res.get("discovery_report") or {}).get("sources") or []
+    seen, bad = tot.get("fetched") or 0, tot.get("sources_failed") or 0
+    ok = sum(1 for x in srcs if x.get("status") == "ok" and (x.get("type") != "mail-alerts" or x.get("fetched"))) if srcs else tot.get("sources_ok") or 0
+    cands = sorted(res.get("candidates") or [], key=lambda c: -float(c.get("score") or 0))
+    fail = (" %d fuente(s) no respondieron." % bad if es else " %d source%s did not answer." % (bad, "" if bad == 1 else "s")) if bad else ""
+    if not seen and bad and not ok:
+        return ("Ninguna fuente ha respondido. Comprueba tu conexión e inténtalo otra vez." if es else "None of the sources answered. Check your connection and try again.")
+    if cands:
+        best = ", ".join("%s (%s)" % (c.get("role"), c.get("company")) for c in cands[:2])
+        n = len(cands)
+        if es:
+            return "He mirado %d ofertas en %d fuentes. %s Lo mejor por ahora: %s." % (seen, ok, ("Una nueva pasa tus filtros." if n == 1 else "%d nuevas pasan tus filtros." % n) + fail, best)
+        return "I looked at %d listings in %d sources. %s Best so far: %s." % (seen, ok, ("One new one passes your filters." if n == 1 else "%d new ones pass your filters." % n) + fail, best)
+    new = res.get("new") or 0
+    if seen and not new:
+        return ("He mirado %d ofertas en %d fuentes y ya las conocías todas." if es else "I looked at %d listings in %d sources and you had already seen them all.") % (seen, ok) + fail
+    return (("He mirado %d ofertas en %d fuentes y ninguna encaja con lo que buscas. Prueba con otro nombre de puesto, o pégame el enlace de una oferta que te guste." if es else
+             "I looked at %d listings in %d sources and none fit what you asked for. Try another job title, or paste me a listing you like.") % (seen, ok)) + fail
+
+
+_FORM_WHY = {"opened_no_form": ("no application form on the page", "no hay formulario en la página"), "needs_login": ("the site asks you to sign in", "la web pide que inicies sesión"),
+             "not_opened": ("the page did not open", "la página no se abrió")}
+
+
+def _form_why(rows, es):
+    """The one reason all of them share, or nothing: a mixed list is explained job by job."""
+    stages = {str((r.get("form") or {}).get("stage") or "") for r in rows}
+    w = _FORM_WHY.get(stages.pop()) if len(stages) == 1 else None
+    return ": " + w[1 if es else 0] if w else ""
+
+
+def _why(r):
+    q = str((r.get("open_questions") or [""])[-1]).rstrip(".")
+    return "%s (%s)" % (r["company"], q) if q else str(r["company"])
 
 
 def _headline(plan, decisions):
@@ -1072,25 +1157,59 @@ def _headline(plan, decisions):
         if st.get("workflow_or_recipe") == "present_review" and isinstance(st.get("result"), dict) and st.get("status") in ("completed", "waiting_approval"):
             pres = st["result"]
     if not pres:
+        found = [st["result"] for st in plan.get("steps") or [] if st.get("workflow_or_recipe") == "daily_scout" and st.get("status") == "completed" and isinstance(st.get("result"), dict)]
+        others = [st for st in plan.get("steps") or [] if st.get("workflow_or_recipe") != "daily_scout" and st.get("enabled", True)]
+        if found and not others:
+            return _search_headline(found[0], es)
+        rank = next((st["result"] for st in plan.get("steps") or [] if st.get("workflow_or_recipe") == "rank_opportunities" and isinstance(st.get("result"), dict)), {})
+        comp = next((st["result"].get("comparison") for st in plan.get("steps") or [] if st.get("workflow_or_recipe") == "compare" and isinstance(st.get("result"), dict)), None)
+        if comp:
+            low = min_of(rank) if float(comp[0].get("score") or 0) < min_of(rank) else 0
+            best = "%s, %s" % (comp[0]["role"], comp[0]["company"])
+            if es:
+                return ("Ninguna llega a tu mínimo de %.1f. Estas son las más cercanas." % low) if low else "La que mejor encaja es %s." % best
+            return ("None reach your minimum of %.1f. These are the closest." % low) if low else "The best fit is %s." % best
+        if comp is not None:
+            return "No hay ofertas abiertas que comparar. Haz antes una búsqueda." if es else "There are no open jobs to compare yet. Run a search first."
         return ""
     rows = [r for r in (pres.get("review") or []) if r.get("state") != "excluded"]
     n = len(rows)
     if n == 0:
+        rank = next((st["result"] for st in plan.get("steps") or [] if st.get("workflow_or_recipe") == "rank_opportunities" and isinstance(st.get("result"), dict)), {})
+        gone = [r for r in (pres.get("review") or []) if r.get("state") == "excluded"]
+        if gone:
+            return "La oferta parece cerrada, así que no he preparado nada." if es else "That posting looks closed, so I haven't prepared anything."
+        if rank.get("near"):
+            return ("No he preparado nada: ninguna oferta llega a tu mínimo de %.1f. Estas son las más cercanas; puedes preparar la que quieras." if es else
+                    "I haven't prepared anything: no job reaches your minimum score of %.1f. These are the closest, and you can prepare any of them anyway.") % min_of(rank)
         return "No he preparado nada: ninguna oferta cumple tus requisitos ahora mismo." if es else "I haven't prepared anything: no opportunity meets your requirements right now."
     cvs = sum(1 for r in rows if (r.get("cv") or {}).get("ok"))
+    if not cvs and all(r.get("state") == "not_prepared" for r in rows):
+        why = "; ".join(q for r in rows for q in (r.get("open_questions") or []) if q.startswith("CV not built"))[:220].replace("CV not built: ", "")
+        return ("No he podido crear el CV: %s" % (why or "revisa los detalles.")) if es else ("I could not build the CV: %s" % (why or "see the details."))
     ready = sum(1 for r in rows if r.get("state") == "ready_for_review")
+    if n == 1 and cvs == 1 and not ready:
+        why = _form_why(rows, es)
+        if es:
+            return "El CV para %s está listo. El formulario no lo he podido rellenar%s, así que abre la página y adjunta el CV." % (rows[0]["company"], why)
+        return "Your CV for %s is ready. I could not fill in the form%s, so open the page and attach the CV yourself." % (rows[0]["company"], why)
     hand = [r for r in rows if r.get("state") == "needs_you"]
+    if cvs and not ready and len(hand) == cvs:
+        why = _form_why(hand, es)
+        if es:
+            return "Tus %d CV están listos. No he podido rellenar los formularios%s, así que abre cada página y adjunta el CV. No se ha enviado nada." % (cvs, why)
+        return "Your %d CVs are ready. I could not fill in the forms%s, so open each page and attach the CV yourself. Nothing has been submitted." % (cvs, why)
     open_fields = sum((r.get("form") or {}).get("needs_you") or 0 for r in rows)
     if es:
         out = "He preparado %d CV y %d candidatura(s) para que las revises." % (cvs, ready)
         if hand:
-            out += " %d necesita(n) que continúes tú: %s." % (len(hand), "; ".join("%s (%s)" % (r["company"], ((r.get("open_questions") or [""])[-1]).rstrip(".")) for r in hand[:3]))
+            out += " %d necesita(n) que continúes tú: %s." % (len(hand), "; ".join(_why(r) for r in hand[:3]))
         if open_fields:
             out += " Faltan %d campo(s) por tu respuesta." % open_fields
         return out + " No se ha enviado nada."
     out = "I've prepared %d CV%s and %d application%s for your review." % (cvs, "" if cvs == 1 else "s", ready, "" if ready == 1 else "s")
     if hand:
-        out += " %d need%s you to continue: %s." % (len(hand), "s" if len(hand) == 1 else "", "; ".join("%s (%s)" % (r["company"], ((r.get("open_questions") or [""])[-1]).rstrip(".")) for r in hand[:3]))
+        out += " %d need%s you to continue: %s." % (len(hand), "s" if len(hand) == 1 else "", "; ".join(_why(r) for r in hand[:3]))
     if open_fields:
         out += " %d field%s still need%s your answer." % (open_fields, "" if open_fields == 1 else "s", "s" if open_fields == 1 else "")
     return out + " Nothing has been submitted."

@@ -237,32 +237,88 @@ def clone_and_tailor_docx(master_path, out_docx_path, replacements):
         raise
 
 
-def _deterministic_cv_md(prof, job, hooks):
-    name = prof.get("name") or ""
-    email = prof.get("email") or ""
-    loc = prof.get("location") or prof.get("based_in") or ""
-    headline = prof.get("headline") or prof.get("current_role") or (job.get("role") or "Role")
-    skills = ", ".join((prof.get("skills") or [])[:12])
-    exp = prof.get("experience_summary") or ""
-    hook_lines = "\n".join("- %s" % h["label"] for h in hooks if h.get("label"))
-    parts = [
-        "# %s — %s" % (name, job.get("role") or headline),
-        "",
-        "**Target:** %s at %s" % (job.get("role") or "", job.get("company") or ""),
-        ("**Contact:** %s" % " · ".join(x for x in (email, loc) if x)) if (email or loc) else "",
-        "",
-        "## Headline",
-        str(headline),
-        "",
-        "## Confirmed Experience & Summary",
-        str(exp) if exp else "See confirmed career-context.md.",
-        "",
-        ("<h2>Skills</h2>\n" if False else "## Skills\n") + skills if skills else "",
-        "",
-        "## Relevant Evidence",
-        hook_lines if hook_lines else "- (No matching hooks selected)",
-    ]
-    return "\n".join(p for p in parts if p is not None).strip() + "\n"
+def _fact_section(facts, *names):
+    """Body of the first matching `## heading` in career-context.md, as the person confirmed it."""
+    for n in names:
+        m = re.search(r"^##\s+%s[^\n]*\n(.*?)(?=^##\s|\Z)" % re.escape(n), facts or "", re.M | re.S | re.I)
+        body = re.sub(r"<!--.*?-->", "", m.group(1), flags=re.S).strip() if m else ""
+        if body:
+            return body
+    return ""
+
+
+def _history_md(body):
+    """Layout only: the first line of each job in bold, its dates below, the rest as bullets. The words do not change."""
+    if re.search(r"^\s*(?:[-*]|###|\||\*\*)", body, re.M):
+        return body  # already has its own structure
+    out = []
+    for block in re.split(r"\n\s*\n", body):
+        lines = [x.strip() for x in block.split("\n") if x.strip()]
+        if len(lines) < 2:
+            out += lines + [""]
+            continue
+        out.append("**%s**" % lines[0].replace("*", ""))
+        for k, x in enumerate(lines[1:]):
+            out.append(x if k == 0 and re.search(r"\b(?:19|20)\d{2}\b", x) else "- " + x)
+        out.append("")
+    return "\n".join(out).strip()
+
+
+def _skills_for(prof, job):
+    """The person's own skills, the ones this job names first."""
+    text = (job.get("text") or "").lower()
+    skills = [x for x in prof.get("skills") or [] if str(x).strip()]
+    return ", ".join(sorted(skills, key=lambda x: str(x).lower() not in text)[:16])
+
+
+def _has_heading(md, *words):
+    return any(re.search(r"\b(?:%s)\b" % "|".join(words), h, re.I) for h in re.findall(r"^#{1,3}\s+(.+)$", md or "", re.M))
+
+
+def _compose_cv(prof, job, hooks, facts, body=""):
+    """A whole CV. `body` is the tailored opening a model wrote; everything else is copied from confirmed facts."""
+    contact = " · ".join(str(x) for x in (prof.get("email"), prof.get("phone"), prof.get("location") or prof.get("based_in"), prof.get("portfolio"), prof.get("linkedin")) if x)
+    made_for = "<!-- Tailored for %s at %s. This line is not printed. -->" % tuple(str(job.get(k) or "").replace("--", " ") for k in ("role", "company"))
+    parts = [made_for, "# %s" % (prof.get("name") or ""), contact, ""]
+    if body.strip():
+        parts += [body.strip(), ""]
+    else:
+        parts += ["## %s" % (prof.get("headline") or prof.get("current_role") or job.get("role") or "Profile")]
+        parts += [str(prof["experience_summary"])] if prof.get("experience_summary") else []
+        parts.append("")
+    skills = _skills_for(prof, job)
+    if skills and not _has_heading(body, "skills"):
+        parts += ["## Skills", skills, ""]
+    marks = ["- %s" % h["label"] for h in hooks if h.get("label") and h["label"] not in body]
+    if marks:
+        parts += ["## Selected results"] + marks + [""]
+    exp = _fact_section(facts, "employment history", "experience", "work history")
+    if exp and not _has_heading(body, "experience", "employment", "history"):
+        parts += ["## Experience", _history_md(exp), ""]
+    edu = _fact_section(facts, "education") or str(prof.get("education_summary") or "")
+    if edu and not _has_heading(body, "education"):
+        parts += ["## Education", edu, ""]
+    langs = ", ".join("%s (%s)" % (x["lang"], x["level"]) if x.get("level") else x["lang"] for x in prof.get("languages") or [] if x.get("lang"))
+    if langs and not _has_heading(body, "languages"):
+        parts += ["## Languages", langs, ""]
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(parts)).strip() + "\n"
+
+
+def _split_model_text(md):
+    """(opening of the CV, cover note). Models are asked for both at once; a cover note does not belong in a CV."""
+    md = re.sub(r"^```\w*\s*$", "", md or "", flags=re.M).strip()
+    m = re.search(r"^(?:#{1,3}\s*|\*\*)[^\n]*\bcover\b[^\n]*$", md, re.M | re.I)
+    cv, note = (md[:m.start()], md[m.end():]) if m else (md, "")
+    cv = re.sub(r"\A#\s+[^\n]*\n?", "", cv.strip())  # the title is always the person's name
+    cv = re.sub(r"^\*\*(?:Target|Contact):\*\*[^\n]*\n?", "", cv, flags=re.M)
+    return cv.strip(), note.strip()
+
+
+def _summary_text(md, prof):
+    """Only the summary, for the summary paragraph of a Word CV."""
+    m = re.search(r"^#{1,3}\s+[^\n]*(?:summary|profile|resumen|perfil)[^\n]*\n(.*?)(?=^#|\Z)", md, re.M | re.S | re.I)
+    body = _plain(m.group(1)) if m else ""
+    return (body or str(prof.get("experience_summary") or "") or _plain(md))[:1200]
 
 
 # ---------------------------------------------------------------- output validation
@@ -320,14 +376,14 @@ def validate_pdf(path):
 
 
 def _plain(md):
-    t = re.sub(r"[*_`#]+", "", md or "")
+    t = re.sub(r"[*_`#]+", "", re.sub(r"<!--.*?-->", "", md or "", flags=re.S))
     return re.sub(r"\s+", " ", t).strip()
 
 
 def _md_to_html(md, title):
     from html import escape
     out, in_list = [], False
-    for line in (md or "").splitlines():
+    for line in re.sub(r"<!--.*?-->", "", md or "", flags=re.S).splitlines():
         if line.startswith("- "):
             if not in_list:
                 out.append("<ul>")
@@ -418,11 +474,13 @@ def generate_tailored_cv(data_dir, job, master_cv_path=None, export_pdf=False):
             generator = "model"
         except Exception as e:  # noqa: BLE001 - recorded in provenance, then deterministic text from the same facts
             md_text, fallback_reason = "", "model call failed: %s" % str(e)[:120]
-    if not md_text or not md_text.strip():
-        md_text = _deterministic_cv_md(prof, job, hooks)
+    opening, note = _split_model_text(md_text)
+    if not opening:
         generator = "deterministic"
+    summary = _summary_text(opening, prof) if opening else str(prof.get("experience_summary") or "")
+    md_text = _compose_cv(prof, job, hooks, facts, opening)
 
-    fc = cv_factcheck.check(md_text, facts)
+    fc = cv_factcheck.check(md_text + ("\n" + note if note else ""), facts)
     if not fc.get("ok"):
         return _fail(["fact check failed: " + "; ".join(fc.get("errors") or [])[:300]], fact_check_ok=False,
                      fact_errors=list(fc.get("errors") or []), fact_warnings=list(fc.get("warnings") or []))
@@ -437,6 +495,8 @@ def generate_tailored_cv(data_dir, job, master_cv_path=None, export_pdf=False):
     warnings = list(fc.get("warnings") or [])
     md_path = cv_dir / (base + ".md")
     hfcore.write_text_atomic(md_path, md_text)
+    if note:
+        hfcore.write_text_atomic(cv_dir / (base.replace("-tailored", "") + "-note.md"), note + "\n")
 
     docx_rel, master_sha, docx_tailored, tailoring_method, pdf_converter = "", "", False, "markdown_only", ""
     if master_cv_path:
@@ -445,9 +505,9 @@ def generate_tailored_cv(data_dir, job, master_cv_path=None, export_pdf=False):
             return _fail(["Master CV file not found or not a .docx: %s" % master_cv_path])
         master_sha = sha256_file(mp)
         repl = {"{{TARGET_ROLE}}": role, "{{COMPANY}}": company, "{{HEADLINE}}": prof.get("headline") or role,
-                "{{SUMMARY}}": _plain(md_text)[:1200]}
+                "{{SUMMARY}}": summary or _plain(md_text)[:1200]}
         out_docx = cv_dir / (base + ".docx")
-        ok_docx, tailoring_method, reason = tailor_docx_structured(mp, out_docx, repl, _plain(md_text)[:1200])
+        ok_docx, tailoring_method, reason = tailor_docx_structured(mp, out_docx, repl, summary or _plain(md_text)[:1200])
         if sha256_file(mp) != master_sha:
             raise RuntimeError("Master CV integrity check failed: master file was modified.")
         if not ok_docx:
