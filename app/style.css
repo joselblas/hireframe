@@ -141,7 +141,7 @@ footer { width: 100%; max-width: var(--content-max); margin-inline: auto; paddin
 .chip[aria-pressed="true"] { background: var(--blue-soft); color: var(--blue-ink); border-color: transparent; font-weight: var(--w-semibold); }
 input[type="search"], .input { font: inherit; font-size: 14px; color: var(--ink); background: var(--bg); border: 1px solid var(--line-strong); padding: var(--s-2) var(--s-3); min-height: var(--ctrl-h); min-width: min(100%, 260px); border-radius: var(--r-md); transition: border-color var(--dur-1) var(--ease), box-shadow var(--dur-1) var(--ease); }
 input[type="search"]:hover, .input:hover, dialog input:hover, dialog select:hover, dialog textarea:hover, .st-form input:hover, .st-form select:hover, .st-form textarea:hover { border-color: var(--edge); }
-input[type="search"]:focus, .input:focus, dialog input:focus, dialog select:focus, dialog textarea:focus, .st-form input:focus, .st-form select:focus, .st-form textarea:focus { border-color: var(--blue); box-shadow: var(--focus-ring); outline: none; }
+input[type="search"]:focus, .input:focus, dialog input:focus, dialog select:focus, dialog textarea:focus, .st-form input:focus, .st-form select:focus, .st-form textarea:focus { border-color: var(--blue); box-shadow: var(--focus-ring); }
 input:disabled, select:disabled, textarea:disabled { background: var(--surface-sunken); color: var(--ink-3); cursor: not-allowed; }
 input[type="checkbox"], input[type="radio"] { accent-color: var(--blue); }
 .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface-raised); }
@@ -230,7 +230,7 @@ dialog legend { padding: 0; margin-bottom: var(--s-2); color: var(--ink-2); font
 #toast { position: fixed; top: var(--s-4); right: var(--s-5); left: auto; bottom: auto; transform: none; background: var(--ink); color: var(--bg); padding: var(--s-3) var(--s-4); font-size: 14px; font-weight: var(--w-medium); border-radius: var(--r-md); box-shadow: var(--shadow-pop); max-width: calc(100vw - 32px); z-index: 10; pointer-events: none; }
 :root[data-theme="dark"] #toast { background: var(--surface-raised); color: var(--ink); border: 1px solid var(--line-strong); }
 #toast[hidden] { display: none; }
-body.dragging .main { outline: 2px dashed var(--blue); outline-offset: -8px; }
+body.dragging:not(.is-home) .main { outline: 2px dashed var(--blue); outline-offset: -8px; }
 
 @media (max-width: 1100px) {
   .c3, .c4, .c5, .c6, .c7, .c8 { grid-column: span 6; }
@@ -587,7 +587,10 @@ li.b-row { position: relative; }
 .ob-subbox { margin-top: 16px; padding: 16px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface-sunken); display: grid; gap: 12px; }
 .ob-subbox label { display: grid; gap: 6px; font-size: 13px; color: var(--ink-muted); }
 .ob-subbox input, .ob-subbox select { font: inherit; font-size: 14px; color: var(--ink); background: var(--surface-raised); border: 1px solid var(--line-strong); padding: 10px 12px; border-radius: var(--r-sm); width: 100%; }
-.st-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px; }
+.st-tabs { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 20px; }
+.st-tabs-sep { color: var(--ink-muted); font-size: 13px; margin-left: 12px; }
+.st-ai-now { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+.st-ai-now p { margin: 4px 0 0; }
 .st-body { display: grid; gap: 16px; }
 .st-kv { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
 .st-prov-list { display: grid; gap: 12px; }
@@ -637,7 +640,8 @@ body.no-agents .agent-px { display: none; }
 /* ---------- Recruitment Office (#office) ---------- */
 .iso-wrap { border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface-soft); overflow: hidden; }
 .iso-office-svg { width: 100%; height: auto; display: block; }
-.iso-station { cursor: pointer; outline: none; }
+.iso-station { cursor: pointer; }
+.iso-station:focus:not(:focus-visible) { outline-width: 0; }
 .iso-station:hover .iso-tile { stroke: var(--accent); stroke-width: 1.5; }
 .iso-station.is-selected .iso-tile { stroke: var(--gold-fill); stroke-width: 1.5; }
 .iso-station:focus-visible { outline: 2px solid var(--focus); }

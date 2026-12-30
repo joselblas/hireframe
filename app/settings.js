@@ -3,7 +3,7 @@
   "use strict";
 
   var st = {
-    tab: "routing", // routing | general | profile | providers | browser | automation | notifications | usage | privacy
+    tab: "providers", // routing | general | profile | providers | browser | automation | notifications | usage | privacy
     loaded: false,
     loading: false,
     status: null,
@@ -25,7 +25,7 @@
     addFormOpen: false,
     addTpl: "ollama",
     addDraft: { name: "My Ollama", model: "", url: "http://127.0.0.1:11434/v1", key: "" },
-    setupChkSkip: (function () { try { return localStorage.getItem("hf.setup_chk_skip") === "1"; } catch (e) { return false; } })(),
+    setupChkSkip: (function () { try { return localStorage.getItem("hf.setup_chk_skip") !== "0"; } catch (e) { return true; } })(),
     editProvider: null,
     testingId: "",
     errors: {},
@@ -92,13 +92,13 @@
       if (res[2] !== null) st.providers = res[2];
       if (res[3] !== null) st.browserAgents = res[3];
       if (res[4] !== null) st.browserPref = res[4];
-      if (res[4] !== null) st.automation = res[4];
-      if (res[5] !== null) st.usage = res[5];
-      if (res[6] !== null) st.efficiency = res[6];
-      if (res[7] !== null) st.privacy = res[7];
-      if (res[8] !== null) st.controlCentre = res[8];
-      if (res[9] !== null) st.scheduler = res[9];
-      if (res[10] !== null) st.notifications = res[10];
+      if (res[5] !== null) st.automation = res[5];
+      if (res[6] !== null) st.usage = res[6];
+      if (res[7] !== null) st.efficiency = res[7];
+      if (res[8] !== null) st.privacy = res[8];
+      if (res[9] !== null) st.controlCentre = res[9];
+      if (res[10] !== null) st.scheduler = res[10];
+      if (res[11] !== null) st.notifications = res[11];
       st.loaded = true;
       st.loading = false;
       var invR = tauriInvoke();
@@ -139,19 +139,31 @@
 
   function renderTabs() {
     var tabs = [
-      ["routing", txt("Smart Routing", "Enrutado inteligente")],
-      ["general", txt("General", "General")],
+      ["providers", txt("AI", "IA")],
       ["profile", txt("Profile", "Perfil")],
-      ["providers", txt("AI Providers", "Proveedores IA")],
-      ["browser", txt("Browser & Agents", "Navegador y Agentes")],
       ["automation", txt("Automation", "Automatización")],
       ["notifications", txt("Notifications", "Notificaciones")],
-      ["usage", txt("Usage & Efficiency", "Uso y Eficiencia")],
-      ["privacy", txt("Privacy & Security", "Privacidad y Seguridad")],
+      ["privacy", txt("Privacy", "Privacidad")],
+      ["general", txt("General", "General")],
     ];
-    return '<div class="st-tabs" role="tablist">' + tabs.map(function (t) {
-      return '<button type="button" role="tab" class="chip" data-act="st-tab" data-tab="' + t[0] + '" aria-pressed="' + (st.tab === t[0]) + '">' + esc(t[1]) + '</button>';
-    }).join("") + '</div>';
+    var advanced = [
+      ["routing", txt("AI per task", "IA por tarea")],
+      ["browser", txt("Browser and agents", "Navegador y agentes")],
+      ["usage", txt("Usage", "Uso")],
+    ];
+    function chip(t) {
+      return '<button type="button" role="tab" class="chip" data-act="st-tab" data-tab="' + t[0] + '" aria-selected="' + (st.tab === t[0]) + '" aria-pressed="' + (st.tab === t[0]) + '">' + esc(t[1]) + '</button>';
+    }
+    return '<div class="st-tabs" role="tablist">' + tabs.map(chip).join("") +
+      '<span class="st-tabs-sep" aria-hidden="true">' + esc(txt("Advanced", "Avanzado")) + '</span>' + advanced.map(chip).join("") + '</div>';
+  }
+
+  /* The everyday choice, in one line. The rest of the page is for keys, models and tests. */
+  function renderAiNow() {
+    var H = window.HireframeHome, ai = H && H._state && H._state.ai;
+    return '<section class="card st-ai-now"><div><h2>' + esc(txt("Which AI the team uses", "Qué IA usa el equipo")) + '</h2><p class="muted">' +
+      esc(H && H.aiName && ai && ai.current && ai.current.choice ? txt("Now: ", "Ahora: ") + H.aiName() + ". " : "") + esc(txt("Switch at any time. Your profile, history and drafts stay the same.", "Cambia cuando quieras. Tu perfil, historial y borradores siguen igual.")) +
+      '</p></div><button type="button" class="btn accent" data-act="ai-open">' + esc(txt("Change AI", "Cambiar de IA")) + '</button></section>';
   }
 
   function tauriInvoke() {
@@ -375,7 +387,7 @@
       '</div><div class="fu-actions"><button type="button" class="btn sm accent" data-act="st-sim-run">' + esc(txt("Run simulation", "Simular")) + '</button></div></div></div>'
     ) : '';
 
-    return '<section class="card"><div class="row-head"><div><h2>' + esc(txt("Control Centre & Smart Routing", "Centro de control y enrutado inteligente")) + '</h2>' +
+    return '<section class="card"><div class="row-head"><div><h2>' + esc(txt("AI per task", "IA por tarea")) + '</h2>' +
       '<p class="muted">' + esc(txt("Hireframe picks the cheapest capable option for each task and reserves stronger models for complex work.", "Hireframe elige la opción capaz más económica para cada tarea y reserva modelos más potentes para trabajo complejo.")) + '</p></div>' +
       '<div class="fu-actions"><button type="button" class="btn sm ghost" data-act="st-sim-toggle">' + esc(st.simOpen ? txt("Hide simulator", "Ocultar simulador") : txt("Simulate alternative", "Simular alternativa")) + '</button>' +
       '<button type="button" class="btn sm accent" data-act="st-restore-rec">' + esc(txt("Restore recommended", "Restaurar recomendado")) + '</button></div></div>' +
@@ -522,7 +534,7 @@
 
   function renderProviders() {
     var adv = renderProvidersAdvanced();
-    return window.HireframeProviders ? window.HireframeProviders.render(st.providers || {}, adv) : adv;
+    return renderAiNow() + (window.HireframeProviders ? window.HireframeProviders.render(st.providers || {}, adv) : adv);
   }
 
   function renderProvidersAdvanced() {

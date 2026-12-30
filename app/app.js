@@ -5,7 +5,7 @@
   var DIMS = ["domain", "skill", "level", "evidence", "terms"];
   var MILESTONES = ["reached_response", "date_responded", "reached_interview", "date_interview", "reached_offer", "date_offer"];
   var EXTRA = ["cv_version", "portfolio_lead", "dream", "dream_why"].concat(MILESTONES);
-  var APP_META = { version: "", date: "2026-12-17" };
+  var APP_META = { version: "", date: "2026-12-30" };
   var DIM_KEY = { domain: "dim.domain", skill: "dim.skill", level: "dim.level", evidence: "dim.evidence", terms: "dim.terms" };
   var OUTCOMES = ["", "rejected", "rejected-auto", "interview", "offer", "withdrawn", "no-response"];
   var STATUSES = ["new", "found", "shortlisted", "tailored", "applied", "interview", "offer", "withdrawn", "gated", "skipped", "closed"];
@@ -179,22 +179,22 @@
     "soon.prepare.b": [["A story bank: situation, action, result, and the claim each one proves.", "Practice questions for the stage you are about to face.", "A short debrief after each interview, saved to the tracker."], ["Un banco de historias: situación, acción, resultado y qué afirmación prueba cada una.", "Preguntas de práctica para la fase que vas a afrontar.", "Un breve repaso tras cada entrevista, guardado en el seguimiento."]]
   };
   var NAV = [
-    ["", [["dashboard", "live"], ["workspace", "live"]]],
-    ["grp.work", [["opportunities", "live"], ["craft", "live"], ["prepare", "live"]]],
-    ["grp.ops", [["activity", "live"], ["steady", "live"]]]
+    ["", [["home", "live"], ["opportunities", "live"], ["craft", "live"], ["prepare", "live"]]],
+    ["grp.more", [["workspace", "live"], ["dashboard", "live"], ["activity", "live"], ["steady", "live"]]]
   ];
   var PHASE = { scout: "5", craft: "3", apply: "4", prepare: "3" };
 
 
   var I2 = {
     "grp.workspace": ["Workspace", "Espacio"], "grp.work": ["Work", "Trabajo"], "grp.ops": ["Operations", "Operaciones"],
-    "nav.dashboard": ["Dashboard", "Panel"], "title.dashboard": ["Search overview & actions.", "Resumen y próximas acciones."],
-    "nav.workspace": ["Workspace", "Espacio"],
+    "nav.home": ["Home", "Inicio"], "title.home": ["Nora", "Nora"], "grp.more": ["More", "Más"],
+    "nav.dashboard": ["Numbers", "Números"], "title.dashboard": ["Search overview & actions.", "Resumen y próximas acciones."],
+    "nav.workspace": ["Office and tracker", "Oficina y seguimiento"],
     "nav.board": ["Board", "Tablero"], "title.board": ["Pipeline board.", "Tablero del embudo."],
-    "nav.opportunities": ["Opportunities", "Oportunidades"], "title.opportunities": ["Active opportunities.", "Oportunidades activas."],
-    "nav.prepare": ["Interviews & Follow-ups", "Entrevistas y Seguimientos"], "title.prepare": ["Interviews and follow-ups.", "Entrevistas y seguimientos."],
-    "nav.activity": ["Activity & Proposals", "Actividad y Propuestas"], "title.activity": ["Tasks, proposals, and log.", "Tareas, propuestas y registro."],
-    "nav.today": ["Opportunities", "Oportunidades"], "title.today": ["Active opportunities.", "Oportunidades activas."],
+    "nav.opportunities": ["Jobs", "Ofertas"], "title.opportunities": ["Jobs.", "Ofertas."],
+    "nav.prepare": ["Follow-ups", "Seguimientos"], "title.prepare": ["Interviews and follow-ups.", "Entrevistas y seguimientos."],
+    "nav.activity": ["Activity", "Actividad"], "title.activity": ["Tasks, proposals, and log.", "Tareas, propuestas y registro."],
+    "nav.today": ["Jobs", "Ofertas"], "title.today": ["Jobs.", "Ofertas."],
     "nav.office": ["Office", "Oficina"], "title.office": ["Your recruitment office.", "Tu oficina de selección."],
     "grp.daily": ["Daily", "Diario"], "grp.tools": ["Tools", "Herramientas"], "grp.app": ["App", "Aplicación"],
     "nav.about": ["About", "Acerca de"], "title.about": ["About Hireframe.", "Acerca de Hireframe."],
@@ -429,7 +429,7 @@
   var state = {
     rows: [], head: [], handle: null, dirty: false, editing: null, selected: null,
     filter: "all", q: "", sortKey: "date_found", sortDir: -1, ref: new Date(), label: "",
-    view: "dashboard", lang: "en", theme: "light", limit: 3, wiz: null, props: [], rev: null, craft: { by: "cv_version", pick: -1 }, fu: { open: -1, lang: "", tone: "", text: "", edited: false }, fb: null, proof: { hooks: null, vault: null, hl: "", vl: "" },
+    view: "home", lang: "en", theme: "light", limit: 3, wiz: null, props: [], rev: null, craft: { by: "cv_version", pick: -1 }, fu: { open: -1, lang: "", tone: "", text: "", edited: false }, fb: null, proof: { hooks: null, vault: null, hl: "", vl: "" },
     oppFamily: "all", oppShowClosed: false, oppTab: "new", prepTab: "interviews", prepIdx: -1, actTab: "tasks",
     today: null, activity: [], settings: null, lines: null, actWho: "all", dreams: [], dreamForm: false, dreamsCleared: false,
     tasks: [], tasksAttention: 0, tasksCorrupted: false, tasksError: "", openDraft: null, taskNote: "", officeAgent: "scout", pendingDraftId: null,
@@ -574,6 +574,7 @@
   /* ---------- Chrome ---------- */
   function navIcon(id) {
     var paths = {
+      home: '<path d="M21 12a8 8 0 0 1-8 8H4l1.8-3.2A8 8 0 1 1 21 12z"/><path d="M9 12h.01M13 12h.01M17 12h.01"/>',
       dashboard: '<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
       workspace: '<path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
       opportunities: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
@@ -619,6 +620,8 @@
   }
   function renderTop() {
     var s = stats();
+    var inData = ["tracker", "board", "dashboard", "overview"].indexOf(state.view) >= 0; // file details only where the file is what you are looking at
+    $("#meta").hidden = !inData && !state.dirty;
     $("#meta").textContent = (state.label || "Tracker") + "  ·  " + s.rows.length + " " + tl("meta.listings") + "  ·  " + tl("meta.asof") + " " + state.ref.toISOString().slice(0, 10) +
       (state.dirty ? "  ·  " + tl("meta.unsaved") : state.handle ? "  ·  " + tl("meta.saved") : state.isSample ? "" : "  ·  " + tl("meta.copy"));
     var subEl = $("#titleSub");
@@ -649,10 +652,8 @@
     var a = "";
     var ready = state.dirState === "ready";
     var wsActive = window.HireframeWorkspaceSurface && (window.HireframeWorkspaceSurface.isOpen() || window.HireframeWorkspaceSurface.isMinimized());
-    a += '<button class="btn sm ' + (wsActive ? "accent" : "ghost") + '" type="button" data-act="ws-surf-open">' + esc(state.lang === "es" ? "Espacio" : "Workspace") + '</button>';
-    if (state.view !== "office") {
-      a += '<button class="btn sm ghost" type="button" data-act="rec-goto">' + esc(state.lang === "es" ? "Recepción" : "Reception") + '</button>';
-    }
+    if (wsActive) a += '<button class="btn sm accent" type="button" data-act="ws-surf-open">' + esc(state.lang === "es" ? "Documentos" : "Documents") + '</button>';
+    if (srv.token) a += '<button class="btn sm ghost" type="button" data-act="rec-goto">' + esc(state.lang === "es" ? "Pedir a Nora" : "Ask Nora") + '</button>';
     if (state.view === "office" || state.view === "tracker" || state.view === "board") {
       a += '<div class="seg ws-switch" role="group" aria-label="' + esc(tl("ws.switch")) + '">' +
         '<button type="button" data-act="ws-switch" data-ws="office" aria-pressed="' + (state.view === "office") + '">' + esc(tl("nav.office")) + '</button>' +
@@ -723,8 +724,7 @@
         onRefresh: function () { loadTasks(); if (srv.token) scanFolder(true); },
         onEditRow: function (idx) { openEditor(idx); },
         onAskReception: function (q) {
-          location.hash = "#office";
-          setTimeout(function () { if (window.HireframeReception) window.HireframeReception.ask(q); }, 80);
+          if (window.HireframeHome) window.HireframeHome.send(q);
         }
       });
     }
@@ -737,15 +737,28 @@
         esc: esc,
         onRefresh: function () { loadTasks(); if (srv.token) scanFolder(true); },
         onViewUpdate: function () {
+          if (state.view === "home") { if (window.HireframeHome) window.HireframeHome.update(); return; }
           if (state.view === "office" && !(window.HireframeReception && window.HireframeReception.isInputFocused())) {
             $("#view").innerHTML = viewOffice();
           }
         }
       });
     }
+    if (window.HireframeHome) {
+      window.HireframeHome.setContext({
+        lang: state.lang, hasServer: !!(srv.token), srvApi: srvApi, toast: toast, esc: esc, state: state, tl: tl, t: t,
+        stats: stats, followups: followList, philosophyMode: persMode,
+        onRefresh: function () { loadTasks(); if (srv.token) scanFolder(true); }
+      });
+    }
     if (!state.intel && state.dir && state.dir.server) loadIntel();
     renderNav(); renderTop();
     var v = state.view, box = $("#view");
+    document.body.classList.toggle("is-home", v === "home");
+    if (v === "home" && window.HireframeHome) {
+      if ($("#hmThread")) window.HireframeHome.update(); else window.HireframeHome.mount(box);
+      return;
+    }
     try {
       if (v === "dashboard" || v === "overview") box.innerHTML = viewDashboard();
       else if (v === "opportunities" || v === "today") box.innerHTML = viewOpportunities();
@@ -895,7 +908,7 @@
       var rUrl = (r.raw && r.raw.url) || "";
       var rev = (window.HireframeEngine && window.HireframeEngine.findReviewItem) ? window.HireframeEngine.findReviewItem(r.company, r.role, rUrl) : null;
       var actBtns = rUrl
-        ? '<button type="button" class="btn sm accent" data-act="opp-fill-form" data-i="' + idx + '">' + esc(es ? "Preparar y rellenar" : "Prepare & fill") + '</button>'
+        ? '<button type="button" class="btn sm accent" data-act="opp-fill-form" data-i="' + idx + '">' + esc(es ? "Preparar" : "Prepare") + '</button>'
         : '<button type="button" class="btn sm accent" data-act="opp-prepare" data-i="' + idx + '">' + esc(es ? "Preparar candidatura" : "Prepare application") + '</button>';
       if (rev && rev.status !== "submitted") {
         actBtns += ' <button type="button" class="btn sm ghost" data-act="opp-open-review" data-id="' + esc(rev.id) + '">' + esc(es ? "Revisar y enviar" : "Review and send") + '</button>';
@@ -909,7 +922,7 @@
     });
     var actionsBody = actItems.length
       ? '<ul style="list-style:none;margin:0;padding:0">' + actItems.join("") + '</ul>'
-      : '<p class="empty">' + esc(es ? "Todo al día. Ejecuta Descubrir ofertas para encontrar nuevas oportunidades." : "All caught up. Run Discover opportunities to bring in fresh roles.") + '</p>';
+      : '<p class="empty">' + esc(es ? "Todo al día. Pulsa Buscar ofertas nuevas para traer más." : "All caught up. Press Find new jobs to bring in more.") + '</p>';
     h += card("c12", es ? "Acciones para hoy" : "Actions today", es ? "Una acción principal clara por elemento" : "One clear primary action per item", actionsBody);
 
     // D. Response Patterns (time to response, source, role family)
@@ -1672,24 +1685,21 @@
     var st = rep.status || "ok";
     var pillCls = st === "failed" ? "is-err" : (st === "partial" ? "is-waiting" : "is-done");
     var stLbl = st === "failed" ? (es ? "Búsqueda fallida" : "Search failed") : (st === "partial" ? (es ? "Búsqueda parcial" : "Partial search") : (es ? "Búsqueda completa" : "Search complete"));
-    var summary = (tot.sources_ok || 0) + " " + (es ? "fuentes OK" : "sources OK") +
-      (tot.sources_failed ? (" · " + tot.sources_failed + " " + (es ? "fallidas" : "failed")) : "") +
-      (tot.sources_skipped_manual ? (" · " + tot.sources_skipped_manual + " " + (es ? "manuales" : "manual")) : "") +
-      " · " + (tot.new || 0) + " " + (es ? "nuevas" : "new") +
-      " · " + (tot.duplicates || 0) + " " + (es ? "duplicadas" : "duplicates") +
-      " · " + (tot.gated || 0) + " " + (es ? "filtradas" : "gated");
+    var when = rep.completed_at ? new Date(rep.completed_at) : null;
+    when = when && !isNaN(when) ? when.toLocaleString(es ? "es-ES" : "en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
+    var nOk = tot.sources_ok || 0, nNew = tot.new || 0, nOut = tot.gated || 0;
+    var summary = (es ? nOk + (nOk === 1 ? " fuente" : " fuentes") + ", " + nNew + (nNew === 1 ? " oferta nueva" : " ofertas nuevas") + (nOut ? ", " + nOut + (nOut === 1 ? " descartada" : " descartadas") + " por tus condiciones" : "")
+      : nOk + (nOk === 1 ? " source" : " sources") + ", " + nNew + (nNew === 1 ? " new job" : " new jobs") + (nOut ? ", " + nOut + " ruled out by your conditions" : "")) +
+      (tot.sources_failed ? (es ? ", " + tot.sources_failed + " sin respuesta" : ", " + tot.sources_failed + " did not answer") : "") + ".";
     var srcList = (rep.sources || []).map(function (src) {
       var sCls = src.status === "failed" ? "is-err" : (src.status === "skipped_manual" ? "is-paused" : "is-done");
       return '<li style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:4px 0;border-bottom:1px solid var(--line)">' +
         '<span><span class="status-pill ' + sCls + '">' + esc(src.status) + '</span> <strong>' + esc(src.name) + '</strong> <span class="muted small">(' + esc(src.type) + ')</span></span>' +
         '<span class="muted small mono">' + esc(src.error ? src.error : ("fetched " + src.fetched + " · new " + src.new + " · dup " + src.duplicates + " · gated " + src.gated)) + '</span></li>';
     }).join("");
-    return '<section class="card" style="margin-bottom:16px">' +
-      '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">' +
-        '<div><span class="status-pill ' + pillCls + '">' + esc(stLbl) + '</span> <span class="muted small" style="margin-left:8px">' + esc(summary) + '</span></div>' +
-        '<span class="muted small mono">' + esc(rep.completed_at || "") + '</span>' +
-      '</div>' +
-      (srcList ? '<details style="margin-top:8px"' + (st !== "ok" ? " open" : "") + '><summary class="small muted" style="cursor:pointer">' + esc(es ? "Detalle por fuente" : "Per-source report") + '</summary><ul style="list-style:none;margin:8px 0 0;padding:0">' + srcList + '</ul></details>' : "") +
+    return '<section class="opp-run">' +
+      '<p class="muted small">' + (st !== "ok" ? '<span class="status-pill ' + pillCls + '">' + esc(stLbl) + '</span> ' : "") + esc((when ? (es ? "Última búsqueda, " : "Last search, ") + when + ": " : "") + summary) + '</p>' +
+      (srcList ? '<details' + (st === "failed" ? " open" : "") + '><summary class="small muted" style="cursor:pointer">' + esc(es ? "Ver fuentes" : "See sources") + '</summary><ul style="list-style:none;margin:8px 0 0;padding:0">' + srcList + '</ul></details>' : "") +
     '</section>';
   }
   function viewOpportunities() {
@@ -1710,9 +1720,9 @@
       ? window.HireframeEligibility.resolveDreamItems(state.rows, state.dreams, na).uniqueCount
       : state.rows.filter(function (r) { return r.dream && !isLegacyDreamWatchRow(r); }).length;
     var tabBar = '<div style="margin-bottom:16px"><div class="view-tabs" role="tablist">' +
-      '<button type="button" role="tab" aria-selected="' + (tab === "new") + '" data-act="opp-tab" data-tab="new">' + esc(es ? "Nuevas / Por revisar" : "New / To review") + " (" + parts.opportunities.length + ")" + '</button>' +
+      '<button type="button" role="tab" aria-selected="' + (tab === "new") + '" data-act="opp-tab" data-tab="new">' + esc(es ? "Por revisar" : "To review") + " (" + parts.opportunities.length + ")" + '</button>' +
       '<button type="button" role="tab" aria-selected="' + (tab === "dreams") + '" data-act="opp-tab" data-tab="dreams">' + esc(tl("dr.title")) + (dreamCount ? " (" + dreamCount + ")" : "") + '</button>' +
-      '<button type="button" role="tab" aria-selected="' + (tab === "pipeline") + '" data-act="opp-tab" data-tab="pipeline">' + esc(es ? "Candidaturas en curso" : "Application pipeline") + " (" + parts.pipeline.length + ")" + '</button>' +
+      '<button type="button" role="tab" aria-selected="' + (tab === "pipeline") + '" data-act="opp-tab" data-tab="pipeline">' + esc(es ? "En curso" : "In progress") + " (" + parts.pipeline.length + ")" + '</button>' +
       '<button type="button" role="tab" aria-selected="' + (tab === "closed") + '" data-act="opp-tab" data-tab="closed">' + esc(es ? "Cerradas" : "Closed") + " (" + parts.closed.length + ")" + '</button>' +
       ((parts.review.length > 0 || tab === "review") ? '<button type="button" role="tab" aria-selected="' + (tab === "review") + '" data-act="opp-tab" data-tab="review">' + esc(es ? "Estado por revisar" : "Needs review") + " (" + parts.review.length + ")" + '</button>' : '') +
       '</div></div>';
@@ -1783,7 +1793,7 @@
       }).join("") +
       '</div>' +
       '<div style="display:flex;gap:8px;align-items:center">' +
-      (tab === "new" && srv.token ? '<button type="button" class="btn sm accent" data-act="recipe-open" data-recipe="discover_opportunities">' + esc(es ? "Descubrir ofertas" : "Discover opportunities") + '</button>' : '') +
+      (tab === "new" && srv.token ? '<button type="button" class="btn sm accent" data-act="recipe-open" data-recipe="discover_opportunities">' + esc(es ? "Buscar ofertas nuevas" : "Find new jobs") + '</button>' : '') +
       '</div></div>';
 
     if (!filtered.length) {
@@ -1823,10 +1833,12 @@
       }
       var dimsLine = r.dims ? ("D:" + r.dims[0] + " S:" + r.dims[1] + " L:" + r.dims[2] + " E:" + r.dims[3] + " T:" + r.dims[4]) : (es ? "Sin desglose de dimensiones" : "No dimension breakdown");
       var factsParts = [];
-      if (sf.work_arrangement && sf.work_arrangement !== "unknown") factsParts.push(sf.work_arrangement + (ev.work_arrangement_quote ? ' ("' + ev.work_arrangement_quote + '")' : ""));
+      if (sf.work_arrangement && sf.work_arrangement !== "unknown") factsParts.push({ remote: es ? "Remoto" : "Remote", hybrid: es ? "Híbrido" : "Hybrid", onsite: es ? "Presencial" : "On-site" }[sf.work_arrangement] || sf.work_arrangement);
       if (sf.location) factsParts.push(sf.location);
       if (sf.salary) factsParts.push(sf.salary);
-      if (intel && intel.timestamps && intel.timestamps.first_discovered_at) factsParts.push((es ? "Detectada: " : "First seen: ") + intel.timestamps.first_discovered_at.slice(0, 10));
+      var gateWhy = gateCls === "is-done" ? "" : String(gateText).replace(/^(?:fail|unclear):?\s*/, "");
+      var lacks = String(ai.gap || "").replace(/^missing:\s*/, "");
+      var fitLine = [ai.match ? (es ? "Coincide: " : "Matches: ") + ai.match : (r.dims ? dimsLine : ""), lacks ? (es ? "No está en tu CV: " : "Not in your CV: ") + lacks : (r.notes || "").slice(0, 120)].filter(Boolean).join(". ") || dimsLine;
       var fitProv = ai.scorer ? (ai.scorer + (ai.provider_name && ai.provider_name !== "none" ? " · " + ai.provider_name : "")) : "";
       var cta = window.HireframeEligibility
         ? window.HireframeEligibility.primaryActionForOpportunity(r, state.lang, { appliedIndex: parts.appliedIndex })
@@ -1864,17 +1876,17 @@
             formBadge +
             (det.possible_duplicate_of ? '<span class="tag caution">' + esc(es ? "Posible duplicada" : "Possible duplicate") + '</span>' : '') +
             (intel && Array.isArray(intel.changes) && intel.changes.length ? '<span class="tag accent">' + esc(es ? "Cambio detectado" : "Snapshot changed") + '</span>' : '') +
-            '<span class="status-pill ' + gateCls + '">' + esc(es ? "Filtro: " + gateText : "Gate: " + gateText) + '</span>' +
-            '<span class="tag accent">' + esc(r.score != null ? r.score.toFixed(1) : "—") + '</span>' +
+            (gateCls === "is-done" ? "" : '<span class="status-pill ' + gateCls + '">' + esc(r.gated ? (es ? "Descartada" : "Ruled out") : (es ? "Por comprobar" : "Check this")) + '</span>') +
+            (r.score != null ? '<span class="tag accent" title="' + esc(es ? "Encaje sobre 5" : "Fit out of 5") + '">' + esc(r.score.toFixed(1) + (es ? " de 5" : " of 5")) + '</span>' : "") +
           '</div>' +
         '</div>' +
         '<div class="opp-split">' +
-          '<div><strong>' + esc(es ? "Hechos y requisitos de fuente" : "Source facts & hard gates") + '</strong><p class="muted" style="margin-top:4px">' + esc(r.gated ? (es ? "Bloqueado por filtro: " + gateText : "Blocked by gate: " + gateText) : (es ? "Sin bloqueos (" + gateText + ")" : "No gate blockers (" + gateText + ")")) + (factsParts.length ? " · " + esc(factsParts.join(" · ")) : "") + '</p></div>' +
-          '<div><strong>' + esc(es ? "Evaluación de encaje" : "Fit assessment") + (fitProv ? ' <span class="muted small">(' + esc(fitProv) + ')</span>' : '') + '</strong><p class="muted" style="margin-top:4px">' + esc(ai.match || dimsLine) + (ai.gap ? " · " + esc(ai.gap) : (r.notes ? " · " + esc(r.notes.slice(0, 120)) : "")) + '</p></div>' +
+          '<div><strong>' + esc(es ? "La oferta dice" : "The listing says") + '</strong><p class="muted" style="margin-top:4px">' + esc(factsParts.join(" · ") || (es ? "Ni lugar ni sueldo." : "No place or pay stated.")) + (gateWhy ? '<br>' + esc((r.gated ? (es ? "Descartada: " : "Ruled out: ") : (es ? "Por comprobar: " : "Check: ")) + gateWhy) : "") + '</p></div>' +
+          '<div><strong>' + esc(es ? "Tu encaje" : "Your fit") + (ai.scorer === "rough" ? ' <span class="muted small">' + esc(es ? "(estimación)" : "(estimate)") + '</span>' : (fitProv ? ' <span class="muted small">(' + esc(fitProv) + ')</span>' : '')) + '</strong><p class="muted" style="margin-top:4px">' + esc(fitLine) + '</p></div>' +
         '</div>' +
         '<div class="primary-action-row">' +
           (url && !r.applied && (!reviewItem || reviewItem.status !== "submitted")
-            ? '<button type="button" class="btn sm accent" data-act="opp-fill-form" data-i="' + idx + '">' + esc(es ? "Preparar y rellenar" : "Prepare & fill") + '</button>'
+            ? '<button type="button" class="btn sm accent" data-act="opp-fill-form" data-i="' + idx + '">' + esc(es ? "Preparar" : "Prepare") + '</button>'
             : '<button type="button" class="btn sm accent" data-act="' + esc(cta.act) + '" data-i="' + idx + '">' + esc(cta.label) + '</button>') +
           (reviewItem && reviewItem.status !== "submitted"
             ? '<button type="button" class="btn sm accent" data-act="opp-open-review" data-id="' + esc(reviewItem.id) + '">' + esc(es ? "Revisar y enviar" : "Review and send") + '</button>' +
@@ -2338,6 +2350,11 @@
       state.tasksError = d.error || "";
       if (window.HireframeWorkspaceSurface) window.HireframeWorkspaceSurface.syncTasks(state.tasks);
       renderNav();
+      if (state.view === "home") {
+        if (window.HireframeHome) window.HireframeHome.update();
+        if (d.running_count > 0 && !_tasksPoll) _tasksPoll = setTimeout(function () { _tasksPoll = null; loadTasks(); }, 3000);
+        return;
+      }
       if (state.view === "activity" || state.view === "office" || state.view === "settings") {
         if (state.view === "office" && window.HireframeReception && window.HireframeReception.isInputFocused()) {
           if (d.running_count > 0 && !_tasksPoll) {
@@ -2500,6 +2517,7 @@
     return window.HireframeOffice.view({ state: state, stats: stats(), followups: followList(), philosophyMode: persMode(), perspective: persPick(), tl: tl, t: t, esc: esc });
   }
   function selectOfficeAgent(agId, triggerEl) {
+    if (state.view === "home" && window.HireframeHome) { window.HireframeHome.selectAgent(agId || "scout"); return; }
     state.officeAgent = agId || "scout";
     var fromRoster = !!(triggerEl && triggerEl.classList && triggerEl.classList.contains("off-card"));
     if (state.view === "office") {
@@ -2844,8 +2862,9 @@
       }).then(function (names) {
         state.lastScan = Date.now();
         if (names.length) {
-          if (first) toast(t("toast.connected", { d: state.dirName, f: names.join(", ") }));
-          else toast(t("toast.refreshed", { f: names.join(", ") }));
+          if (first && state.dir && state.dir.server) { /* the app opened its own folder: nothing to announce */ }
+          else if (first) toast(t("toast.connected", { d: state.dirName, f: names.join(", ") }));
+          else if (state.view !== "home") toast(t("toast.refreshed", { f: names.join(", ") })); // Home already shows what changed
         } else if (clearedSample) {
           render();
         }
@@ -2937,7 +2956,7 @@
       srvApi("workspace/state").then(function (r) { return r.json(); }).then(function (ws) {
         state.workspace = ws;
         if ((ws.experience_state === "first_time_user" || ws.experience_state === "not_started") && (!location.hash || location.hash === "#today")) {
-          location.hash = "#onboarding";
+          location.hash = "#home";
         }
       }).catch(function () {});
       srvApi("profile").then(function (r) { return r.json(); }).then(function (p) { state.profileCache = p; }).catch(function () {});
@@ -2994,7 +3013,7 @@
 
   /* ---------- Events ---------- */
   function route() {
-    var v = (location.hash || "#dashboard").slice(1), ok = ["dashboard", "opportunities", "today", "activity", "office", "overview", "tracker", "board", "log", "inbox", "review", "followups", "steady", "craft", "proof", "prepare", "settings", "onboarding", "about", "dreams"];
+    var v = (location.hash || "#home").slice(1), ok = ["home", "dashboard", "opportunities", "today", "activity", "office", "overview", "tracker", "board", "log", "inbox", "review", "followups", "steady", "craft", "proof", "prepare", "settings", "onboarding", "about", "dreams"];
     if (v === "scout" || v === "apply") v = "opportunities";
     if (v === "overview") v = "dashboard";
     if (v === "today") v = "opportunities";
@@ -3002,7 +3021,7 @@
     if (v === "inbox") { v = "activity"; state.actTab = "proposals"; }
     if (v === "followups") { v = "prepare"; state.prepTab = "followups"; }
     if (v === "workspace") v = (state.wsView === "tracker" || state.wsView === "board") ? state.wsView : "office";
-    state.view = ok.indexOf(v) >= 0 ? v : "dashboard";
+    state.view = ok.indexOf(v) >= 0 ? v : "home";
     if (state.view === "office" || state.view === "tracker" || state.view === "board") {
       state.wsView = state.view;
       store("jo.wsView", state.wsView);
@@ -3018,7 +3037,7 @@
       openTaskDraft(pid);
     }
   }
-  window.addEventListener("hashchange", function () { route(); var h1 = $("#title"); h1.setAttribute("tabindex", "-1"); h1.focus({ preventScroll: true }); });
+  window.addEventListener("hashchange", function () { route(); if (state.view === "home") return; var h1 = $("#title"); h1.setAttribute("tabindex", "-1"); h1.focus({ preventScroll: true }); });
 
   document.addEventListener("click", function (e) {
     var th = e.target.closest("[data-theme-set]");
@@ -3046,6 +3065,8 @@
     var el = e.target.closest("[data-act]"); if (!el) return;
     var act = el.dataset.act, i = +el.dataset.i;
     var mo = el.closest("details.more"); if (mo) mo.removeAttribute("open");
+    if (/^(home-|ai-)/.test(act) && window.HireframeHome && window.HireframeHome.handleAction(act, el)) { if (el.tagName === "A") e.preventDefault(); return; }
+    var jd = document.getElementById("jumpDialog"); if (jd && jd.open) jd.close();
     if (act.indexOf("ob-") === 0 && window.HireframeOnboarding && window.HireframeOnboarding.handleAction(act, el)) return;
     if (act.indexOf("eng-") === 0 && window.HireframeEngine && window.HireframeEngine.handleAction(act, el)) return;
     if (act.indexOf("st-") === 0 && window.HireframeSettings && window.HireframeSettings.handleAction(act, el)) return;
@@ -3053,10 +3074,8 @@
     if ((act.indexOf("ws-surf-") === 0 || act.indexOf("ws-br-") === 0) && window.HireframeWorkspaceSurface && window.HireframeWorkspaceSurface.handleAction(act, el)) return;
     if (act.indexOf("rec-") === 0) {
       if (act === "rec-goto") {
-        state.wsView = "office";
-        store("jo.wsView", "office");
-        location.hash = "#office";
-        if (window.HireframeReception) window.HireframeReception.focusInput();
+        location.hash = "#home";
+        setTimeout(function () { if (window.HireframeHome) window.HireframeHome.focus(); }, 60);
         return;
       }
       if (window.HireframeReception && window.HireframeReception.handleAction(act, el)) return;
@@ -3442,14 +3461,20 @@
   $("#file").addEventListener("change", function (e) { readFile(e.target.files[0]); e.target.value = ""; });
   ["dragenter", "dragover"].forEach(function (ev) { document.addEventListener(ev, function (e) { e.preventDefault(); document.body.classList.add("dragging"); }); });
   ["dragleave", "drop"].forEach(function (ev) { document.addEventListener(ev, function (e) { e.preventDefault(); document.body.classList.remove("dragging"); }); });
-  document.addEventListener("drop", function (e) { if (e.dataTransfer && e.dataTransfer.files.length) readFile(e.dataTransfer.files[0]); });
+  document.addEventListener("drop", function (e) { 
+    var f = e.dataTransfer && e.dataTransfer.files[0];
+    if (!f) return;
+    if (/\.csv$/i.test(f.name)) readFile(f); // a table is a tracker, a document is a CV
+    else if (window.HireframeHome && window.HireframeHome.isCv(f.name)) window.HireframeHome.attach(f);
+    else toast(state.lang === "es" ? "Suelta un CV (PDF, Word o texto) o un tracker en CSV." : "Drop a CV (PDF, Word or text) or a CSV tracker.");
+  });
   window.addEventListener("beforeunload", function (e) { if (state.dirty) { e.preventDefault(); e.returnValue = ""; } });
 
   var sl = fetchStore("jo.lang"), sth = fetchStore("jo.theme");
   if (sl === "es" || sl === "en") state.lang = sl;
   if (sth === "dark" || sth === "light") state.theme = sth;
   document.documentElement.dataset.theme = state.theme;
-  state.view = (location.hash || "#today").slice(1);
+  state.view = (location.hash || "#home").slice(1);
   if (srv.local && srv.token) {
     state.label = ""; state.isSample = false;
     route();

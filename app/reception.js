@@ -61,6 +61,14 @@
     rest.unshift(plan);
     st.plans = rest.slice(0, 15);
     st.activePlanId = plan.id;
+    if (root.HireframeOffice && root.HireframeOffice.notePlan) root.HireframeOffice.notePlan(plan);
+  }
+
+  // A plan started from the Home conversation: follow it here, so there is one poller and one source for the office.
+  function track(plan) {
+    upsertPlan(plan);
+    if (ctx.onViewUpdate) ctx.onViewUpdate();
+    schedulePoll(true);
   }
 
   function stopPoll() {
@@ -70,7 +78,7 @@
     }
   }
 
-  function schedulePoll() {
+  function schedulePoll(first) {
     stopPoll();
     var pl = getActivePlan();
     if (!pl || pl.status !== "running" || !ctx.hasServer || !ctx.srvApi) return;
@@ -85,7 +93,7 @@
           schedulePoll();
         })
         .catch(function () {});
-    }, 2000);
+    }, first === true ? 300 : 1200);
   }
 
   function ensureLoaded(nextCtx) {
@@ -325,20 +333,8 @@
     return '<li class="rec-decision"><span>' + escHtml(d.message) + "</span>" + btn + "</li>";
   }
 
-  function renderPlan(pl) {
-    if (!pl) return "";
-    var pls = label(PLAN_LABEL, pl.status);
-    var clar = pl.status === "clarification_needed" || pl.clarification_needed;
-
-    var intent = pl.intent || {};
-    var how = intent.source === "model"
-      ? txt("Understood with ", "Interpretado con ") + (intent.provider || txt("a configured model", "un modelo configurado"))
-      : txt("Understood with the offline interpreter (no model in use)", "Interpretado con el intérprete sin conexión (sin modelo)");
-    var understood = pl.understanding
-      ? '<div class="rec-understood"><p>' + escHtml(pl.understanding) + '</p><p class="muted small">' + escHtml(how) + "</p></div>"
-      : "";
-
-    var stepsHtml = (pl.steps || []).map(function (s) {
+  function stepsView(pl) {
+    return (pl.steps || []).map(function (s) {
       var title = (s.title && (s.title[ctx.lang] || s.title.en)) || s.workflow_or_recipe;
       var routeTag = (s.execution_mode === "deterministic" || !s.provider_name || s.provider_name === "none")
         ? '<span class="tag">' + escHtml(txt("local rules", "reglas locales")) + "</span>"
@@ -365,6 +361,22 @@
         (openBtn ? '<div>' + openBtn + "</div>" : "") +
         "</div>";
     }).join("");
+  }
+
+  function renderPlan(pl) {
+    if (!pl) return "";
+    var pls = label(PLAN_LABEL, pl.status);
+    var clar = pl.status === "clarification_needed" || pl.clarification_needed;
+
+    var intent = pl.intent || {};
+    var how = intent.source === "model"
+      ? txt("Understood with ", "Interpretado con ") + (intent.provider || txt("a configured model", "un modelo configurado"))
+      : txt("Understood with the offline interpreter (no model in use)", "Interpretado con el intérprete sin conexión (sin modelo)");
+    var understood = pl.understanding
+      ? '<div class="rec-understood"><p>' + escHtml(pl.understanding) + '</p><p class="muted small">' + escHtml(how) + "</p></div>"
+      : "";
+
+    var stepsHtml = stepsView(pl);
 
     var actionRow = "";
     if (pl.status === "proposed" || pl.status === "ready") {
@@ -491,6 +503,9 @@
     getActivePlan: getActivePlan,
     getPlan: getPlan,
     renderPlan: renderPlan,
+    renderSteps: stepsView,
+    outcomeText: outcomeText,
+    track: track,
     _state: st
   };
 
