@@ -16,7 +16,7 @@ body { font-size: 16px; }
 .ds-bar nav { display: flex; gap: var(--s-4); flex-wrap: wrap; }
 .ds-bar a { color: var(--ink-muted); text-decoration: none; font-size: 14px; }
 .ds-bar a:hover { color: var(--ink); text-decoration: underline; }
-.ds-wrap { width: min(1080px, 100% - 2 * var(--gutter)); margin-inline: auto; padding-bottom: var(--s-9); }
+.ds-wrap { width: min(1080px, 100% - 2 * var(--gutter)); margin-inline: auto; padding-bottom: var(--s-8); }
 .ds-hero { padding: var(--s-8) 0 var(--s-6); }
 .ds-hero h1 { max-width: 16ch; }
 .ds-hero p { font-size: 20px; color: var(--ink-muted); max-width: 52ch; margin-top: var(--s-4); }
@@ -83,10 +83,10 @@ footer.ds-foot { padding: var(--s-7) var(--gutter); color: var(--ink-muted); fon
   <section class="ds-sec" id="principles" aria-labelledby="h-pr"><h2 id="h-pr">Principios</h2>
     <p class="lead">Cuatro reglas deciden la mayoría de las cuestiones de diseño en este producto.</p>
     <ul class="ds-principles">
-      <li><h3>Calma antes que urgencia</h3><p>Una búsqueda de empleo ya es estresante. Sin alarmas rojas, sin rachas, sin cuentas atrás. La precaución es ámbar y siempre dice por qué.</p></li>
+      <li><h3>Calma antes que urgencia</h3><p>Una búsqueda de empleo ya es estresante. Sin rachas ni cuentas atrás. El rojo se guarda para errores y para acciones que pierden datos, y siempre dice por qué.</p></li>
       <li><h3>Números honestos</h3><p>Las muestras pequeñas se etiquetan como pequeñas. Un número nunca aparece sin su etiqueta y, cuando importa, su rango.</p></li>
       <li><h3>El texto lleva el significado</h3><p>El color, la forma y la posición solo añaden énfasis. Cada estado tiene palabras, así que sobrevive a colores forzados y daltonismo.</p></li>
-      <li><h3>Funciona con teclado</h3><p>Cada control es un botón, enlace o campo real con anillo de foco visible y objetivo de 40 px.</p></li>
+      <li><h3>Funciona con teclado</h3><p>Cada control es un botón, enlace o campo real con anillo de foco visible y objetivo de 36 px.</p></li>
     </ul>
   </section>
 
@@ -99,11 +99,11 @@ footer.ds-foot { padding: var(--s-7) var(--gutter); color: var(--ink-muted); fon
   </section>
 
   <section class="ds-sec" id="type" aria-labelledby="h-ty"><h2 id="h-ty">Tipografía</h2>
-    <p class="lead">Dos familias, ambas del sistema, para que la página no haga peticiones de fuentes. Display para titulares y números, sans para todo lo demás, mono para fechas y código.</p>
+    <p class="lead">Instrument Sans y JetBrains Mono, incluidas con la app, así que no se pide nada a un servicio de fuentes. Display para titulares y números, sans para todo lo demás, mono para fechas y código.</p>
     <div class="ds-type">
       <div><code>h1 / --t-xl</code><span style="font-family:var(--display);font-size:clamp(2.2rem,4vw,3.4rem);line-height:1.02;letter-spacing:-.02em">La búsqueda, en cifras.</span></div>
       <div><code>Cifra KPI</code><span class="num" style="font-family:var(--display);font-weight:300;font-size:clamp(2.6rem,4.4vw,4.2rem);line-height:1">94</span></div>
-      <div><code>h2 / --t-lg 28</code><span style="font-family:var(--display);font-size:28px;letter-spacing:-.02em">Embudo</span></div>
+      <div><code>h2 / --t-lg 24</code><span style="font-family:var(--display);font-size:24px;letter-spacing:-.02em">Embudo</span></div>
       <div><code>--t-md 18</code><span style="font-size:18px;color:var(--ink-muted)">Busca libremente, desde nuevas fuentes o comprueba un enlace.</span></div>
       <div><code>--t-base 15</code><span>Texto base. Interlineado 1,55, como máximo 70 caracteres de ancho.</span></div>
       <div><code>--t-sm 13</code><span class="label">Texto de etiqueta y pie</span></div>
@@ -112,24 +112,24 @@ footer.ds-foot { padding: var(--s-7) var(--gutter); color: var(--ink-muted); fon
   </section>
 
   <section class="ds-sec" id="space" aria-labelledby="h-sp"><h2 id="h-sp">Espacio y forma</h2>
-    <p class="lead">Cada margen, relleno y separación sigue una retícula estricta de 4 px (0 o múltiplo de 4 px). Las tarjetas apiladas en una columna usan <code>.stack</code> con <code>--stack-gap</code> (20 px) para que los canales verticales y horizontales coincidan.</p>
+    <p class="lead">Cada margen, relleno y separación sigue una retícula estricta de 4 px (0 o múltiplo de 4 px). Las tarjetas apiladas en una columna usan <code>.stack</code> con <code>--stack-gap</code> (24 px) para que los canales verticales y horizontales coincidan.</p>
     <div class="ds-scale" aria-label="Escala de espaciado">
-      <div><code>--s-1</code><span class="num">4px</span><i style="width:16px"></i></div><div><code>--s-2</code><span class="num">8px</span><i style="width:32px"></i></div><div><code>--s-3</code><span class="num">12px</span><i style="width:48px"></i></div><div><code>--s-4</code><span class="num">16px</span><i style="width:64px"></i></div><div><code>--s-5</code><span class="num">20px</span><i style="width:80px"></i></div><div><code>--s-6</code><span class="num">24px</span><i style="width:96px"></i></div><div><code>--s-7</code><span class="num">32px</span><i style="width:128px"></i></div><div><code>--s-8</code><span class="num">48px</span><i style="width:192px"></i></div><div><code>--s-9</code><span class="num">64px</span><i style="width:256px"></i></div>
+      <div><code>--s-1</code><span class="num">4px</span><i style="width:16px"></i></div><div><code>--s-2</code><span class="num">8px</span><i style="width:32px"></i></div><div><code>--s-3</code><span class="num">12px</span><i style="width:48px"></i></div><div><code>--s-4</code><span class="num">16px</span><i style="width:64px"></i></div><div><code>--s-5</code><span class="num">24px</span><i style="width:96px"></i></div><div><code>--s-6</code><span class="num">32px</span><i style="width:128px"></i></div><div><code>--s-7</code><span class="num">48px</span><i style="width:192px"></i></div><div><code>--s-8</code><span class="num">72px</span><i style="width:288px"></i></div>
     </div>
     <div class="ds-radii" style="margin-top:var(--s-7)">
-      <div style="border-radius:var(--r-sm)"><span><code>--r-sm</code><br>4</span></div>
-      <div style="border-radius:var(--r-md)"><span><code>--r-md</code><br>6</span></div>
-      <div style="border-radius:var(--r-lg)"><span><code>--r-lg</code><br>8</span></div>
+      <div style="border-radius:var(--r-sm)"><span><code>--r-sm</code><br>6</span></div>
+      <div style="border-radius:var(--r-md)"><span><code>--r-md</code><br>10</span></div>
+      <div style="border-radius:var(--r-lg)"><span><code>--r-lg</code><br>14</span></div>
       <div style="border-radius:var(--r-pill)"><span><code>--r-pill</code></span></div>
       <div style="border-radius:var(--r-md);box-shadow:var(--shadow-pop)"><span><code>--shadow-pop</code><br>menús</span></div>
     </div>
   </section>
 
   <section class="ds-sec" id="motion" aria-labelledby="h-mo"><h2 id="h-mo">Movimiento</h2>
-    <p class="lead">El movimiento es breve y solo confirma una acción. Dos duraciones: 120 ms para controles, 250 ms para barras que cambian de ancho. Todo se apaga cuando el sistema pide movimiento reducido.</p>
+    <p class="lead">El movimiento es breve y solo confirma una acción. 120 ms para controles, 200 ms para barras que cambian de ancho, 320 ms para paneles. La oficina tiene sus propios pasos, y solo se mueven mientras hay trabajo real. Todo se apaga cuando el sistema pide movimiento reducido.</p>
     <div style="overflow-x:auto"><table class="ds-t"><thead><tr><th scope="col">Token</th><th scope="col">Valor</th><th scope="col">Para qué</th></tr></thead><tbody>
       <tr><td><code>--dur-1</code></td><td class="num">120 ms</td><td>Al pasar, pulsar y seleccionar en botones, chips y etiquetas</td></tr>
-      <tr><td><code>--dur-2</code></td><td class="num">250 ms</td><td>Barras en los gráficos de embudo, filtros y encaje</td></tr>
+      <tr><td><code>--dur-2</code></td><td class="num">200 ms</td><td>Barras en los gráficos de embudo, filtros y encaje</td></tr>
       <tr><td><code>--ease</code></td><td>ease</td><td>Todas las transiciones</td></tr>
     </tbody></table></div>
   </section>
@@ -149,7 +149,7 @@ footer.ds-foot { padding: var(--s-7) var(--gutter); color: var(--ink-muted); fon
 &lt;button class=&quot;btn caution&quot; type=&quot;button&quot;&gt;Borrar datos&lt;/button&gt;
 &lt;button class=&quot;btn&quot; type=&quot;button&quot; aria-disabled=&quot;true&quot;&gt;Guardar&lt;/button&gt;
 &lt;button class=&quot;btn ghost&quot; type=&quot;button&quot; aria-pressed=&quot;true&quot;&gt;Hecho&lt;/button&gt;</code></pre></details>
-<p class="ds-a11y"><strong>Accesibilidad.</strong> Elementos &lt;button&gt; reales. Altura mínima 40 px (WCAG 2.2 pide 24). Desactivado usa aria-disabled para seguir siendo enfocable y explicable. Los conmutadores usan aria-pressed y cambian su texto, no solo el color.</p></section>
+<p class="ds-a11y"><strong>Accesibilidad.</strong> Elementos &lt;button&gt; reales. Altura mínima 36 px (WCAG 2.2 pide 24). Desactivado usa aria-disabled para seguir siendo enfocable y explicable. Los conmutadores usan aria-pressed y cambian su texto, no solo el color.</p></section>
 <section class="ds-comp" aria-labelledby="c1"><div class="ds-comp-head"><h3 id="c1">Etiqueta</h3><p>Un estado que la persona necesita ver de un vistazo. Siempre lleva texto. El color solo añade énfasis.</p></div>
 <div class="ds-demo"><span class="tag">Esperando</span>
 <span class="tag accent">Entrevista</span>
@@ -252,7 +252,7 @@ footer.ds-foot { padding: var(--s-7) var(--gutter); color: var(--ink-muted); fon
 <div class="ds-demo"><p class="proof-empty">Nada cargado aún. Prueba los datos de ejemplo para ver cómo funciona, o carga tus propios archivos.</p></div>
 <details class="ds-code"><summary>Marcado</summary><pre><code>&lt;p class=&quot;proof-empty&quot;&gt;Nada cargado aún. Prueba los datos de ejemplo para ver cómo funciona, o carga tus propios archivos.&lt;/p&gt;</code></pre></details>
 <p class="ds-a11y"><strong>Accesibilidad.</strong> Texto plano junto a la acción principal, no solo una ilustración.</p></section>
-<section class="ds-comp" aria-labelledby="c9"><div class="ds-comp-head"><h3 id="c9">Retícula y pila</h3><p>Retícula de 12 columnas con canal de 20 px (<code>--grid-gap</code>). Envuelve las tarjetas apiladas de una columna en <code>.stack</code> (<code>--stack-gap</code>: 20 px) para que el espacio vertical y horizontal coincidan.</p></div>
+<section class="ds-comp" aria-labelledby="c9"><div class="ds-comp-head"><h3 id="c9">Retícula y pila</h3><p>Retícula de 12 columnas con canal de 24 px (<code>--grid-gap</code>). Envuelve las tarjetas apiladas de una columna en <code>.stack</code> (<code>--stack-gap</code>: 24 px) para que el espacio vertical y horizontal coincidan.</p></div>
 <div class="ds-demo"><div class="grid12" style="width:100%">
   <section class="card c8"><strong>Columna principal</strong><p class="muted small">Contenido principal</p></section>
   <div class="c4 stack">

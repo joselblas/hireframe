@@ -14,24 +14,26 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="../design/fx/fx.css">
 <style>
+@font-face { font-family: "Instrument Sans"; src: url("../app/fonts/InstrumentSans-Variable.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: "JetBrains Mono"; src: url("../app/fonts/JetBrainsMono-Variable.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
 :root {
-  --surface: #E1EBF0; --raised: #ffffff; --sunken: #D2E1E8;
-  --ink: #17313E; --muted: #4A6574; --faint: #476675;
-  --line: #C8D9E1; --accent: #2E5C72; --accent-soft: #CBE0E8; --on-accent: #ffffff;
-  --closed: #3F5967; --closed-soft: #E9F0F3; --aqua: #477A91;
-  --rust: #a0264f; --rust-soft: #ffe4ec; --calm: #1D5F6B; --calm-soft: #D3E8EC;
-  --shadow: 0 30px 80px -30px rgba(23,49,62,.32), 0 8px 24px -12px rgba(23,49,62,.16);
-  --serif: "Avenir Next", "Century Gothic", Futura, "Trebuchet MS", system-ui, sans-serif;
-  --sans: ui-sans-serif, -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
-  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --surface: #FFFFFF; --raised: #FFFFFF; --sunken: #F7F6F3;
+  --ink: #1C1B19; --muted: #4A4740; --faint: #6B675E;
+  --line: #EAE7E0; --accent: #2457D6; --accent-soft: #EAF0FE; --on-accent: #FFFFFF;
+  --closed: #4A4740; --closed-soft: #F0EEE9; --aqua: #2457D6;
+  --rust: #C4342B; --rust-soft: #FDEBE8; --calm: #1F8A4C; --calm-soft: #E3F4E9;
+  --shadow: 0 30px 80px -30px rgba(28,27,25,.18), 0 8px 24px -12px rgba(28,27,25,.10);
+  --serif: "Instrument Sans", ui-sans-serif, -apple-system, "Segoe UI", system-ui, sans-serif;
+  --sans: "Instrument Sans", ui-sans-serif, -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
 :root[data-theme="dark"] {
-  --surface: #0F2029; --raised: #16303C; --sunken: #0B171E;
-  --ink: #E1EBF0; --muted: #A9BEC8; --faint: #93AAB6;
-  --line: #244757; --accent: #D6AA58; --accent-soft: #20404E; --on-accent: #0F2029;
-  --closed: #B3C7D1; --closed-soft: #12262F; --aqua: #A9CDD4;
-  --rust: #ff9db8; --rust-soft: #3a1b2a; --calm: #A9CDD4; --calm-soft: #14323A;
-  --shadow: 0 30px 90px -30px rgba(0,0,0,.9), 0 0 0 1px rgba(255,255,255,.05);
+  --surface: #101217; --raised: #1A1E28; --sunken: #151821;
+  --ink: #EEF0F4; --muted: #BCC1CD; --faint: #99A0B0;
+  --line: #272C39; --accent: #7EA3FF; --accent-soft: #18254A; --on-accent: #0D1426;
+  --closed: #BCC1CD; --closed-soft: #151821; --aqua: #7EA3FF;
+  --rust: #FF7B70; --rust-soft: #3A1A18; --calm: #52C985; --calm-soft: #12301F;
+  --shadow: 0 30px 90px -30px rgba(0,0,0,.85), 0 0 0 1px rgba(255,255,255,.06);
 }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
@@ -257,7 +259,7 @@ code { font-family: var(--mono); font-size: .86em; background: var(--sunken); pa
 <p class="eyebrow rv">Chapter two</p><h2 class="display h2 rv">What I saw.</h2>
 <p class="rv">Then I started seeing repositories with tens of thousands of stars. A full design studio made of agents. A content workflow in a box. Impressive engineering.</p>
 <p class="rv">I wanted to add what I know as a UX designer to something like that. Not another example project. A tool that is <strong class="fx-mark">useful from the first day</strong>, calm, clear and under your control.</p>
-<p class="rv">And easy for a creative with no AI background. <span class="fx-line">No code.</span> No puzzle of setup files. One command to install, then a 15-minute chat. Any AI, including one on your own computer.</p>
+<p class="rv">And easy for a creative with no AI background. <span class="fx-line">No code.</span> No puzzle of setup files. Install it, drop your CV and type what you need. Any AI, including one on your own computer, or none.</p>
 </div></div></section>
 
 <section class="alt"><div class="wrap"><div class="center"><p class="eyebrow rv">Chapter three</p><h2 class="display h2 rv">What I made.</h2><p class="lede rv">Not a bigger pile of agents. A careful one, made for people who are not AI experts, with <span class="fx-line">three promises</span>.</p></div>
@@ -267,11 +269,11 @@ code { font-family: var(--mono); font-size: .86em; background: var(--sunken); pa
 <div class="card rv"><h3>You press the button.</h3><p>It never submits, sends a message, creates an account or enters a password. Drafts only. The last click is always yours.</p></div>
 </div>
 <div class="feat">
-<div class="card rv"><h3>A dashboard that tells the truth.</h3><p>Today's top five, the Activity log, your real odds in plain words with a range, funnel, fit radar, and a selectable daily point of view: Stoic, ikigai, life balance and more.</p></div>
+<div class="card rv"><h3>A dashboard that tells the truth.</h3><p>What the listing says next to your fit, the Activity log, your real odds in plain words with a range, the funnel, and a selectable daily point of view: Stoic, ikigai, life balance and more.</p></div>
 <div class="card rv"><h3>Small tools for the boring parts.</h3><p>Log an update one question at a time. Follow-up drafts in English or Spanish, reminders at 14 and 30 days, and a five-minute weekly review.</p></div>
 <div class="card rv"><h3>An assistant that proposes.</h3><p>It reads your mailbox export or Gmail connector and suggests tracker changes with a quote, flags recurring missing skills to confirm, and logs every action in Activity.</p></div>
-<div class="card rv"><h3>One command, nine skills, any AI.</h3><p>A two-minute install on Mac, Linux or Windows beta. Nine <code>hireframe-*</code> skills for onboarding, screening, vault, CV building, tailoring, hooks, applying, review and perspective. Works with Claude Code, Codex, Gemini, OpenCode, Goose, Aider, Ollama/LM Studio, or lite mode.</p></div>
-<div class="card rv" style="grid-column:1/-1"><h3>Philosophy, not pep talks.</h3><p>A search can lock you into one way of seeing it. Once a day, at the top of Today, hireframe offers one line, one question and one small action, matched to your week: critical thinking after a run of rejections, Stoic acceptance in a long silence, life balance when you are overdoing it. Or pick a tradition yourself, from Stoic and ikigai to Socratic and ubuntu, and mark the ones you never want. Not therapy, and you can turn it off. <a href="../design/#voice">See how it works</a>.</p></div>
+<div class="card rv"><h3>One chat, any AI.</h3><p>Drop your CV and say what you want. Change the AI from one button: Ollama, LM Studio, Claude Code, Codex, Gemini, OpenCode, Mistral Vibe, an API key, or none. For people who live in the terminal there are nine <code>hireframe-*</code> skills and the full command line.</p></div>
+<div class="card rv" style="grid-column:1/-1"><h3>Philosophy, not pep talks.</h3><p>A search can lock you into one way of seeing it. Once a day, in Steady, hireframe offers one line, one question and one small action, matched to your week: critical thinking after a run of rejections, Stoic acceptance in a long silence, life balance when you are overdoing it. Or pick a tradition yourself, from Stoic and ikigai to Socratic and ubuntu, and mark the ones you never want. Not therapy, and you can turn it off. <a href="../design/#voice">See how it works</a>.</p></div>
 </div></div></section>
 
 <section id="built" data-thread="left"><div class="wrap"><div class="chap">
@@ -281,6 +283,7 @@ code { font-family: var(--mono); font-size: .86em; background: var(--sunken); pa
 <div class="rules left rv"><span>Never submits</span><span>Never invents</span><span>Never sends</span><span>Never creates accounts</span></div>
 <p class="rv"><strong>I also failed my own usability test.</strong> Every session I carried CSV files between the browser and a folder by hand. Nobody should have to do that. Your files now live in a private folder outside the repo (<code>~/hireframe-private</code>), and a local loopback server on <code>127.0.0.1</code> with a session token (started by <code>hireframe serve</code> or the Tauri v2 desktop app) reads them on its own, saves changes straight back, keeps a daily backup first, and asks before overwriting anything your agent changed.</p>
 <p class="rv"><strong>How it evolved (v0.1 to v0.6).</strong> From the initial CLI and Tauri desktop wrapper (<code>v0.1</code>–<code>v0.2</code>, adding Dreams company watching), Hireframe grew into a complete local-first workspace: <code>v0.3</code> added 5-step progressive onboarding, a 7-section Settings hub, multi-provider AI (Local, OpenAI, Anthropic, Gemini, CLI agents) with OS Keychain storage, and 4 automation levels with locked human-approval rules; <code>v0.4</code> added the Efficiency Engine (context budgeting, exact SHA-256 caching, deterministic pre-filtering, and policy routing); and <code>v0.5</code> turned static philosophy boxes into a contextual philosophical presence integrated into real decision points. <code>v0.6</code> made hireframe feel like a small recruitment office: five pixel-art agents with real jobs and honest states, persistent tasks with an approval queue, safer file writes shared with Claude routines, a first CLI agent (Claude Code, text only), a new square Blueprint Desk look, and a desktop updater that always asks first.</p>
+<p><strong>And then it got simpler (v0.7 to v0.20).</strong> The next versions added more sources, Linux installers, a daily engine, form preparation that stops before Submit, and Nora, who receives every request. <code>v0.20.0</code> put a single chat in front of all of it. You drop a CV, type what you need, and watch the team do it in the office next to the conversation.</p>
 <p class="pull rv">That is my answer to the question about AI at work. Not a promise. <span class="fx-mark">A working example.</span></p>
 </div></div></section>
 
@@ -290,7 +293,7 @@ code { font-family: var(--mono); font-size: .86em; background: var(--sunken); pa
 <div class="limits">
 <div class="card rv"><span class="n">1</span><p>One interview from 150 applications.</p><small>The tool did not fix the market. It made my search clearer and my effort less wasteful.</small></div>
 <div class="card rv"><span class="n">2</span><p>It is early, and it is one person's search.</p><small>A few months of data. Treat every number as a story, not a study.</small></div>
-<div class="card rv"><span class="n">3</span><p>It has real limits.</p><small>Automatic feeds cover Greenhouse, Lever, Ashby, Remotive, Remote OK and RSS (other boards need a browser agent). Small local models under about 14B score unevenly, and the email sweep still misses some replies. Read every CV before it goes anywhere.</small></div>
+<div class="card rv"><span class="n">3</span><p>It has real limits.</p><small>Automatic sources mostly list remote work; for LinkedIn, Indeed and local boards you paste the link. Form filling has been tested on local forms, not yet on real employer sites. Small local models under about 14B score unevenly, and the email sweep still misses some replies. Read every CV before it goes anywhere.</small></div>
 </div></div></div></section>
 
 <section><div class="wrap center"><p class="eyebrow rv">One more thing</p>

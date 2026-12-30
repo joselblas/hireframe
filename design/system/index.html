@@ -16,7 +16,7 @@ body { font-size: 16px; }
 .ds-bar nav { display: flex; gap: var(--s-4); flex-wrap: wrap; }
 .ds-bar a { color: var(--ink-muted); text-decoration: none; font-size: 14px; }
 .ds-bar a:hover { color: var(--ink); text-decoration: underline; }
-.ds-wrap { width: min(1080px, 100% - 2 * var(--gutter)); margin-inline: auto; padding-bottom: var(--s-9); }
+.ds-wrap { width: min(1080px, 100% - 2 * var(--gutter)); margin-inline: auto; padding-bottom: var(--s-8); }
 .ds-hero { padding: var(--s-8) 0 var(--s-6); }
 .ds-hero h1 { max-width: 16ch; }
 .ds-hero p { font-size: 20px; color: var(--ink-muted); max-width: 52ch; margin-top: var(--s-4); }
@@ -85,10 +85,10 @@ footer.ds-foot { padding: var(--s-7) var(--gutter); color: var(--ink-muted); fon
   <section class="ds-sec" id="principles" aria-labelledby="h-pr"><h2 id="h-pr">Principles</h2>
     <p class="lead">Four rules decide most design questions in this product.</p>
     <ul class="ds-principles">
-      <li><h3>Calm over urgent</h3><p>A job search is stressful already. No red alarms, no streaks, no countdowns. Caution is amber and always says why.</p></li>
+      <li><h3>Calm over urgent</h3><p>A job search is stressful already. No streaks, no countdowns. Red is kept for errors and for actions that lose data, and always says why.</p></li>
       <li><h3>Honest numbers</h3><p>Small samples are labelled small. A number never appears without its label and, when it matters, its range.</p></li>
       <li><h3>Text carries meaning</h3><p>Colour, shape and position only add emphasis. Every state has words, so it survives forced colors and colour blindness.</p></li>
-      <li><h3>Works with a keyboard</h3><p>Every control is a real button, link or field with a visible focus ring and a 40 px target.</p></li>
+      <li><h3>Works with a keyboard</h3><p>Every control is a real button, link or field with a visible focus ring and a 36 px target.</p></li>
     </ul>
   </section>
 
@@ -101,11 +101,11 @@ footer.ds-foot { padding: var(--s-7) var(--gutter); color: var(--ink-muted); fon
   </section>
 
   <section class="ds-sec" id="type" aria-labelledby="h-ty"><h2 id="h-ty">Type</h2>
-    <p class="lead">Two families, both from the system, so the page makes no font requests. Display for headings and numbers, sans for everything else, mono for dates and code.</p>
+    <p class="lead">Instrument Sans and JetBrains Mono, both bundled with the app, so nothing is asked from a font service. Display for headings and numbers, sans for everything else, mono for dates and code.</p>
     <div class="ds-type">
       <div><code>h1 / --t-xl</code><span style="font-family:var(--display);font-size:clamp(2.2rem,4vw,3.4rem);line-height:1.02;letter-spacing:-.02em">The search, in numbers.</span></div>
       <div><code>KPI number</code><span class="num" style="font-family:var(--display);font-weight:300;font-size:clamp(2.6rem,4.4vw,4.2rem);line-height:1">94</span></div>
-      <div><code>h2 / --t-lg 28</code><span style="font-family:var(--display);font-size:28px;letter-spacing:-.02em">Funnel</span></div>
+      <div><code>h2 / --t-lg 24</code><span style="font-family:var(--display);font-size:24px;letter-spacing:-.02em">Funnel</span></div>
       <div><code>--t-md 18</code><span style="font-size:18px;color:var(--ink-muted)">Search for free, from new sources, or check a link.</span></div>
       <div><code>--t-base 15</code><span>Body text. Line height 1.55, at most 70 characters wide.</span></div>
       <div><code>--t-sm 13</code><span class="label">Label and caption text</span></div>
@@ -114,24 +114,24 @@ footer.ds-foot { padding: var(--s-7) var(--gutter); color: var(--ink-muted); fon
   </section>
 
   <section class="ds-sec" id="space" aria-labelledby="h-sp"><h2 id="h-sp">Space and shape</h2>
-    <p class="lead">Every margin, padding and gap follows a strict 4 px grid (0 or a multiple of 4 px). Stacked cards inside a grid column use <code>.stack</code> with <code>--stack-gap</code> (20 px) so vertical and horizontal gutters match.</p>
+    <p class="lead">Every margin, padding and gap follows a strict 4 px grid (0 or a multiple of 4 px). Stacked cards inside a grid column use <code>.stack</code> with <code>--stack-gap</code> (24 px) so vertical and horizontal gutters match.</p>
     <div class="ds-scale" aria-label="Spacing scale">
-      <div><code>--s-1</code><span class="num">4px</span><i style="width:16px"></i></div><div><code>--s-2</code><span class="num">8px</span><i style="width:32px"></i></div><div><code>--s-3</code><span class="num">12px</span><i style="width:48px"></i></div><div><code>--s-4</code><span class="num">16px</span><i style="width:64px"></i></div><div><code>--s-5</code><span class="num">20px</span><i style="width:80px"></i></div><div><code>--s-6</code><span class="num">24px</span><i style="width:96px"></i></div><div><code>--s-7</code><span class="num">32px</span><i style="width:128px"></i></div><div><code>--s-8</code><span class="num">48px</span><i style="width:192px"></i></div><div><code>--s-9</code><span class="num">64px</span><i style="width:256px"></i></div>
+      <div><code>--s-1</code><span class="num">4px</span><i style="width:16px"></i></div><div><code>--s-2</code><span class="num">8px</span><i style="width:32px"></i></div><div><code>--s-3</code><span class="num">12px</span><i style="width:48px"></i></div><div><code>--s-4</code><span class="num">16px</span><i style="width:64px"></i></div><div><code>--s-5</code><span class="num">24px</span><i style="width:96px"></i></div><div><code>--s-6</code><span class="num">32px</span><i style="width:128px"></i></div><div><code>--s-7</code><span class="num">48px</span><i style="width:192px"></i></div><div><code>--s-8</code><span class="num">72px</span><i style="width:288px"></i></div>
     </div>
     <div class="ds-radii" style="margin-top:var(--s-7)">
-      <div style="border-radius:var(--r-sm)"><span><code>--r-sm</code><br>4</span></div>
-      <div style="border-radius:var(--r-md)"><span><code>--r-md</code><br>6</span></div>
-      <div style="border-radius:var(--r-lg)"><span><code>--r-lg</code><br>8</span></div>
+      <div style="border-radius:var(--r-sm)"><span><code>--r-sm</code><br>6</span></div>
+      <div style="border-radius:var(--r-md)"><span><code>--r-md</code><br>10</span></div>
+      <div style="border-radius:var(--r-lg)"><span><code>--r-lg</code><br>14</span></div>
       <div style="border-radius:var(--r-pill)"><span><code>--r-pill</code></span></div>
-      <div style="border-radius:var(--r-md);box-shadow:var(--shadow-pop)"><span><code>--shadow-pop</code><br>hard 3 px</span></div>
+      <div style="border-radius:var(--r-md);box-shadow:var(--shadow-pop)"><span><code>--shadow-pop</code><br>menus</span></div>
     </div>
   </section>
 
   <section class="ds-sec" id="motion" aria-labelledby="h-mo"><h2 id="h-mo">Motion</h2>
-    <p class="lead">Motion is short and only confirms an action. Two durations: 120 ms for controls, 250 ms for bars that change width. Everything is switched off when the system asks for reduced motion.</p>
+    <p class="lead">Motion is short and only confirms an action. 120 ms for controls, 200 ms for bars that change width, 320 ms for panels. The office has its own steps, and they only play while real work runs. Everything is switched off when the system asks for reduced motion.</p>
     <div style="overflow-x:auto"><table class="ds-t"><thead><tr><th scope="col">Token</th><th scope="col">Value</th><th scope="col">Used for</th></tr></thead><tbody>
       <tr><td><code>--dur-1</code></td><td class="num">120 ms</td><td>Hover, press and selection on buttons, chips and tags</td></tr>
-      <tr><td><code>--dur-2</code></td><td class="num">250 ms</td><td>Bars in the funnel, gates and fit charts</td></tr>
+      <tr><td><code>--dur-2</code></td><td class="num">200 ms</td><td>Bars in the funnel, gates and fit charts</td></tr>
       <tr><td><code>--ease</code></td><td>ease</td><td>All transitions</td></tr>
     </tbody></table></div>
   </section>
@@ -151,7 +151,7 @@ footer.ds-foot { padding: var(--s-7) var(--gutter); color: var(--ink-muted); fon
 &lt;button class=&quot;btn caution&quot; type=&quot;button&quot;&gt;Clear data&lt;/button&gt;
 &lt;button class=&quot;btn&quot; type=&quot;button&quot; aria-disabled=&quot;true&quot;&gt;Save&lt;/button&gt;
 &lt;button class=&quot;btn ghost&quot; type=&quot;button&quot; aria-pressed=&quot;true&quot;&gt;Done&lt;/button&gt;</code></pre></details>
-<p class="ds-a11y"><strong>Accessibility.</strong> Real &lt;button&gt; elements. Minimum height 40 px (WCAG 2.2 target size asks for 24). Disabled uses aria-disabled so it stays focusable and explainable. Toggles use aria-pressed and change their text, not only their colour.</p></section>
+<p class="ds-a11y"><strong>Accessibility.</strong> Real &lt;button&gt; elements. Minimum height 36 px (WCAG 2.2 target size asks for 24). Disabled uses aria-disabled so it stays focusable and explainable. Toggles use aria-pressed and change their text, not only their colour.</p></section>
 <section class="ds-comp" aria-labelledby="c1"><div class="ds-comp-head"><h3 id="c1">Tag</h3><p>A status the reader needs at a glance. Always has text. Colour only adds emphasis.</p></div>
 <div class="ds-demo"><span class="tag">Waiting</span>
 <span class="tag accent">Interview</span>
@@ -254,7 +254,7 @@ footer.ds-foot { padding: var(--s-7) var(--gutter); color: var(--ink-muted); fon
 <div class="ds-demo"><p class="proof-empty">Nothing loaded yet. Try the sample data to see how it works, or load your own files.</p></div>
 <details class="ds-code"><summary>Markup</summary><pre><code>&lt;p class=&quot;proof-empty&quot;&gt;Nothing loaded yet. Try the sample data to see how it works, or load your own files.&lt;/p&gt;</code></pre></details>
 <p class="ds-a11y"><strong>Accessibility.</strong> Plain text next to the primary action, not an illustration alone.</p></section>
-<section class="ds-comp" aria-labelledby="c9"><div class="ds-comp-head"><h3 id="c9">Grid and stack</h3><p>A 12-column layout grid with a 20 px gutter (<code>--grid-gap</code>). Wrap stacked cards inside any column in <code>.stack</code> (<code>--stack-gap</code>: 20 px) so vertical and horizontal spacing match.</p></div>
+<section class="ds-comp" aria-labelledby="c9"><div class="ds-comp-head"><h3 id="c9">Grid and stack</h3><p>A 12-column layout grid with a 24 px gutter (<code>--grid-gap</code>). Wrap stacked cards inside any column in <code>.stack</code> (<code>--stack-gap</code>: 24 px) so vertical and horizontal spacing match.</p></div>
 <div class="ds-demo"><div class="grid12" style="width:100%">
   <section class="card c8"><strong>Main column</strong><p class="muted small">Primary content</p></section>
   <div class="c4 stack">

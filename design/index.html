@@ -5,15 +5,17 @@
 <link rel="icon" href="../design/brand/assets/favicon.svg" type="image/svg+xml">
 <link rel="alternate" hreflang="es" href="es/">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>hireframe, the AI job search kit for designers. Find your dream job, without pausing the rest of your search.</title>
-<meta name="description" content="hireframe is the AI job search kit for designers. One-command local setup, up to five jobs each morning with tailored CVs, real odds, and any AI including local models. You press Submit.">
+<title>hireframe: your job search, run from one chat on your own computer</title>
+<meta name="description" content="Drop your CV. Hireframe reads it, looks for jobs that fit, writes a CV for each one and fills in the application form. You check it and press Submit. Works with your own AI, or with none.">
 <meta property="og:type" content="website">
-<meta property="og:title" content="hireframe, the AI job search kit for designers">
-<meta property="og:description" content="hireframe is the AI job search kit for designers. One-command local setup, up to five jobs each morning with tailored CVs, real odds, and any AI including local models. You press Submit.">
+<meta property="og:title" content="hireframe: your job search, run from one chat on your own computer">
+<meta property="og:description" content="Drop your CV. Hireframe reads it, looks for jobs that fit, writes a CV for each one and fills in the application form. You check it and press Submit. Works with your own AI, or with none.">
 <meta property="og:image" content="https://joselblas.github.io/hireframe/design/brand/assets/og-card-1200x630.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="../design/fx/fx.css">
 <style>
+@font-face { font-family: "Instrument Sans"; src: url("../app/fonts/InstrumentSans-Variable.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: "JetBrains Mono"; src: url("../app/fonts/JetBrainsMono-Variable.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
 :root {
   --surface: #FFFFFF; --raised: #FFFFFF; --sunken: #F7F6F3;
   --ink: #1C1B19; --muted: #4A4740; --faint: #6B675E;
@@ -228,16 +230,17 @@ main:focus { outline: none; }
 <header class="hero">
   <div class="wrap center hero-stage">
     <div class="glow" aria-hidden="true"></div>
-    <p class="eyebrow rv">Hireframe v0.11.1 · Desktop app for macOS, Windows &amp; Linux</p>
+    <p class="eyebrow rv">Hireframe v0.20.0 · Desktop app for macOS, Windows &amp; Linux</p>
     <h1 class="display h1 rv">Job hunting.<br>With a <span class="fx-mark fx-full">clear head.</span></h1>
-    <p class="lede rv">A local-first recruitment office, structured tracker, and transparent Web Intelligence in one desktop app. Discover opportunities, tailor fact-checked CVs, and use any AI — including local models. You always press Submit.</p>
+    <p class="lede rv">Your whole job search in one chat, on your own computer. Drop your CV. Hireframe looks for jobs that fit, writes a CV for each one and fills in the form. You press Submit.</p>
     <div class="cta rv">
-      <a class="btn" href="https://github.com/joselblas/hireframe/releases/tag/v0.11.1">Download v0.11.1</a>
+      <a class="btn" href="https://github.com/joselblas/hireframe/releases/latest">Download</a>
       <a class="btn ghost" href="../app/">Try the demo</a>
-      <a class="btn ghost" href="../setup/">Set up CLI</a>
+      <a class="btn ghost" href="../setup/">Setup guide</a>
       <a class="btn ghost" href="https://github.com/joselblas/hireframe">GitHub</a>
     </div>
-    <div class="shot rv"><img class="light-img" src="../docs/screenshots/v0.9.0/office-light.png" alt="Hireframe v0.9.0 Recruitment Office in light theme with five specialist workstations and real-time task state." width="1280" height="860"><img class="dark-img" src="../docs/screenshots/v0.9.0/office-dark.png" alt="Hireframe v0.9.0 Recruitment Office in dark theme." width="1280" height="860"></div>
+    <div class="shot rv"><img class="light-img" src="../docs/screenshots/home/home-light-en.png" alt="Hireframe Home in light theme: a chat with Nora on the left, the team working in their office on the right." width="1600" height="1000"><img class="dark-img" src="../docs/screenshots/home/home-dark-en.png" alt="Hireframe Home in dark theme." width="1600" height="1000"></div>
+    <p class="small rv" style="margin-top:20px">Example data. The person and the companies are made up. Needs Python 3.8 or later. The Mac app is not notarized yet, and the Windows and Linux apps have not been tested by hand.</p>
   </div>
 </header>
 
@@ -249,7 +252,21 @@ main:focus { outline: none; }
   </div>
 </section>
 
-<section id="product">
+<section>
+  <div class="wrap">
+    <div class="center">
+      <p class="eyebrow rv">How it works</p>
+      <h2 class="display h2 rv">If you can type a message,<br><span class="fx-line">you can use it.</span></h2>
+    </div>
+    <div class="trio">
+      <div class="card rv"><div class="big-no">1</div><h3>Drop your CV.</h3><p>PDF, Word or text. Nora shows what she read and you correct it. Nothing is saved before you confirm.</p></div>
+      <div class="card rv"><div class="big-no">2</div><h3>Say what you want.</h3><p>"Find new jobs." "Only remote, from 45k." "Prepare the best 3." Or paste a link you found yourself.</p></div>
+      <div class="card rv"><div class="big-no">3</div><h3>Press Submit.</h3><p>You get a CV for that job and, when the page allows it, the form filled in. The last click is always yours.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="product" class="alt">
   <div class="wrap">
     <div class="center">
       <p class="eyebrow rv">The product</p>
@@ -258,46 +275,43 @@ main:focus { outline: none; }
   </div>
 </section>
 
-<section class="alt" style="padding-top: clamp(60px, 9vw, 120px)" data-thread="right">
-  <div class="wrap feature">
-    <div class="copy">
-      <p class="eyebrow rv">Dashboard</p>
-      <h3 class="display h2 rv">One honest picture.</h3>
-      <p class="lede rv">Cumulative historical funnel, sent applications vs inbound opportunities, weekly activity, and primary bottleneck analysis. <span class="fx-mark">There is no fake precision here.</span></p>
-    </div>
-    <div class="shot rv"><img src="../docs/screenshots/v0.9.0/dashboard-light.png" alt="Hireframe v0.9.0 Dashboard showing KPI cards, pipeline health funnel, and weekly activity." loading="lazy" width="1280" height="860"></div>
+<section class="alt" style="padding-top:0">
+  <div class="wrap center">
+      <p class="eyebrow rv">The office</p>
+      <h3 class="display h2 rv">You ask Nora. The team does it.</h3>
+      <p class="lede rv">Six characters with real jobs. They type, think and pass papers <span class="fx-mark">only while real work is running</span>. If your system asks for less motion, they stay still.</p>
   </div>
 </section>
 
 <section data-thread="left">
   <div class="wrap feature flip">
-    <div class="shot rv"><img src="../docs/screenshots/v0.9.0/opportunities-light.png" alt="Hireframe v0.9.0 Opportunities view showing Scout Run Summary, per-source connector status, and separated Source facts vs Fit assessment." loading="lazy" width="1280" height="860"></div>
+    <div class="shot rv"><img src="../docs/screenshots/v0.20.0/jobs-en.png" alt="Jobs page: cards with what the listing says next to your fit, and a button to prepare the application." loading="lazy" width="1920" height="1200"></div>
     <div class="copy">
-      <p class="eyebrow rv">Web Intelligence <span class="tag calm">v0.9.0</span></p>
-      <h3 class="display h2 rv">Discovery with provenance.</h3>
-      <p class="lede rv">Public connectors for JSON-LD JobPosting, Workable, SmartRecruiters, Recruitee, ATS, and RSS feeds. Source-level reporting, URL normalization, conservative duplicate detection, and observed facts kept separate from AI fit scores.</p>
+      <p class="eyebrow rv">Jobs</p>
+      <h3 class="display h2 rv">What the listing says. What fits you.</h3>
+      <p class="lede rv">Two columns, never mixed. Your conditions come first: remote, region, language, companies to avoid. Sources are picked for your role and country, and most of them list remote work. For the rest, it opens ready-made searches on LinkedIn, Indeed and local boards.</p>
     </div>
   </div>
 </section>
 
-<section class="alt">
+<section class="alt" data-thread="right">
   <div class="wrap feature">
     <div class="copy">
       <p class="eyebrow rv">Tracker</p>
       <h3 class="display h2 rv">Every listing kept.</h3>
-      <p class="lede rv">Filter, search, and edit every row in place. Changes save straight back to canonical <code>tracker.csv</code> in your private folder with cross-platform file locking and atomic writes.</p>
+      <p class="lede rv">Also the ones you did not want, with the reason. Filter, search and edit in place. It is a plain <code>tracker.csv</code> in your folder, and you can open it with anything.</p>
     </div>
-    <div class="shot rv"><img src="../docs/screenshots/v0.9.0/tracker-light.png" alt="Hireframe v0.9.0 Tracker table with filter chips, search, and inline editing." loading="lazy" width="1280" height="860"></div>
+    <div class="shot rv"><img src="../docs/screenshots/v0.20.0/tracker-en.png" alt="Tracker: a table of listings with filters, search and edit buttons." loading="lazy" width="1920" height="1200"></div>
   </div>
 </section>
 
 <section>
   <div class="wrap feature flip">
-    <div class="shot rv"><img src="../docs/screenshots/v0.9.0/board-light.png" alt="Hireframe v0.9.0 Pipeline Board showing application stages across columns." loading="lazy" width="1280" height="860"></div>
+    <div class="shot rv"><img src="../docs/screenshots/v0.20.0/board-en.png" alt="Board: listings in columns by application stage." loading="lazy" width="1920" height="1200"></div>
     <div class="copy">
       <p class="eyebrow rv">Board</p>
-      <h3 class="display h2 rv">Office, Tracker, and Board.</h3>
-      <p class="lede rv">Three connected views over the exact same workspace data. Switch between stations, table rows, and pipeline stages without losing your filters or selection.</p>
+      <h3 class="display h2 rv">See where each one is.</h3>
+      <p class="lede rv">The same listings by stage, from found to interview. Same filters, same data.</p>
     </div>
   </div>
 </section>
@@ -305,22 +319,33 @@ main:focus { outline: none; }
 <section class="alt">
   <div class="wrap feature">
     <div class="copy">
-      <p class="eyebrow rv">Activity &amp; Proposals</p>
-      <h3 class="display h2 rv">See what ran. Approve every change.</h3>
-      <p class="lede rv">Live background tasks pause at approval checkpoints, proposed tracker updates quote their source evidence, and every action is logged to <code>activity.csv</code>.</p>
+      <p class="eyebrow rv">Numbers</p>
+      <h3 class="display h2 rv">One honest picture.</h3>
+      <p class="lede rv">How many you sent, how many answered, and where your search gets stuck. Small samples are called small. <span class="fx-mark">There is no fake precision here.</span></p>
     </div>
-    <div class="shot rv"><img src="../docs/screenshots/v0.9.0/activity-light.png" alt="Hireframe v0.9.0 Activity and Proposals view showing active tasks and the audit log." loading="lazy" width="1280" height="860"></div>
+    <div class="shot rv"><img src="../docs/screenshots/v0.20.0/numbers-en.png" alt="Numbers: the application funnel, weekly activity and the main bottleneck." loading="lazy" width="1920" height="1200"></div>
   </div>
 </section>
 
 <section>
   <div class="wrap feature flip">
-    <div class="shot rv"><img src="../docs/screenshots/v0.9.0/settings-light.png" alt="Hireframe v0.9.0 Settings hub showing General preferences, workspace folder, and update controls." loading="lazy" width="1280" height="860"></div>
+    <div class="shot rv"><img src="../docs/screenshots/v0.20.0/activity-en.png" alt="Activity: tasks, proposed updates and the log of actions." loading="lazy" width="1920" height="1200"></div>
     <div class="copy">
-      <p class="eyebrow rv">Settings &amp; Privacy</p>
-      <h3 class="display h2 rv">Full control, zero guesswork.</h3>
-      <p class="lede rv">Configure AI Providers (CLI agents, local models, or API keys), 4 Automation Levels with locked approval rules, Usage &amp; Efficiency, and <code>PRIVACY=local-only</code>.</p>
+      <p class="eyebrow rv">Activity</p>
+      <h3 class="display h2 rv">See what ran. Approve every change.</h3>
+      <p class="lede rv">When mail or an agent suggests a change to your tracker, it comes with the sentence that proves it, and waits for you. Everything done is written down, with who did it.</p>
     </div>
+  </div>
+</section>
+
+<section class="alt">
+  <div class="wrap feature">
+    <div class="copy">
+      <p class="eyebrow rv">Settings</p>
+      <h3 class="display h2 rv">You decide how far it goes.</h3>
+      <p class="lede rv">From fully manual to scheduled searches. Whatever the level, it stops before Submit. Which AI you use is one button on Home.</p>
+    </div>
+    <div class="shot rv"><img src="../docs/screenshots/v0.20.0/settings-en.png" alt="Settings, Automation tab: four levels from manual to maximum automation." loading="lazy" width="1920" height="1200"></div>
   </div>
 </section>
 
@@ -329,12 +354,12 @@ main:focus { outline: none; }
     <div class="center">
       <p class="eyebrow rv">Private by design</p>
       <h2 class="display h2 rv">Your search stays yours.</h2>
-      <p class="lede rv">Your files live in <code>~/hireframe-private</code> outside the repo, and the dashboard runs locally on <code>127.0.0.1</code> with a per-session token. <span class="fx-mark">No tracking.</span></p>
+      <p class="lede rv">Your files live in <code>~/hireframe-private</code>, as text and CSV. The app only listens on your own machine. <span class="fx-mark">No tracking.</span></p>
     </div>
     <div class="trio">
-      <div class="card rv"><div class="big-no">No</div><h3>account.</h3><p>Install in one command and open the dashboard. Nothing to sign up for.</p></div>
-      <div class="card rv"><div class="big-no">No</div><h3>cloud server.</h3><p>Your files live in <code>~/hireframe-private</code> on your computer. Read, move or delete them any time.</p></div>
-      <div class="card rv"><div class="big-no">Your</div><h3>choice of AI.</h3><p>Set <code>PRIVACY=local-only</code> to run with Ollama, LM Studio or llama.cpp, or use Claude, Codex or Gemini under your own account.</p></div>
+      <div class="card rv"><div class="big-no">No</div><h3>account.</h3><p>Nothing to sign up for. No analytics, no telemetry.</p></div>
+      <div class="card rv"><div class="big-no">No</div><h3>cloud server.</h3><p>Read, move or delete your files any time. With <code>PRIVACY=local-only</code>, the default, nothing about you goes to an online AI.</p></div>
+      <div class="card rv"><div class="big-no">Your</div><h3>choice of AI.</h3><p>Ollama or LM Studio on your computer. Claude Code, Codex, Gemini, OpenCode or Mistral Vibe under your account. An API key. Or none. Change it in the chat and nothing else changes.</p></div>
     </div>
   </div>
 </section>
@@ -344,7 +369,7 @@ main:focus { outline: none; }
     <div class="center">
       <p class="eyebrow rv">Design</p>
       <h2 class="display h2 rv"><span class="fx-line">Calm</span> is a design decision.</h2>
-      <p class="lede rv">Mist blue and deep steel in light, deep night and warm gold in dark. Cards lift with shadow instead of borders. A no is a closed door, not a red alarm, so it gets a quiet slate. The action colour marks what is yours to act on, and gold is kept for the core of the mark, dark-mode actions and small highlights.</p>
+      <p class="lede rv">White and warm grey in light, cool charcoal in dark. One blue marks what is yours to act on. Green reassures. A no is a closed door, not a red alarm, so it gets a quiet grey.</p>
     </div>
 
     <div class="swatches rv" role="list" aria-label="Colour tokens">
@@ -353,17 +378,17 @@ main:focus { outline: none; }
       <div class="sw c" role="listitem"><b>Ink</b><span>ink</span></div>
       <div class="sw d" role="listitem"><b>Action</b><span>accent</span></div>
       <div class="sw g" role="listitem"><b>Action soft</b><span>accent-soft</span></div>
-      <div class="sw e" role="listitem"><b>Slate</b><span>closed</span></div>
+      <div class="sw e" role="listitem"><b>Closed</b><span>closed</span></div>
       <div class="sw f" role="listitem"><b>Calm</b><span>calm</span></div>
     </div>
 
     <div class="ds-grid">
       <div class="ds s5 rv"><p class="label">Type</p><p class="aa">Aa</p>
-        <div class="type-row"><div><b style="font-family:var(--serif);font-size:20px;color:var(--ink);font-weight:500">Avenir Next</b><br>Headlines and numbers</div><div><b style="font-size:17px;color:var(--ink)">System sans</b><br>Interface</div><div><b style="font-family:var(--mono);font-size:16px;color:var(--ink)">System mono</b><br>Data</div></div>
-        <p class="small">The app itself uses system fonts, so it stays offline and private.</p></div>
+        <div class="type-row"><div><b style="font-family:var(--serif);font-size:20px;color:var(--ink);font-weight:500">Instrument Sans</b><br>Headlines and numbers</div><div><b style="font-family:var(--serif);font-size:17px;color:var(--ink)">Instrument Sans</b><br>Interface</div><div><b style="font-family:var(--mono);font-size:16px;color:var(--ink)">JetBrains Mono</b><br>Data</div></div>
+        <p class="small">The fonts come with the app, so it never asks a font service for anything. Pixelify Sans is only for the office.</p></div>
       <div class="ds s7 rv"><p class="label">Shape</p>
-        <div class="radii"><div><i style="border-radius:10px"></i><span>10</span></div><div><i style="border-radius:20px"></i><span>20</span></div><div><i style="border-radius:28px"></i><span>28</span></div><div><i style="border-radius:999px"></i><span>pill</span></div></div>
-        <p class="small">Cards sit at 22 to 28 and lift with shadow. Buttons, tags and chips are pills. Corners soften the whole product on purpose.</p></div>
+        <div class="radii"><div><i style="border-radius:6px"></i><span>6</span></div><div><i style="border-radius:10px"></i><span>10</span></div><div><i style="border-radius:14px"></i><span>14</span></div><div><i style="border-radius:999px"></i><span>pill</span></div></div>
+        <p class="small">6 for small controls, 10 for buttons and fields, 14 for cards. Pills only for tags and filters.</p></div>
 
       <div class="ds s4 rv"><p class="label">Buttons and tags</p>
         <div class="demo-row" style="margin-bottom:16px"><span class="d-btn">Save</span><span class="d-btn g">Skip</span><span class="d-btn a">Accept</span></div>
@@ -416,7 +441,7 @@ main:focus { outline: none; }
 
     <div class="center" style="margin-top:56px">
       <h3 class="display h3 rv">Or choose your own.</h3>
-      <p class="lede rv">Pick a mode on Today or in Steady, and mark any you never want to see. Some people find Stoicism cold on a bad day; that is a fair reaction, not a mistake to correct. Your choice is saved in your folder, and the daily run, the rejection card and your assistant all follow it.</p>
+      <p class="lede rv">Pick a mode in Steady, and mark any you never want to see. Some people find Stoicism cold on a bad day; that is a fair reaction, not a mistake to correct. Your choice is saved in your folder, and the daily run, the rejection card and your assistant all follow it.</p>
     </div>
     <div class="rules rv"><span>Auto</span><span>Stoic</span><span>Ikigai</span><span>Critical thinking</span><span>Life balance</span><span>Socratic</span><span>Pragmatist</span><span>Epicurean</span><span>Taoist</span><span>Existentialist</span><span>Ubuntu</span><span>Off</span></div>
 
@@ -453,25 +478,22 @@ main:focus { outline: none; }
     </div>
     <div class="road">
       <div class="card now rv"><span class="d-tag i">Now</span><ul>
-        <li>One-command setup &amp; CLI<small>install.sh, install.ps1 (beta), and hireframe start, daily, apply, serve, remind, doctor, model and schedule</small></li>
-        <li>Any AI or local model<small>Claude Code, Codex, Gemini, OpenCode, Goose, Aider, Ollama, LM Studio, llama.cpp, PRIVACY=local-only, plus lite mode</small></li>
-        <li>Today &amp; daily scheduler<small>Public feeds, rule-based gates, up to five jobs, reminders, skills to check and perspective modes</small></li>
-        <li>Overview, tracker &amp; activity log<small>activity.csv, live edits saved straight to ~/hireframe-private via 127.0.0.1 server or folder link, with daily backups and conflict prompts</small></li>
-        <li>Log, Proposed updates &amp; email sweep<small>email_sweep.py from a mailbox export or Gmail connector, with quoted evidence before accepting</small></li>
-        <li>CV, portfolio, Proof &amp; fact-check<small>Vault atoms, hook ledger, cv_factcheck.py, and hireframe apply stopping before Submit</small></li>
-        <li>Follow-ups, weekly review &amp; Steady<small>14 and 30 day reminders, EN and ES drafts, feedback requests, odds and pacing preview</small></li>
-        <li>Desktop app &amp; Recruitment Office (v0.5–v0.8)<small>Tauri v2 installers for macOS, Windows &amp; Linux, 5-step onboarding, 7-section Settings hub, five pixel-art agents (Scout, Milo, Iris, Echo, Piper), cumulative historical milestones, and bundled local fonts</small></li>
-        <li>Daily engine, scheduler &amp; workspace surface (v0.10–v0.11.1)<small>Checkpointed daily engine (<code>hireframe daily --engine</code>) with fact-checked tailored CVs, a smart-routing scheduler, the workspace document viewer, the Nora receptionist, and a signed updater manifest that lists macOS, Windows and Linux. Screenshots on this page were captured at v0.9.0.</small></li>
-        <li>Web Intelligence WI1 &amp; Visual Design Alignment (v0.9.0)<small>JSON-LD, Workable, SmartRecruiters &amp; Recruitee connectors, source-level run reporting, URL normalization, conservative duplicate detection, cross-platform locking, server concurrency fixes, and aligned sidebar &amp; workspace UI</small></li></ul></div>
+        <li>One chat for everything<small>Drop a CV, search, prepare, ask, change the AI. Works without any AI, with fixed rules</small></li>
+        <li>CV and portfolio reading<small>PDF, Word and text, read on your computer. You confirm every fact</small></li>
+        <li>Sources for your role and country<small>Greenhouse, Lever, Ashby, Workable, SmartRecruiters, Recruitee, Remotive, Remote OK, Jobicy, We Work Remotely and RSS</small></li>
+        <li>CV and form for each job<small>Fact checked against your own file. Verified on local test forms, not yet on real employer sites. It stops before Submit</small></li>
+        <li>One switch for the AI<small>Local models, Claude Code, Codex, Gemini, OpenCode, Mistral Vibe or an API key, with a free fallback</small></li>
+        <li>The office<small>Six animated characters whose state comes only from real tasks</small></li>
+        <li>Tracker, numbers, follow-ups and weekly review<small>Reminders at 14 and 30 days, drafts in English and Spanish</small></li>
+        <li>Desktop app and command line<small>Installers for macOS, Windows and Linux, and hireframe start, daily, apply, serve, remind, doctor, model and schedule</small></li></ul></div>
       <div class="card rv"><span class="d-tag">Next</span><ul>
-        <li>Windows &amp; Linux runtime verification<small>Manual end-to-end verification of the CI-built Windows and Linux desktop installers on physical hardware</small></li>
-        <li>Responsive refinements<small>4-card Dashboard KPI layout at ~960px widths and narrower Tracker table ergonomics</small></li>
-        <li>More CLI agents<small>Each one only after it can run with every tool turned off, as Claude Code does today</small></li>
-        <li>Interview prep page<small>Bringing the existing story-bank playbook into the dashboard</small></li>
-        <li>Confidence bank<small>Proven strengths with evidence from your vault, inside Steady</small></li></ul></div>
+        <li>Tests on real Windows and Linux machines<small>The installers are built automatically. Nobody has tried them by hand yet</small></li>
+        <li>A new accessibility audit<small>The last full one was for v0.5</small></li>
+        <li>Apple notarization<small>So macOS stops warning you the first time</small></li>
+        <li>More CLI agents<small>Each one only after it can run with every tool turned off</small></li></ul></div>
       <div class="card rv"><span class="d-tag">Later</span><ul>
-        <li>Broader feed &amp; form coverage<small>More job boards beyond Greenhouse, Lever, Ashby, Remotive, Remote OK and RSS</small></li>
-        <li>Odds engine<small>Guidance on when to adjust channel, CV lead or pacing</small></li></ul></div>
+        <li>LinkedIn and X posts<small>Read only, through your own browser</small></li>
+        <li>Odds engine<small>Guidance on when to change channel, CV or pace</small></li></ul></div>
     </div>
   </div>
 </section>

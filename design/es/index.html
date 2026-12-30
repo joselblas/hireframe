@@ -5,33 +5,35 @@
 <link rel="icon" href="../brand/assets/favicon.svg" type="image/svg+xml">
 <link rel="alternate" hreflang="en" href="../">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>hireframe, el kit de búsqueda de empleo con IA para diseñadores. Encuentra el trabajo de tus sueños, sin detener el resto de tu búsqueda.</title>
-<meta name="description" content="hireframe es el kit de búsqueda de empleo con IA para diseñadores. Instalación local en un comando, hasta cinco ofertas cada mañana con CV adaptados, probabilidades reales y cualquier IA, también local. Tú pulsas Enviar.">
+<title>hireframe: tu búsqueda de empleo, desde un solo chat y en tu propio ordenador</title>
+<meta name="description" content="Suelta tu CV. Hireframe lo lee, busca ofertas que encajen, escribe un CV para cada una y rellena el formulario. Tú lo revisas y pulsas Enviar. Funciona con tu IA, o sin ninguna.">
 <meta property="og:type" content="website">
-<meta property="og:title" content="hireframe, el kit de búsqueda de empleo con IA para diseñadores">
-<meta property="og:description" content="hireframe es el kit de búsqueda de empleo con IA para diseñadores. Instalación local en un comando, hasta cinco ofertas cada mañana con CV adaptados, probabilidades reales y cualquier IA, también local. Tú pulsas Enviar.">
+<meta property="og:title" content="hireframe: tu búsqueda de empleo, desde un solo chat y en tu propio ordenador">
+<meta property="og:description" content="Suelta tu CV. Hireframe lo lee, busca ofertas que encajen, escribe un CV para cada una y rellena el formulario. Tú lo revisas y pulsas Enviar. Funciona con tu IA, o sin ninguna.">
 <meta property="og:image" content="https://joselblas.github.io/hireframe/design/brand/assets/og-card-1200x630.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="../fx/fx.css">
 <style>
+@font-face { font-family: "Instrument Sans"; src: url("../../app/fonts/InstrumentSans-Variable.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: "JetBrains Mono"; src: url("../../app/fonts/JetBrainsMono-Variable.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
 :root {
-  --surface: #E1EBF0; --raised: #ffffff; --sunken: #D2E1E8;
-  --ink: #17313E; --muted: #4A6574; --faint: #476675;
-  --line: #C8D9E1; --accent: #2E5C72; --accent-soft: #CBE0E8; --on-accent: #ffffff;
-  --closed: #3F5967; --closed-soft: #E9F0F3; --aqua: #477A91;
-  --rust: #a0264f; --rust-soft: #ffe4ec; --calm: #1D5F6B; --calm-soft: #D3E8EC;
-  --shadow: 0 30px 80px -30px rgba(23,49,62,.32), 0 8px 24px -12px rgba(23,49,62,.16);
-  --serif: "Avenir Next", "Century Gothic", Futura, "Trebuchet MS", system-ui, sans-serif;
-  --sans: ui-sans-serif, -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
-  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --surface: #FFFFFF; --raised: #FFFFFF; --sunken: #F7F6F3;
+  --ink: #1C1B19; --muted: #4A4740; --faint: #6B675E;
+  --line: #EAE7E0; --accent: #2457D6; --accent-soft: #EAF0FE; --on-accent: #FFFFFF;
+  --closed: #4A4740; --closed-soft: #F0EEE9; --aqua: #2457D6;
+  --rust: #C4342B; --rust-soft: #FDEBE8; --calm: #1F8A4C; --calm-soft: #E3F4E9;
+  --shadow: 0 30px 80px -30px rgba(28,27,25,.18), 0 8px 24px -12px rgba(28,27,25,.10);
+  --serif: "Instrument Sans", ui-sans-serif, -apple-system, "Segoe UI", system-ui, sans-serif;
+  --sans: "Instrument Sans", ui-sans-serif, -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
 :root[data-theme="dark"] {
-  --surface: #0F2029; --raised: #16303C; --sunken: #0B171E;
-  --ink: #E1EBF0; --muted: #A9BEC8; --faint: #93AAB6;
-  --line: #244757; --accent: #D6AA58; --accent-soft: #20404E; --on-accent: #0F2029;
-  --closed: #B3C7D1; --closed-soft: #12262F; --aqua: #A9CDD4;
-  --rust: #ff9db8; --rust-soft: #3a1b2a; --calm: #A9CDD4; --calm-soft: #14323A;
-  --shadow: 0 30px 90px -30px rgba(0,0,0,.9), 0 0 0 1px rgba(255,255,255,.05);
+  --surface: #101217; --raised: #1A1E28; --sunken: #151821;
+  --ink: #EEF0F4; --muted: #BCC1CD; --faint: #99A0B0;
+  --line: #272C39; --accent: #7EA3FF; --accent-soft: #18254A; --on-accent: #0D1426;
+  --closed: #BCC1CD; --closed-soft: #151821; --aqua: #7EA3FF;
+  --rust: #FF7B70; --rust-soft: #3A1A18; --calm: #52C985; --calm-soft: #12301F;
+  --shadow: 0 30px 90px -30px rgba(0,0,0,.85), 0 0 0 1px rgba(255,255,255,.06);
 }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
@@ -229,16 +231,17 @@ code { font-family: var(--mono); font-size: .86em; background: var(--sunken); pa
 <header class="hero">
   <div class="wrap center hero-stage">
     <div class="glow" aria-hidden="true"></div>
-    <p class="eyebrow rv">El kit de búsqueda de empleo con IA para diseñadores</p>
+    <p class="eyebrow rv">Hireframe v0.20.0 · App de escritorio para macOS, Windows y Linux</p>
     <h1 class="display h1 rv">Buscar trabajo.<br>Con la <span class="fx-mark fx-full">cabeza clara.</span></h1>
-    <p class="lede rv">Instálalo en tu ordenador con un comando. Recibe hasta cinco ofertas cada mañana con su CV adaptado, mira tus probabilidades reales y usa cualquier IA, también un modelo local. Tú pulsas Enviar.</p>
+    <p class="lede rv">Toda tu búsqueda de empleo en un chat, en tu propio ordenador. Suelta tu CV. Hireframe busca ofertas que encajen, escribe un CV para cada una y rellena el formulario. Tú pulsas Enviar.</p>
     <div class="cta rv">
-      <a class="btn" href="../../app/">Probar la demo</a>
-      <a class="btn ghost" href="https://github.com/joselblas/hireframe/releases/latest">Descargar app de escritorio</a>
-      <a class="btn ghost" href="../../setup/es/">Instalar CLI</a>
+      <a class="btn" href="https://github.com/joselblas/hireframe/releases/latest">Descargar</a>
+      <a class="btn ghost" href="../../app/">Probar la demo</a>
+      <a class="btn ghost" href="../../setup/es/">Guía de instalación</a>
       <a class="btn ghost" href="https://github.com/joselblas/hireframe">GitHub</a>
     </div>
-    <div class="shot rv"><img class="light-img" src="../../docs/screenshots/today-es.png" alt="La página Hoy de hireframe: hasta cinco ofertas que encajan, filtros, puntuación, CV adaptados, recordatorios, habilidades a revisar y un punto de vista, en tema claro." width="1360" height="900"><img class="dark-img" src="../../docs/screenshots/today-dark.png" alt="La página Hoy de hireframe en tema oscuro." width="1360" height="900"></div>
+    <div class="shot rv"><img class="light-img" src="../../docs/screenshots/home/home-light-es.png" alt="Inicio de Hireframe en tema claro: un chat con Nora a la izquierda y el equipo trabajando en su oficina a la derecha." width="1600" height="1000"><img class="dark-img" src="../../docs/screenshots/home/home-dark-es.png" alt="Inicio de Hireframe en tema oscuro." width="1600" height="1000"></div>
+    <p class="small rv" style="margin-top:20px">Datos de ejemplo. La persona y las empresas son inventadas. Necesita Python 3.8 o superior. La app de Mac aún no está notarizada, y las de Windows y Linux no se han probado a mano.</p>
   </div>
 </header>
 
@@ -250,7 +253,21 @@ code { font-family: var(--mono); font-size: .86em; background: var(--sunken); pa
   </div>
 </section>
 
-<section id="product">
+<section>
+  <div class="wrap">
+    <div class="center">
+      <p class="eyebrow rv">Cómo funciona</p>
+      <h2 class="display h2 rv">Si sabes escribir un mensaje,<br><span class="fx-line">sabes usarlo.</span></h2>
+    </div>
+    <div class="trio">
+      <div class="card rv"><div class="big-no">1</div><h3>Suelta tu CV.</h3><p>PDF, Word o texto. Nora enseña lo que ha leído y tú lo corriges. No se guarda nada antes de que confirmes.</p></div>
+      <div class="card rv"><div class="big-no">2</div><h3>Di lo que quieres.</h3><p>"Busca ofertas nuevas." "Solo remoto, desde 45k." "Prepara las 3 mejores." O pega un enlace que hayas encontrado tú.</p></div>
+      <div class="card rv"><div class="big-no">3</div><h3>Pulsa Enviar.</h3><p>Tienes un CV para ese puesto y, cuando la página lo permite, el formulario relleno. El último clic es siempre tuyo.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="product" class="alt">
   <div class="wrap">
     <div class="center">
       <p class="eyebrow rv">El producto</p>
@@ -259,68 +276,65 @@ code { font-family: var(--mono); font-size: .86em; background: var(--sunken); pa
   </div>
 </section>
 
-<section class="alt" style="padding-top: clamp(60px, 9vw, 120px)" data-thread="right">
-  <div class="wrap feature">
-    <div class="copy">
-      <p class="eyebrow rv">Resumen</p>
-      <h3 class="display h2 rv">Una imagen honesta.</h3>
-      <p class="lede rv">El embudo, tus probabilidades de entrevista con un rango, la lista de espera, las fuentes y el encaje. Las muestras pequeñas se llaman pequeñas. <span class="fx-mark">Aquí no hay precisión falsa.</span></p>
-    </div>
-    <div class="shot rv"><img class="light-img" src="../../docs/screenshots/overview-light.png" alt="El resumen de hireframe: cifras clave, embudo, probabilidad de entrevista y radar de encaje, en tema claro." loading="lazy" width="1440" height="900"><img class="dark-img" src="../../docs/screenshots/overview-dark.png" alt="El resumen de hireframe en tema oscuro." loading="lazy" width="1440" height="900"></div>
+<section class="alt" style="padding-top:0">
+  <div class="wrap center">
+      <p class="eyebrow rv">La oficina</p>
+      <h3 class="display h2 rv">Se lo pides a Nora. Lo hace el equipo.</h3>
+      <p class="lede rv">Seis personajes con trabajos reales. Teclean, piensan y se pasan papeles <span class="fx-mark">solo mientras hay trabajo de verdad</span>. Si tu sistema pide menos movimiento, se quedan quietos.</p>
   </div>
 </section>
 
 <section data-thread="left">
   <div class="wrap feature flip">
-    <div class="shot rv"><img class="light-img" src="../../docs/screenshots/tracker.png" alt="El seguimiento: chips de filtro, búsqueda y una tabla ordenable de ofertas." loading="lazy" width="1440" height="900"><img class="dark-img" src="../../docs/screenshots/tracker-dark.png" alt="El seguimiento en tema oscuro." loading="lazy" width="1440" height="900"></div>
+    <div class="shot rv"><img src="../../docs/screenshots/v0.20.0/jobs-es.png" alt="Página Ofertas: tarjetas con lo que dice la oferta junto a tu encaje, y un botón para preparar la candidatura." loading="lazy" width="1920" height="1200"></div>
+    <div class="copy">
+      <p class="eyebrow rv">Ofertas</p>
+      <h3 class="display h2 rv">Lo que dice la oferta. Lo que encaja contigo.</h3>
+      <p class="lede rv">Dos columnas que nunca se mezclan. Primero van tus condiciones: remoto, región, idioma, empresas que evitas. Las fuentes se eligen según tu puesto y tu país, y la mayoría publica trabajo en remoto. Para el resto, abre búsquedas ya preparadas en LinkedIn, Indeed y portales locales.</p>
+    </div>
+  </div>
+</section>
+
+<section class="alt" data-thread="right">
+  <div class="wrap feature">
     <div class="copy">
       <p class="eyebrow rv">Seguimiento</p>
       <h3 class="display h2 rv">Cada oferta guardada.</h3>
-      <p class="lede rv">Filtra, busca y edita cada fila en el momento. Los cambios se guardan directo en <code>tracker.csv</code> en tu carpeta privada, haciendo primero una copia diaria.</p>
+      <p class="lede rv">También las que no quisiste, con el motivo. Filtra, busca y edita en el momento. Es un <code>tracker.csv</code> normal en tu carpeta, y lo puedes abrir con lo que quieras.</p>
     </div>
-  </div>
-</section>
-
-<section class="alt">
-  <div class="wrap feature">
-    <div class="copy">
-      <p class="eyebrow rv">Registrar novedad</p>
-      <h3 class="display h2 rv">Una pregunta cada vez.</h3>
-      <p class="lede rv">Llegó una respuesta. Enviaste una candidatura. Tuviste una entrevista. Eliges, pulsas Intro y listo. Nadie quiere un formulario largo el día de un rechazo.</p>
-    </div>
-    <div class="shot rv"><img class="light-img" src="../../docs/screenshots/log.png" alt="Un formulario de una pregunta por paso con seis opciones grandes y barra de progreso." loading="lazy" width="1440" height="900"><img class="dark-img" src="../../docs/screenshots/log-dark.png" alt="El formulario paso a paso en tema oscuro." loading="lazy" width="1440" height="900"></div>
+    <div class="shot rv"><img src="../../docs/screenshots/v0.20.0/tracker-es.png" alt="Seguimiento: una tabla de ofertas con filtros, búsqueda y botones para editar." loading="lazy" width="1920" height="1200"></div>
   </div>
 </section>
 
 <section>
   <div class="wrap feature flip">
-    <div class="shot rv"><img class="light-img" src="../../docs/screenshots/inbox.png" alt="Cambios propuestos: tarjetas con cada cambio, la cita de prueba del correo y botones Aceptar u Omitir." loading="lazy" width="1440" height="900"><img class="dark-img" src="../../docs/screenshots/inbox-dark.png" alt="Cambios propuestos en tema oscuro." loading="lazy" width="1440" height="900"></div>
+    <div class="shot rv"><img src="../../docs/screenshots/v0.20.0/board-es.png" alt="Tablero: ofertas en columnas según la fase de la candidatura." loading="lazy" width="1920" height="1200"></div>
     <div class="copy">
-      <p class="eyebrow rv">Cambios propuestos</p>
-      <h3 class="display h2 rv">Tu correo escribe. Tú decides.</h3>
-      <p class="lede rv">Un barrido del correo o tu agente lee tus mensajes y propone cambios en el seguimiento, cada uno con la frase que lo demuestra. <span class="fx-mark">Nada cambia hasta que tú aceptas.</span></p>
+      <p class="eyebrow rv">Tablero</p>
+      <h3 class="display h2 rv">Mira en qué punto está cada una.</h3>
+      <p class="lede rv">Las mismas ofertas por fase, de encontrada a entrevista. Los mismos filtros, los mismos datos.</p>
     </div>
   </div>
 </section>
 
 <section class="alt">
   <div class="wrap feature">
+    <div class="copy">
+      <p class="eyebrow rv">Números</p>
+      <h3 class="display h2 rv">Una imagen honesta.</h3>
+      <p class="lede rv">Cuántas has enviado, cuántas han contestado y dónde se atasca tu búsqueda. Las muestras pequeñas se llaman pequeñas. <span class="fx-mark">Aquí no hay precisión falsa.</span></p>
+    </div>
+    <div class="shot rv"><img src="../../docs/screenshots/v0.20.0/numbers-es.png" alt="Números: el embudo de candidaturas, la actividad semanal y el principal atasco." loading="lazy" width="1920" height="1200"></div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap feature flip">
+    <div class="shot rv"><img src="../../docs/screenshots/v0.20.0/activity-es.png" alt="Actividad: tareas, cambios propuestos y el registro de acciones." loading="lazy" width="1920" height="1200"></div>
     <div class="copy">
       <p class="eyebrow rv">Actividad</p>
-      <h3 class="display h2 rv">Qué se ejecutó y cuándo.</h3>
-      <p class="lede rv">Cada acción de hireframe, tu agente y el panel se escribe en <code>activity.csv</code> en tu carpeta, con quién la hizo y qué archivo cambió.</p>
-    </div>
-    <div class="shot rv"><img src="../../docs/screenshots/activity-light.png" alt="La página Actividad: registro cronológico de acciones de hireframe, tu agente y el panel." loading="lazy" width="1360" height="900"></div>
-  </div>
-</section>
-
-<section>
-  <div class="wrap feature flip">
-    <div class="shot rv"><img class="light-img" src="../../docs/screenshots/steady.png" alt="Calma: una tarjeta de rechazo con tu tasa base, tu probabilidad de entrevista y un límite de ritmo." loading="lazy" width="1440" height="900"><img class="dark-img" src="../../docs/screenshots/steady-dark.png" alt="Calma en tema oscuro." loading="lazy" width="1440" height="900"></div>
-    <div class="copy">
-      <p class="eyebrow rv">Calma <span class="tag calm">Vista previa</span></p>
-      <h3 class="display h2 rv">Conoce tus probabilidades. Mantén el pulso.</h3>
-      <p class="lede rv">Tu propia tasa base, en palabras claras. Un límite de ritmo que dice que <span class="fx-ring">tres</span> es un buen día. Una frase seca para llevarte tras un no.</p>
+      <h3 class="display h2 rv">Mira qué se hizo. Aprueba cada cambio.</h3>
+      <p class="lede rv">Cuando el correo o un agente propone un cambio en tu seguimiento, viene con la frase que lo demuestra y te espera. Todo lo hecho queda escrito, con quién lo hizo.</p>
     </div>
   </div>
 </section>
@@ -328,22 +342,11 @@ code { font-family: var(--mono); font-size: .86em; background: var(--sunken); pa
 <section class="alt">
   <div class="wrap feature">
     <div class="copy">
-      <p class="eyebrow rv">Configuración inicial (v0.5)</p>
-      <h3 class="display h2 rv">Empieza sin clave API.</h3>
-      <p class="lede rv">Un asistente progresivo de cinco pasos recoge tus preferencias, te deja elegir modelos locales, APIs externas (OpenAI, Anthropic, Gemini), agentes CLI o trabajar sin IA, y fija tu nivel de automatización.</p>
+      <p class="eyebrow rv">Ajustes</p>
+      <h3 class="display h2 rv">Tú decides hasta dónde llega.</h3>
+      <p class="lede rv">De todo manual a búsquedas programadas. Sea cual sea el nivel, para antes de Enviar. Qué IA usas es un botón en Inicio.</p>
     </div>
-    <div class="shot rv"><img src="../../docs/screenshots/onboarding-light.png" alt="Configuración inicial progresiva en 5 pasos de Hireframe: pantalla de bienvenida explicando privacidad local y cero APIs de pago obligatorias." loading="lazy" width="1360" height="900"></div>
-  </div>
-</section>
-
-<section>
-  <div class="wrap feature flip">
-    <div class="shot rv"><img src="../../docs/screenshots/settings-automation.png" alt="Centro de Ajustes de 7 secciones de Hireframe: General, Perfil, Proveedores IA, Navegador y Agentes, Automatización, Uso y Eficiencia, y Privacidad." loading="lazy" width="1360" height="900"></div>
-    <div class="copy">
-      <p class="eyebrow rv">Ajustes y Eficiencia</p>
-      <h3 class="display h2 rv">Control total, sin suposiciones.</h3>
-      <p class="lede rv">Siete secciones dedicadas para Perfil, Proveedores IA (con Llavero del sistema y enrutamiento por flujo), 4 niveles de automatización con reglas de aprobación bloqueadas y telemetría del Motor de Eficiencia.</p>
-    </div>
+    <div class="shot rv"><img src="../../docs/screenshots/v0.20.0/settings-es.png" alt="Ajustes, pestaña Automatización: cuatro niveles, de manual a automatización máxima." loading="lazy" width="1920" height="1200"></div>
   </div>
 </section>
 
@@ -352,12 +355,12 @@ code { font-family: var(--mono); font-size: .86em; background: var(--sunken); pa
     <div class="center">
       <p class="eyebrow rv">Privado por diseño</p>
       <h2 class="display h2 rv">Tu búsqueda sigue siendo tuya.</h2>
-      <p class="lede rv">Tus archivos viven en <code>~/hireframe-private</code> fuera del repo, y el panel corre en local en <code>127.0.0.1</code> con un token por sesión. <span class="fx-mark">Sin rastreo.</span></p>
+      <p class="lede rv">Tus archivos viven en <code>~/hireframe-private</code>, en texto y CSV. La app solo escucha en tu propio equipo. <span class="fx-mark">Sin rastreo.</span></p>
     </div>
     <div class="trio">
-      <div class="card rv"><div class="big-no">Sin</div><h3>cuenta.</h3><p>Instala con un comando y abre el panel. Nada en lo que registrarse.</p></div>
-      <div class="card rv"><div class="big-no">Sin</div><h3>servidor en la nube.</h3><p>Tus archivos viven en <code>~/hireframe-private</code> en tu ordenador. Puedes leerlos, moverlos o borrarlos cuando quieras.</p></div>
-      <div class="card rv"><div class="big-no">Tu</div><h3>IA a elegir.</h3><p>Pon <code>PRIVACY=local-only</code> para usar Ollama, LM Studio o llama.cpp en tu máquina, o usa Claude, Codex o Gemini con tu propia cuenta.</p></div>
+      <div class="card rv"><div class="big-no">Sin</div><h3>cuenta.</h3><p>Nada en lo que registrarse. Sin analítica ni telemetría.</p></div>
+      <div class="card rv"><div class="big-no">Sin</div><h3>servidor en la nube.</h3><p>Lee, mueve o borra tus archivos cuando quieras. Con <code>PRIVACY=local-only</code>, que es lo normal, nada sobre ti va a una IA en internet.</p></div>
+      <div class="card rv"><div class="big-no">Tu</div><h3>IA a elegir.</h3><p>Ollama o LM Studio en tu ordenador. Claude Code, Codex, Gemini, OpenCode o Mistral Vibe con tu cuenta. Una clave API. O ninguna. Cámbiala en el chat y lo demás sigue igual.</p></div>
     </div>
   </div>
 </section>
@@ -367,7 +370,7 @@ code { font-family: var(--mono); font-size: .86em; background: var(--sunken); pa
     <div class="center">
       <p class="eyebrow rv">Diseño</p>
       <h2 class="display h2 rv">La <span class="fx-line">calma</span> es una decisión de diseño.</h2>
-      <p class="lede rv">Azul bruma y acero profundo en claro; noche profunda y dorado cálido en oscuro. Las tarjetas se elevan con sombra en vez de bordes. Un no es una puerta cerrada, no una alarma roja, así que lleva un tono pizarra tranquilo. El color de acción marca lo que depende de ti, y el dorado se reserva para el núcleo de la marca, las acciones en oscuro y pequeños detalles.</p>
+      <p class="lede rv">Blanco y gris cálido en claro; carbón frío en oscuro. Un solo azul marca lo que depende de ti. El verde tranquiliza. Un no es una puerta cerrada, no una alarma roja, así que lleva un gris discreto.</p>
     </div>
 
     <div class="swatches rv" role="list" aria-label="Tokens de color">
@@ -376,17 +379,17 @@ code { font-family: var(--mono); font-size: .86em; background: var(--sunken); pa
       <div class="sw c" role="listitem"><b>Tinta</b><span>ink</span></div>
       <div class="sw d" role="listitem"><b>Acción</b><span>accent</span></div>
       <div class="sw g" role="listitem"><b>Acción suave</b><span>accent-soft</span></div>
-      <div class="sw e" role="listitem"><b>Pizarra</b><span>closed</span></div>
+      <div class="sw e" role="listitem"><b>Cerrada</b><span>closed</span></div>
       <div class="sw f" role="listitem"><b>Calma</b><span>calm</span></div>
     </div>
 
     <div class="ds-grid">
       <div class="ds s5 rv"><p class="label">Tipografía</p><p class="aa">Aa</p>
-        <div class="type-row"><div><b style="font-family:var(--serif);font-size:20px;color:var(--ink);font-weight:500">Avenir Next</b><br>Titulares y números</div><div><b style="font-size:17px;color:var(--ink)">Sans del sistema</b><br>Interfaz</div><div><b style="font-family:var(--mono);font-size:16px;color:var(--ink)">Mono del sistema</b><br>Datos</div></div>
-        <p class="small">La aplicación usa fuentes del sistema para mantenerse sin conexión y privada.</p></div>
+        <div class="type-row"><div><b style="font-family:var(--serif);font-size:20px;color:var(--ink);font-weight:500">Instrument Sans</b><br>Titulares y números</div><div><b style="font-family:var(--serif);font-size:17px;color:var(--ink)">Instrument Sans</b><br>Interfaz</div><div><b style="font-family:var(--mono);font-size:16px;color:var(--ink)">JetBrains Mono</b><br>Datos</div></div>
+        <p class="small">Las fuentes vienen con la app, así que nunca pide nada a un servicio de fuentes. Pixelify Sans es solo para la oficina.</p></div>
       <div class="ds s7 rv"><p class="label">Forma</p>
-        <div class="radii"><div><i style="border-radius:10px"></i><span>10</span></div><div><i style="border-radius:20px"></i><span>20</span></div><div><i style="border-radius:28px"></i><span>28</span></div><div><i style="border-radius:999px"></i><span>pill</span></div></div>
-        <p class="small">Las tarjetas usan radios de 22 a 28 y se elevan con sombra. Botones, etiquetas y chips son píldoras. Las esquinas suavizan todo el producto a propósito.</p></div>
+        <div class="radii"><div><i style="border-radius:6px"></i><span>6</span></div><div><i style="border-radius:10px"></i><span>10</span></div><div><i style="border-radius:14px"></i><span>14</span></div><div><i style="border-radius:999px"></i><span>pill</span></div></div>
+        <p class="small">6 para controles pequeños, 10 para botones y campos, 14 para tarjetas. Píldoras solo para etiquetas y filtros.</p></div>
 
       <div class="ds s4 rv"><p class="label">Botones y etiquetas</p>
         <div class="demo-row" style="margin-bottom:16px"><span class="d-btn">Guardar</span><span class="d-btn g">Omitir</span><span class="d-btn a">Aceptar</span></div>
@@ -439,7 +442,7 @@ code { font-family: var(--mono); font-size: .86em; background: var(--sunken); pa
 
     <div class="center" style="margin-top:56px">
       <h3 class="display h3 rv">O elige la tuya.</h3>
-      <p class="lede rv">Elige un modo en Hoy o en Calma, y marca los que no quieras ver nunca. A algunas personas el estoicismo les parece frío en un mal día; es una reacción razonable, no un error que corregir. Tu elección se guarda en tu carpeta, y la siguen la ejecución diaria, la tarjeta de rechazo y tu asistente.</p>
+      <p class="lede rv">Elige un modo en Calma, y marca los que no quieras ver nunca. A algunas personas el estoicismo les parece frío en un mal día; es una reacción razonable, no un error que corregir. Tu elección se guarda en tu carpeta, y la siguen la ejecución diaria, la tarjeta de rechazo y tu asistente.</p>
     </div>
     <div class="rules rv"><span>Auto</span><span>Estoico</span><span>Ikigai</span><span>Pensamiento crítico</span><span>Equilibrio vital</span><span>Socrático</span><span>Pragmático</span><span>Epicúreo</span><span>Taoísta</span><span>Existencialista</span><span>Ubuntu</span><span>Desactivado</span></div>
 
@@ -476,24 +479,22 @@ code { font-family: var(--mono); font-size: .86em; background: var(--sunken); pa
     </div>
     <div class="road">
       <div class="card now rv"><span class="d-tag i">Ahora</span><ul>
-        <li>Instalación en un comando y CLI<small>install.sh, install.ps1 (beta) y hireframe start, daily, apply, serve, remind, doctor, model y schedule</small></li>
-        <li>Cualquier IA o modelo local<small>Claude Code, Codex, Gemini, OpenCode, Goose, Aider, Ollama, LM Studio, llama.cpp, PRIVACY=local-only y modo lite</small></li>
-        <li>Hoy y ejecución diaria<small>Fuentes públicas, filtros por reglas, hasta cinco ofertas, recordatorios, habilidades a revisar y modos de punto de vista</small></li>
-        <li>Resumen, seguimiento y actividad<small>activity.csv, edición guardada directo en ~/hireframe-private por servidor en 127.0.0.1 o enlace a carpeta, con copias diarias y aviso de conflicto</small></li>
-        <li>Registro, cambios propuestos y correo<small>email_sweep.py desde buzón exportado o conector de Gmail, con cita de prueba antes de aceptar</small></li>
-        <li>CV, portafolio, Pruebas y verificación<small>Átomos de experiencia, registro de ganchos, cv_factcheck.py y hireframe apply parando antes de Enviar</small></li>
-        <li>Seguimientos, revisión semanal y Calma<small>Recordatorios a 14 y 30 días, borradores en EN y ES, petición de feedback, vista previa de probabilidades y ritmo</small></li>
-        <li>App de escritorio, Onboarding y Ajustes (v0.5.0)<small>App Tauri v2 (macOS y Windows beta), configuración guiada en 5 pasos, 7 secciones de Ajustes, API de Gemini y Llavero del sistema</small></li>
-        <li>Motor de Eficiencia y Filosofía Contextual<small>Presupuesto de contexto, caché SHA-256, enrutamiento por políticas, 4 niveles de automatización con aprobación bloqueada y presencia filosófica editorial</small></li>
-        <li>Recruitment Office y Blueprint Desk (v0.6)<small>Cinco agentes en pixel art (Scout, Milo, Iris, Echo, Piper) con estados sacados de tareas reales, tareas persistentes y cola de aprobaciones, navegación Diario / Herramientas / Aplicación, Oficina y Seguimiento en un mismo Espacio, estilo Blueprint Desk de esquinas rectas y actualizador de escritorio que pregunta antes de instalar</small></li></ul></div>
+        <li>Un chat para todo<small>Suelta un CV, busca, prepara, pregunta, cambia de IA. Funciona sin ninguna IA, con reglas fijas</small></li>
+        <li>Lectura de CV y portafolio<small>PDF, Word y texto, leídos en tu ordenador. Tú confirmas cada dato</small></li>
+        <li>Fuentes para tu puesto y tu país<small>Greenhouse, Lever, Ashby, Workable, SmartRecruiters, Recruitee, Remotive, Remote OK, Jobicy, We Work Remotely y RSS</small></li>
+        <li>CV y formulario para cada oferta<small>Comprobados con tu propio archivo. Verificado con formularios locales de prueba, aún no en webs de empresas. Para antes de Enviar</small></li>
+        <li>Un solo botón para la IA<small>Modelos locales, Claude Code, Codex, Gemini, OpenCode, Mistral Vibe o una clave API, con una alternativa gratis si falla</small></li>
+        <li>La oficina<small>Seis personajes animados cuyo estado sale solo de tareas reales</small></li>
+        <li>Seguimiento, números y repaso semanal<small>Recordatorios a los 14 y 30 días, borradores en español e inglés</small></li>
+        <li>App de escritorio y línea de comandos<small>Instaladores para macOS, Windows y Linux, y hireframe start, daily, apply, serve, remind, doctor, model y schedule</small></li></ul></div>
       <div class="card rv"><span class="d-tag">Siguiente</span><ul>
-        <li>Verificación en Windows<small>Probar install.ps1, el Programador de tareas y la app de escritorio de principio a fin en Windows</small></li>
-        <li>Más agentes CLI<small>Cada uno solo cuando pueda ejecutarse con todas las herramientas desactivadas, como Claude Code hoy</small></li>
-        <li>Página de preparación de entrevistas<small>Llevar al panel la guía ya existente del banco de historias</small></li>
-        <li>Banco de confianza<small>Fortalezas probadas con evidencia desde tu baúl, dentro de Calma</small></li></ul></div>
+        <li>Pruebas en equipos reales con Windows y Linux<small>Los instaladores se generan automáticamente. Nadie los ha probado a mano todavía</small></li>
+        <li>Una nueva auditoría de accesibilidad<small>La última completa fue de la v0.5</small></li>
+        <li>Notarización de Apple<small>Para que macOS deje de avisarte la primera vez</small></li>
+        <li>Más agentes CLI<small>Cada uno solo cuando pueda ejecutarse con todas las herramientas desactivadas</small></li></ul></div>
       <div class="card rv"><span class="d-tag">Más adelante</span><ul>
-        <li>Más fuentes y formularios<small>Más portales aparte de Greenhouse, Lever, Ashby, Remotive, Remote OK y RSS</small></li>
-        <li>Motor de probabilidades<small>Orientación sobre cuándo ajustar canal, enfoque del CV o ritmo</small></li></ul></div>
+        <li>Publicaciones de LinkedIn y X<small>Solo lectura, con tu propio navegador</small></li>
+        <li>Motor de probabilidades<small>Orientación sobre cuándo cambiar de canal, de CV o de ritmo</small></li></ul></div>
     </div>
   </div>
 </section>
