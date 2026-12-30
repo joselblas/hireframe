@@ -6,12 +6,11 @@ hireframe should be usable by people who work with a keyboard, a screen reader, 
 
 ## What is checked
 
-Last full check: November 2026 (v0.5 and earlier). The v0.6 navigation and the Recruitment Office have not been re-checked yet.
-
+Last full check: November 2026 (v0.5 and earlier). Later versions, including the Home chat and the Recruitment Office, have not had the full check. For v0.20.0 (December 2026) the focus outline was checked by tabbing through Home.
 
 - axe-core finds no violations on the dashboard and the site pages, in light and dark, in English and Spanish.
 - Keyboard: every control can be reached and used, with a visible focus ring and a skip link.
-- Contrast: text pairs are at least 4.5 to 1 and control borders at least 3 to 1, calculated for both themes (lowest text pair 5.06 to 1, lowest border 3.44 to 1).
+- Contrast (measured on the v0.5 palette): text pairs are at least 4.5 to 1 and control borders at least 3 to 1, calculated for both themes (lowest text pair 5.06 to 1, lowest border 3.44 to 1).
 - Reflow at 320 px wide, text spacing, reduced motion and forced colors are checked.
 
 The full method, results and fixes are in [docs/accessibility.md](docs/accessibility.md). The design rules behind the colour choices are in [docs/design-system.md](docs/design-system.md).

@@ -2,6 +2,18 @@
 
 Versión en inglés: [models.md](models.md).
 
+## El camino corto
+
+Pulsa el botón de arriba en Inicio, o escribe "Cambia a Ollama" en el chat. Eliges **Automático** (lo que ya tienes, primero lo gratis o incluido), una IA concreta para todo, o **ninguna**. Tu perfil, tu historial y tus borradores no cambian.
+
+- La primera vez que eliges una IA que funciona en internet, o una que cobra, hireframe pregunta.
+- Si la que usas falla, sigue una gratis o incluida que ya hayas probado. Nunca pasa sola a una de pago.
+- Una IA distinta para cada tipo de tarea: **Ajustes, IA por tarea**.
+
+El resto de la página es para quien quiera el detalle.
+
+## Dos partes
+
 hireframe tiene dos partes que pueden usar IA, y eliges cada una:
 
 - **El agente** hace el trabajo que necesita criterio y navegador: la entrevista inicial, comprobar ofertas en la página de la empresa, adaptar CV, rellenar formularios. Se configura con `AGENT=` en `~/.config/hireframe/config`.
@@ -34,25 +46,20 @@ Codex corta la red dentro de su sandbox salvo que la permitas en su propia confi
 
 **Navegador para formularios.** Rellenar formularios necesita un agente que maneje un navegador: Claude Code con Claude in Chrome, o cualquier agente con una herramienta de navegador como el servidor MCP de Playwright. Tú inicias sesión en cada web. El agente nunca escribe una contraseña ni pulsa Enviar.
 
-## Agentes CLI dentro de la app (v0.6)
+## Agentes CLI dentro de la app
 
 La tabla anterior trata de agentes que ejecutan los playbooks como **tu** agente (la ejecución diaria, `hireframe start`, `hireframe apply`). Aparte, la propia app puede enviar una tarea concreta a un agente CLI mediante `scripts/cli_agent_runner.py`. Ese ejecutor es más estricto:
 
 | Agente | Ejecutor de la app | Por qué |
 |---|---|---|
-| Claude Code | Soportado, modo `text_only` | Herramientas, servidores MCP, comandos slash, persistencia de sesión y Chrome se pueden desactivar con opciones |
-| Gemini CLI, Codex CLI, Aider, OpenCode, Goose | No soportado: se bloquea por seguridad | No hay una forma verificada de ejecutarlos con todas las herramientas desactivadas |
+| Claude Code | Tareas de texto, y preparación completa de candidaturas con archivos y navegador | Las herramientas se desactivan para las tareas de texto y se permiten una a una para preparar. Es el único probado de principio a fin con un formulario (uno local de prueba) |
+| Codex CLI, Gemini CLI | Tareas de texto y trabajo con archivos | Los mismos dos modos. Rellenar formularios no está verificado |
+| OpenCode, Mistral Vibe | Solo tareas de texto | Todas las herramientas están denegadas. Si aun así se ejecuta una, la petición falla |
+| Antigravity CLI, Goose, Aider | Se detectan, no se ejecutan | No hay una forma verificada de ejecutarlos con todas las herramientas desactivadas |
 
-Cómo se ejecuta: una lista de argumentos (sin shell), el prompt por stdin, una lista cerrada de variables de entorno (tus claves de API de Hireframe no se pasan), una carpeta temporal vacía y límites de tiempo, de tamaño del prompt y de salida. La carpeta temporal no es un sandbox del sistema operativo, por eso el ejecutor rechaza cualquier agente que no pueda funcionar con las herramientas desactivadas.
+Cómo se ejecuta una tarea de texto: una lista de argumentos (sin shell), el prompt por stdin, una lista cerrada de variables de entorno (tus claves de API de Hireframe no se pasan), una carpeta temporal vacía y límites de tiempo, de tamaño del prompt y de salida. La carpeta temporal no es un sandbox del sistema operativo, por eso el ejecutor rechaza cualquier agente que no pueda funcionar con las herramientas desactivadas.
 
-**Ajustes → Navegador y Agentes** muestra cada agente con estados separados:
-
-- **Detectado:** se encontró el programa (por ejemplo con `--version`).
-- **Configurado:** lo añadiste como proveedor.
-- **Estado de la prueba:** la última prueba de conexión fue bien o mal (`cli_tested_ok`).
-- **Solo texto:** en esta app solo puede devolver texto.
-
-Que se detecte o pase una prueba no demuestra que haya iniciado sesión. `auth_verified` sigue en falso mientras no haya una evidencia real. Las ejecuciones programadas desde la app siguen desactivadas hasta que la configuración lo permite, y Ajustes explica por qué, con un enlace a Configurar en Automatización.
+**Ajustes, IA** muestra un estado y un siguiente paso para cada uno. Encontrado, instalado, con sesión iniciada y probado son datos distintos: un programa instalado no aparece como listo hasta que ha respondido a una petición real e inofensiva. Hireframe pregunta a cada herramienta si ya tiene la sesión iniciada y nunca lee ni copia un token. Más detalle en [provider-setup.md](provider-setup.md) (en inglés). Las ejecuciones programadas no usan agentes CLI salvo que lo permitas en Automatización.
 
 ## Modelos para el modo lite
 
@@ -68,7 +75,7 @@ Que se detecte o pase una prueba no demuestra que haya iniciado sesión. `auth_v
 
 Las claves salen del entorno (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`), del almacenamiento de credenciales del sistema (`io.hireframe.secrets` en el Llavero de macOS o `secret-tool` en Linux) o de `~/.config/hireframe/secrets` (archivo `0600`). Nunca del repo.
 
-También puedes gestionar múltiples proveedores, probar conexiones, asignar flujos y elegir políticas de enrutamiento del Motor de Eficiencia (`local_first`, `lowest_cost`, `lowest_latency`, `quality_first`, `user_selected`) en **Ajustes → Proveedores IA** (`~/.config/hireframe/providers.json`). Ver [architecture.md](architecture.md) y [efficiency.md](efficiency.md).
+También puedes gestionar múltiples proveedores, probar conexiones, asignar flujos y elegir políticas de enrutamiento del Motor de Eficiencia (`local_first`, `lowest_cost`, `lowest_latency`, `quality_first`, `user_selected`) en **Ajustes**, en **IA** e **IA por tarea** (`~/.config/hireframe/providers.json`). Ver [architecture.md](architecture.md) y [efficiency.md](efficiency.md).
 
 Prueba el modelo: `hireframe model --test`.
 

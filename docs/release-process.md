@@ -1,28 +1,31 @@
 # Release process
 
-How a hireframe version is built, checked and published. For developers. Written for v0.6.3.
+How a hireframe version is built, checked and published. For developers. Updated for v0.20.0.
 
 ## Where the version lives
 
-Change all six together. A mismatch shows the wrong version in the footer, the About view or the updater.
+Change them together. A mismatch shows the wrong version in the footer, the About view or the updater, and the release workflow refuses a tag that does not match `tauri.conf.json`.
 
 | File | Field |
 |---|---|
 | `desktop/package.json` | `version` |
 | `desktop/src-tauri/Cargo.toml` | `version` (then `Cargo.lock` updates on build) |
 | `desktop/src-tauri/tauri.conf.json` | `version` |
-| `scripts/serve.py` | `version` in the status payload |
-| `app/app.js` | `APP_META.version` and `APP_META.date` |
+| `scripts/browser_mcp_server.py` | `serverInfo.version` |
+| `app/app.js` | `APP_META.date` only. The app reads its version from `tauri.conf.json` through `scripts/serve.py` |
 | `CHANGELOG.md` | New entry at the top |
+| `design/index.html`, `design/es/index.html` | Version in the line above the title |
+| `desktop/README.md`, `docs/architecture.md`, `docs/roadmap-and-limitations.md` | "Current version" and "Status at" lines |
 
 ## Checks before tagging
 
 Run against a DEV data folder, never the LIVE one (`HIREFRAME_DATA=<dev folder>`).
 
 ```sh
-python3 -m unittest discover -s tests -v          # Python tests (v0.6.3: 133)
-(cd desktop/src-tauri && cargo test)              # Rust tests (v0.6.3: 6)
-node --check app/app.js app/settings.js app/onboarding.js app/philosophy.js app/office.js app/agents.js
+python3 -m unittest discover -s tests -v          # Python tests (v0.20.0: 492, see the known failures in roadmap-and-limitations.md)
+for t in tests/*.js; do node "$t"; done           # app tests
+(cd desktop/src-tauri && cargo test)              # Rust tests
+for f in app/*.js; do node --check "$f"; done
 python3 scripts/privacy_check.py                  # no personal data in the repo
 ```
 
@@ -35,20 +38,21 @@ Build locally (`cd desktop && npm run build`) and open `desktop/src-tauri/target
 - Check for Updates (native menu) gives a dialog, and nothing installs without confirmation.
 - External HTTPS links open in the default browser; non-HTTP(S) links are refused.
 - The main views load inside the app, including About.
-- The areas changed in this release (for v0.6.3: Dreams isolation and the Today actions).
+- The areas changed in this release.
 
-Record what was tested and on which system in the CHANGELOG entry. Say plainly what was not tested (for v0.6.3: the Windows 10/11 runtime).
+Record what was tested and on which system in the CHANGELOG entry. Say plainly what was not tested.
 
 ## Tag and publish
 
-1. Commit the release (`Release vX.Y.Z: ...`) and push `master`. GitHub Pages redeploys from `master`.
-2. Push a tag `vX.Y.Z`. This starts `.github/workflows/desktop-release.yml`.
-3. The workflow builds on `macos-latest` and `windows-latest` with `tauri-apps/tauri-action` and creates the GitHub Release `Hireframe vX.Y.Z` with:
+1. Commit the release (`Release vX.Y.Z: ...`) and push a tag `vX.Y.Z`. This starts `.github/workflows/desktop-release.yml`.
+2. When the release is published, push the same commit to `master`. GitHub Pages and `install.sh` are served from `master`, so in this order they never describe a version people cannot download.
+3. The workflow builds on `macos-latest`, `windows-latest` and `ubuntu-22.04` with `tauri-apps/tauri-action` and creates the GitHub Release `Hireframe vX.Y.Z` with:
    - `Hireframe_X.Y.Z_aarch64.dmg` (macOS, Apple silicon)
    - `Hireframe_X.Y.Z_x64-setup.exe` and `Hireframe_X.Y.Z_x64_en-US.msi` (Windows), with `.sig` files
+   - `Hireframe_X.Y.Z_amd64.AppImage`, `Hireframe_X.Y.Z_amd64.deb` and `Hireframe-X.Y.Z-1.x86_64.rpm` (Linux), with `.sig` files
    - `Hireframe_aarch64.app.tar.gz` and its `.sig` (macOS updater bundle)
    - `latest.json`, read by the in-app updater from `releases/latest/download/latest.json`
-4. **Confirm the release exists** on the Releases page, with all assets, before saying a version is published or linking to it. A pushed tag alone is not a release.
+4. **Confirm the release exists** on the Releases page, with all assets, before saying a version is published or linking to it. A pushed tag alone is not a release: v0.19.0 stayed a draft because GitHub had no macOS machine free. In that case rerun the failed job.
 
 The local build does not produce the published DMG or the updater artifacts. They come only from the workflow.
 

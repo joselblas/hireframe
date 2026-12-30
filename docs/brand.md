@@ -45,7 +45,7 @@ Contrast, measured: gold on white is 2.15 to 1, so it is never used for small te
 
 ## Voice
 
-Dry wit and a stoic backbone. Say the number, what it means, and one line worth keeping. Never "don't worry". On Today, you can also pick a point-of-view mode (Stoic, ikigai, life balance and more) or let hireframe match one to your week.
+Dry wit and a stoic backbone. Say the number, what it means, and one line worth keeping. Never "don't worry". In Steady, you can also pick a point-of-view mode (Stoic, ikigai, life balance and more) or let hireframe match one to your week.
 
 - Sounds like hireframe: "A rejection is mail. Not a verdict." "26 applications is a small sample. Treat every comparison as a hint, not a result."
 - Does not: "Don't worry, the right role is out there!" "Supercharge your career with AI."

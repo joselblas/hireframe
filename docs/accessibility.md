@@ -2,7 +2,7 @@
 
 The dashboard and the site pages (setup, story, design) are checked against WCAG 2.1 level AA. This page says what was tested, what was fixed, and what has not been tested.
 
-> **Not yet re-checked for v0.6.** The results below are from November 2026. The v0.6 navigation, the Recruitment Office and Blueprint Desk styling have not been through the automated check or the keyboard walk yet. The office scene is a labelled group whose stations are keyboard buttons named with the agent and its state, and every state also exists as text in the roster and inspector. That is how it is built, not a test result.
+> **Not yet re-checked since v0.6.** The results below are from November 2026. The current navigation, the Home chat, the Recruitment Office and the current colours have not been through the automated check. For v0.20.0 one thing was tested: tabbing through Home in a browser, where every control reached showed a focus outline. The office scene is a labelled group whose stations are keyboard buttons named with the agent and its state, and every state also exists as text in the roster and inspector. That is how it is built, not a test result.
 
 ## Result (2026-11-13, second pass)
 

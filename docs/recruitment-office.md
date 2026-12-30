@@ -2,11 +2,11 @@
 
 Spanish version: [recruitment-office.es.md](recruitment-office.es.md). Status: implemented since v0.6.0.
 
-hireframe works like a small recruitment agency at your side. **You are the Director of your job search.** The five agents are your team. They prepare, check and suggest. You decide, and you press every final button.
+hireframe works like a small recruitment agency at your side. **You are the Director of your job search.** You talk to **Nora**, who hands the work out. The five agents are your team. They prepare, check and suggest. You decide, and you press every final button.
 
 ## Where it is
 
-Daily → **Workspace**. Office and Tracker are two views of the same workspace. Switching between them keeps your data and your place. The Office is in `app/office.js`; the character sprites are in `app/agents.js`.
+The office is on **Home**, next to the chat, and larger under More → **Office and tracker**. Office and Tracker are two views of the same workspace. Switching between them keeps your data and your place. The Office is in `app/office.js`; the character sprites are in `app/agents.js`.
 
 ## The team
 
@@ -26,15 +26,15 @@ The names are visual identities only. Internal workflow ids and the `actor` valu
 - Echo never calculates metrics.
 - Piper is not a comfort agent.
 - Milo holds everything about preparing an application.
-- Apply (filling forms in a browser) has no character, because that step is done by a browser-capable agent outside the app, and always stops before Submit.
+- Milo also prepares the form, in a browser on your computer or through an agent that can use one. It always stops before Submit.
 
 ## How states work
 
-Every state shown in the Office comes from real application state: persistent tasks (`tasks.json`), Today, proposals, follow-ups, stats and settings. The states used are idle, working, waiting for approval, needs attention, fact check failed, interrupted and completed.
+Every state shown in the Office comes from real application state: persistent tasks (`tasks.json`), the plan Nora is running, proposals, follow-ups, stats and settings. The states used are idle, working, waiting for approval, needs attention, fact check failed, interrupted and completed.
 
 - An agent is only "working" when a real task is running.
 - A task is never shown as completed unless it is.
-- No activity is invented to make the room look busy.
+- No activity is invented to make the room look busy. Steps that finish between two refreshes are replayed one after another; a step that had nothing to do is not shown.
 - When nothing needs you, the office says so ("All quiet").
 
 Characters can speak when they have something useful to say in context, such as a task waiting for your approval. They never pretend to work.
@@ -47,7 +47,7 @@ Sensitive steps wait in the approval queue (Activity). Submitting an application
 
 - Isometric pixel-art office, inspired by ZX Spectrum games such as Knight Lore, Head Over Heels and The Great Escape.
 - Coherent rooms, floor in perspective, desks, objects and characters.
-- Consistent with Blueprint Desk (see [design-system.md](design-system.md)).
+- Same colours and type as the rest of the app (see [design-system.md](design-system.md)).
 - Pixel art is used for characters and the office only. Frames, charts, tables, status marks and the logo stay vector and text.
 - It is not an admin dashboard dressed as a game. Every character has a real responsibility.
 

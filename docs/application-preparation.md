@@ -2,6 +2,13 @@
 
 Hireframe's **Application Preparation** workflow takes a selected opportunity from discovery to a verified, ready-to-review application in your browser—while keeping **you** in control of the final Submit click.
 
+## How to start it
+
+- In the chat: "Prepare the best 3", or name a job.
+- On a job: **Prepare**, whatever its score.
+
+Without an agent, Hireframe builds the CV from your confirmed facts, checks it, and tries to fill the form in a browser it starts. If the browser does not start or the page has no form, you still get the CV and the link, and Nora says why. The stages below describe the full route with an agent.
+
 ## End-to-end stages
 
 1. **Opportunity & Context:** Reads the opportunity details, your verified `career-context.md`, and your configured master CV (strictly read-only, verified via SHA-256).

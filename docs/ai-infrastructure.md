@@ -18,7 +18,7 @@ Hireframe shares the provider-neutral AI architecture direction established in C
      - `working`: tested OK and currently available
 4. **Execution & Isolation (`scripts/llm.py`, `scripts/cli_agent_runner.py`, `scripts/router.py`)**
    - `PRIVACY=local-only` blocks external APIs and cloud CLIs with no silent fallback.
-   - CLI runner enforces `shell=False`, environment allowlist, disposable temp `cwd`, output/timeout bounds, and fails closed for agents without a verified tool-disabled `text_only` contract (currently only `claude` is `supported: True`).
+   - CLI runner enforces `shell=False`, environment allowlist, disposable temp `cwd`, output/timeout bounds, and fails closed for agents without a verified tool-disabled `text_only` contract (supported today: `claude`, `codex`, `gemini`, `opencode`, `mistral_vibe`).
 5. **Usage & Efficiency (`scripts/usage.py`, `scripts/cache_store.py`, `scripts/context_engine.py`)**
    - Records per-execution token/latency telemetry when measurable, distinguishes unmeasured/zero from configured runs, and caches deterministic prompts via SHA-256.
 

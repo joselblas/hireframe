@@ -1,6 +1,8 @@
 # Hireframe 2.0 — Design System Integration Map
 
-## 1. Current Status
+> **Historical document.** Written before the visual redesign. The token values and the "Blueprint Desk" look below are no longer in use. For the current system see [design-system.md](design-system.md) and `app/tokens.css`.
+
+## 1. Status when written
 
 - **Active Visual System**: Blueprint Desk (`app/tokens.css` + `app/style.css`), mirrored by `design/system/index.html`.
 - **Revised Claude Design Artefact**: Being aligned separately. Do not start the full Design System port until the revised artefact is available and this integration map is reviewed.

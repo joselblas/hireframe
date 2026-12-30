@@ -45,7 +45,7 @@ Contraste medido: dorado sobre blanco es 2,15 a 1, así que nunca se usa para te
 
 ## Voz
 
-Humor seco y columna estoica. Di el número, qué significa y una frase que valga la pena guardar. Nunca "no te preocupes". En Hoy puedes elegir también un modo de punto de vista (estoico, ikigai, equilibrio vital y otros) o dejar que hireframe lo ajuste a tu semana.
+Humor seco y columna estoica. Di el número, qué significa y una frase que valga la pena guardar. Nunca "no te preocupes". En Calma puedes elegir también un modo de punto de vista (estoico, ikigai, equilibrio vital y otros) o dejar que hireframe lo ajuste a tu semana.
 
 - Suena a hireframe: "A rejection is mail. Not a verdict." "26 applications is a small sample. Treat every comparison as a hint, not a result."
 - No suena a: "Don't worry, the right role is out there!" "Supercharge your career with AI."

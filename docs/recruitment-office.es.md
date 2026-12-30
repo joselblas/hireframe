@@ -2,11 +2,11 @@
 
 Versión en inglés: [recruitment-office.md](recruitment-office.md). Estado: implementado desde v0.6.0.
 
-hireframe funciona como una pequeña agencia de selección que trabaja a tu lado. **Tú diriges tu búsqueda de empleo.** Los cinco agentes son tu equipo. Preparan, comprueban y proponen. Tú decides y pulsas cada botón final.
+hireframe funciona como una pequeña agencia de selección que trabaja a tu lado. **Tú diriges tu búsqueda de empleo.** Hablas con **Nora**, que reparte el trabajo. Los cinco agentes son tu equipo. Preparan, comprueban y proponen. Tú decides y pulsas cada botón final.
 
 ## Dónde está
 
-Diario → **Espacio**. Oficina y Seguimiento son dos vistas del mismo espacio de trabajo. Al cambiar de una a otra no se pierden los datos ni el punto donde estabas. La oficina está en `app/office.js` y los personajes en `app/agents.js`.
+La oficina está en **Inicio**, junto al chat, y en grande en Más → **Oficina y seguimiento**. Oficina y Seguimiento son dos vistas del mismo espacio de trabajo. Al cambiar de una a otra no se pierden los datos ni el punto donde estabas. La oficina está en `app/office.js` y los personajes en `app/agents.js`.
 
 ## El equipo
 
@@ -26,11 +26,11 @@ Los nombres son solo identidades visuales. Los identificadores internos de los f
 - Echo nunca calcula métricas.
 - Piper no es un agente de consuelo.
 - Milo concentra todo lo relacionado con preparar una candidatura.
-- Apply (rellenar formularios en el navegador) no tiene personaje, porque ese paso lo hace un agente con navegador fuera de la app, y siempre se detiene antes de Enviar.
+- Milo también prepara el formulario, en un navegador de tu ordenador o con un agente que pueda usar uno. Siempre se detiene antes de Enviar.
 
 ## Cómo funcionan los estados
 
-Cada estado de la oficina sale del estado real de la aplicación: tareas persistentes (`tasks.json`), Hoy, propuestas, seguimientos, estadísticas y ajustes. Los estados son: en reposo, trabajando, esperando aprobación, requiere atención, verificación fallida, interrumpida y completada.
+Cada estado de la oficina sale del estado real de la aplicación: tareas persistentes (`tasks.json`), el plan que Nora está ejecutando, propuestas, seguimientos, estadísticas y ajustes. Los estados son: en reposo, trabajando, esperando aprobación, requiere atención, verificación fallida, interrumpida y completada.
 
 - Un agente solo aparece "trabajando" cuando hay una tarea real en curso.
 - Una tarea nunca se muestra como completada si no lo está.
@@ -47,7 +47,7 @@ Los pasos sensibles esperan en la cola de aprobaciones (Actividad). Enviar una c
 
 - Oficina isométrica en pixel art, inspirada en juegos de ZX Spectrum como Knight Lore, Head Over Heels y The Great Escape.
 - Habitaciones coherentes, suelo en perspectiva, escritorios, objetos y personajes.
-- Coherente con Blueprint Desk (ver [design-system.es.md](design-system.es.md)).
+- Los mismos colores y tipografía que el resto de la app (ver [design-system.es.md](design-system.es.md)).
 - El pixel art se usa solo para los personajes y la oficina. Marcos, gráficos, tablas, marcas de estado y logotipo siguen siendo vectoriales y texto.
 - No es un panel de administración disfrazado de juego. Cada personaje tiene una responsabilidad real.
 

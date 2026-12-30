@@ -16,13 +16,17 @@ These are separate facts and the app never merges them.
 
 Hireframe runs a CLI agent only through a text-only contract it has verified (`scripts/cli_agent_runner.py`, `AGENT_CONTRACTS`).
 
-- Supported: Codex CLI, Claude Code, Gemini CLI, Antigravity CLI.
-- Not operational: OpenCode and Mistral Vibe. They can be installed and detected, but Hireframe does not use them for any task until an execution adapter exists and is validated. The screen says so.
-- Goose and Aider are listed only if already installed, with the same limit.
+- Supported: Claude Code, Codex CLI, Gemini CLI, OpenCode (2.x or later) and Mistral Vibe.
+- Detected but not run: Antigravity CLI. In plan mode it wrote a plan file instead of answering, and no flag turns its tools off.
+- Goose and Aider are listed only if already installed, and are not run: they are file-editing agents.
 
 ## Installing
 
 Install uses the official package (npm, `uv` for Mistral Vibe) with a private prefix in `~/.hireframe/tools`. It needs your explicit consent, shows the exact command, uses no sudo and does not edit shell profiles. Sign-in is done in the provider's own terminal or browser flow. Hireframe never sees passwords or tokens.
+
+## Switching
+
+The button at the top of Home (`scripts/ai_switch.py`) sits on top of all this: Automatic, one named AI, or none. It asks before the first use of an online or paid AI. If the current one fails, only a free or included provider that has passed its test can take over.
 
 ## Free Starter: not yet validated with real providers
 

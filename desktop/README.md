@@ -1,6 +1,6 @@
 # Hireframe Desktop
 
-Tauri v2 app for macOS and Windows that wraps the dashboard (`app/`) and the local server (`scripts/serve.py`). Current version: 0.6.3.
+Tauri v2 app for macOS, Windows and Linux that wraps the app (`app/`) and the local server (`scripts/serve.py`). Current version: 0.20.0. It needs Python 3.8 or later on the computer.
 
 ## What it does
 
@@ -22,7 +22,7 @@ Tauri v2 app for macOS and Windows that wraps the dashboard (`app/`) and the loc
 - Exactly four commands, each with an explicit permission: `get_update_status`, `check_for_updates`, `install_available_update`, `open_external_url`.
 - Every command calls `verify_command_origin(&window, &app)?` first.
 - `open_external_url` accepts only `http` and `https` (`validate_external_http_url()`).
-- Rust tests: `cd src-tauri && cargo test` (6 tests in 0.6.3).
+- Rust tests: `cd src-tauri && cargo test` (6 tests when written).
 
 ## Local development
 
@@ -48,6 +48,6 @@ On macOS this produces `desktop/src-tauri/target/release/bundle/macos/Hireframe.
 
 ## Platform status
 
-- macOS (Apple silicon): packaged app tested by hand for 0.6.3.
+- macOS (Apple silicon): packaged app last tested by hand for 0.6.3. Not repeated for 0.20.0.
 - Windows 10/11: builds are produced, but the runtime has not been tested by hand. Beta.
-- Linux: no desktop build. Use `install.sh` and the browser dashboard.
+- Linux: `.AppImage`, `.deb` and `.rpm` are produced, but have not been tested by hand. Beta.

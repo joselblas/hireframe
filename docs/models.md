@@ -2,6 +2,18 @@
 
 Spanish version: [models.es.md](models.es.md).
 
+## The short way
+
+Press the button at the top of Home, or write "Switch to Ollama" in the chat. You choose **Automatic** (what you already have, free or included first), one named AI for everything, or **no AI**. Your profile, history and drafts stay the same.
+
+- The first time you pick an AI that works online, or one that charges, hireframe asks.
+- If the one you use fails, a free or included one that you have already tested takes over. It never moves to a paid one by itself.
+- A different AI for each kind of task: **Settings, AI per task**.
+
+The rest of this page is for people who want the detail.
+
+## Two parts
+
 hireframe has two parts that can use AI, and you choose each one:
 
 - **The agent** does the work that needs judgment and a browser: the first interview, verifying postings on the employer's page, tailoring CVs, filling forms. Set with `AGENT=` in `~/.config/hireframe/config`.
@@ -34,25 +46,20 @@ Codex runs with its network turned off inside the sandbox unless you allow it in
 
 **Browser for forms.** Filling forms needs an agent that can drive a browser: Claude Code with Claude in Chrome, or any agent with a browser tool such as the Playwright MCP server. The person signs in to every site. The agent never types a password and never presses Submit.
 
-## CLI agents inside the app (v0.6)
+## CLI agents inside the app
 
 The table above is about agents running the playbooks as **your** agent (the daily run, `hireframe start`, `hireframe apply`). Separately, the app itself can send a single task to a CLI agent through `scripts/cli_agent_runner.py`. That runner is stricter:
 
 | Agent | In-app runner | Why |
 |---|---|---|
-| Claude Code | Supported, `text_only` mode | Tools, MCP servers, slash commands, session persistence and Chrome can all be turned off with flags |
-| Gemini CLI, Codex CLI, Aider, OpenCode, Goose | Not supported: fails closed | No verified way to run them with every tool disabled |
+| Claude Code | Text tasks, and full application preparation with files and a browser | Tools can be turned off for text tasks, and allowed one by one for preparation. The only one tested end to end with a form (a local test form) |
+| Codex CLI, Gemini CLI | Text tasks, and work on files | Same two modes. Form filling is not verified |
+| OpenCode, Mistral Vibe | Text tasks only | Every tool is denied. If a tool runs anyway, the request fails |
+| Antigravity CLI, Goose, Aider | Detected, not run | No verified way to run them with every tool disabled |
 
-How it runs: an argument array (no shell), the prompt on stdin, an environment allowlist (your Hireframe API keys are not passed on), an empty temporary working folder, and limits on time, prompt size and output size. The temporary folder is not an OS sandbox, so the runner refuses any agent that cannot be run with tools off.
+How a text task runs: an argument array (no shell), the prompt on stdin, an environment allowlist (your Hireframe API keys are not passed on), an empty temporary working folder, and limits on time, prompt size and output size. The temporary folder is not an OS sandbox, so the runner refuses any agent that cannot be run with tools off.
 
-**Settings → Browser & Agents** shows each agent with separate states:
-
-- **Detected:** the program was found (for example by `--version`).
-- **Configured:** you added it as a provider.
-- **Test status:** the last connection test passed or failed (`cli_tested_ok`).
-- **Text-only:** it can only return text in this app.
-
-Being detected or passing a test does not prove the agent is signed in. `auth_verified` stays false unless there is real evidence. Scheduled runs through the app stay disabled until the setup allows them, and Settings says why, with a link to Configure in Automation.
+**Settings, AI** shows one state and one next step for each. Found, installed, signed in and tested are separate facts: a program that is installed is not shown as ready until a real, harmless request has been answered. Hireframe asks each tool whether it is already signed in and never reads or copies a token. Details in [provider-setup.md](provider-setup.md). Scheduled runs do not use CLI agents unless you allow it in Automation.
 
 ## Models for lite mode
 
@@ -68,7 +75,7 @@ Being detected or passing a test does not prove the agent is signed in. `auth_ve
 
 Keys come from the environment (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`), OS credential storage (`io.hireframe.secrets` in macOS Keychain or Linux `secret-tool`), or `~/.config/hireframe/secrets` (`0600` file fallback). Never from the repo.
 
-You can also manage multiple providers, test connections, assign workflow routing, and select Efficiency Engine routing policies (`local_first`, `lowest_cost`, `lowest_latency`, `quality_first`, `user_selected`) in **Settings → AI Providers** (`~/.config/hireframe/providers.json`). See [architecture.md](architecture.md) and [efficiency.md](efficiency.md).
+You can also manage multiple providers, test connections, assign workflow routing, and select Efficiency Engine routing policies (`local_first`, `lowest_cost`, `lowest_latency`, `quality_first`, `user_selected`) in **Settings**, under **AI** and **AI per task** (`~/.config/hireframe/providers.json`). See [architecture.md](architecture.md) and [efficiency.md](efficiency.md).
 
 Test the model: `hireframe model --test`.
 
