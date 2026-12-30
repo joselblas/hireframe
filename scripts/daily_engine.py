@@ -458,15 +458,44 @@ def _stage_form_preparation(data_dir, run_obj, opts):
     return res["message"]
 
 
-_APPLY_LINK_RE = re.compile(r"^\s*(easy\s+)?(apply|apply\s+(now|here|for\s+this\s+(job|role|position))|solicitar|aplicar|inscribirme|postular(me)?)\b[^a-z]{0,3}$", re.I)
+_APPLY_LINK_RE = re.compile(
+    r"^\s*(?:easy\s+)?(?:apply|apply\s+(?:now|here|directly|externally|for\s+(?:this\s+)?(?:job|role|position)|on\s+\S+)|"
+    r"solicitar|aplicar|inscribirme|postular(?:me)?)\b[^a-z]{0,3}$",
+    re.I,
+)
+_OAUTH_APPLY_RE = re.compile(r"auth/linkedin|apply\s+with\s+linkedin|sign\s+in\s+with|\b(?:share|post\s+a\s+job|advertise)\b", re.I)
+_APPLY_URL_RE = re.compile(r"/applications/new(?:\b|/|\?)|/apply(?:/|$|\?)", re.I)
+_APPLY_TEXT_FALLBACK_RE = re.compile(r"\b(?:apply|aplicar|solicitar|postular)\b", re.I)
 _SETTLE_SECONDS = 1.5  # pages that build their form with JavaScript need a moment before a second look
 
 
-def _apply_link(page_data):
+def _is_allowed_apply_href(href):
+    if href.startswith("https://"):
+        return True
+    return bool(re.match(r"^http://(?:127\.0\.0\.1|localhost)(?::\d+)?(?:/|$)", href, re.I))
+
+
+def _apply_link(page_data, visited=None):
     """A plain link to the real application page. Following a link is navigation, never a submit."""
-    for ln in page_data.get("links") or []:
-        href = str(ln.get("href") or "")
-        if href.startswith("https://") and _APPLY_LINK_RE.match(str(ln.get("text") or "")):
+    seen = visited or set()
+    links = page_data.get("links") or []
+    for ln in links:
+        href = str(ln.get("href") or "").strip()
+        text = str(ln.get("text") or "").strip()
+        if not href or href in seen or not _is_allowed_apply_href(href):
+            continue
+        if _OAUTH_APPLY_RE.search(href) or _OAUTH_APPLY_RE.search(text):
+            continue
+        if _APPLY_LINK_RE.match(text):
+            return href
+    for ln in links:
+        href = str(ln.get("href") or "").strip()
+        text = str(ln.get("text") or "").strip()
+        if not href or href in seen or not _is_allowed_apply_href(href):
+            continue
+        if _OAUTH_APPLY_RE.search(href) or _OAUTH_APPLY_RE.search(text):
+            continue
+        if _APPLY_URL_RE.search(href) and _APPLY_TEXT_FALLBACK_RE.search(text):
             return href
     return ""
 
@@ -520,7 +549,7 @@ def prepare_forms_for_jobs(data_dir, jobs, cv_by_job, opts=None):
             # Upload a finished document only: the PDF, else the tailored .docx. A Markdown draft is not an application CV.
             cv_rel = cv_e.get("pdf_path") or (cv_e.get("docx_path") if cv_e.get("docx_tailored") else "") or ""
             item = {
-                "company": j.get("company"), "role": j.get("role"), "url": url, "cv": cv_rel,
+                "company": j.get("company"), "role": j.get("role"), "url": url, "final_url": url, "cv": cv_rel,
                 "tab_index": None, "filled": [], "needs_you": [], "left_blank": [], "fields": [],
                 "blocked_actions": ["submit_application"], "handoff": "", "status": "ready_for_user_review",
                 "stage": "", "form_fields_seen": 0, "followed_link": "",
@@ -552,34 +581,48 @@ def prepare_forms_for_jobs(data_dir, jobs, cv_by_job, opts=None):
                 prepared.append(item)
                 continue
             forms = _real_forms(page_data)
+            visited = {url}
+            if page_data.get("url"):
+                item["final_url"] = page_data["url"]
+                visited.add(page_data["url"])
             try:
                 if not forms:  # the form may still be loading
                     time.sleep(_SETTLE_SECONDS)
                     page_data = browser_runtime.BROWSER.inspect(data_dir, actor="milo").get("inspection") or page_data
                     forms = _real_forms(page_data)
-                if not forms:  # listing page: follow its plain Apply link once
-                    link = _apply_link(page_data)
-                    if link:
-                        browser_runtime.BROWSER.navigate(data_dir, link, actor="milo")
-                        item["followed_link"] = link
-                        time.sleep(_SETTLE_SECONDS)
-                        insp2 = browser_runtime.BROWSER.inspect(data_dir, actor="milo")
-                        if (insp2.get("session") or {}).get("status") == "waiting_user":
-                            item["handoff"] = "%s Nothing was filled." % ((insp2.get("session") or {}).get("attention_reason") or "Login or verification required.")
-                            item["status"], item["stage"] = "manual_handoff", "needs_login"
-                            browser_stopped_for_user = (insp2.get("session") or {}).get("attention_reason") or "login required"
-                            prepared.append(item)
-                            continue
-                        page_data = insp2.get("inspection") or page_data
-                        forms = _real_forms(page_data)
+                for _hop in range(2):
+                    if forms:
+                        break
+                    link = _apply_link(page_data, visited)
+                    if not link:
+                        break
+                    visited.add(link)
+                    browser_runtime.BROWSER.navigate(data_dir, link, actor="milo")
+                    item["followed_link"] = link
+                    item["final_url"] = link
+                    time.sleep(_SETTLE_SECONDS)
+                    insp2 = browser_runtime.BROWSER.inspect(data_dir, actor="milo")
+                    if (insp2.get("session") or {}).get("status") == "waiting_user":
+                        item["handoff"] = "%s Nothing was filled." % ((insp2.get("session") or {}).get("attention_reason") or "Login or verification required.")
+                        item["status"], item["stage"] = "manual_handoff", "needs_login"
+                        browser_stopped_for_user = (insp2.get("session") or {}).get("attention_reason") or "login required"
+                        prepared.append(item)
+                        break
+                    page_data = insp2.get("inspection") or page_data
+                    if page_data.get("url"):
+                        item["final_url"] = page_data["url"]
+                        visited.add(page_data["url"])
+                    forms = _real_forms(page_data)
+                if item["status"] == "manual_handoff" and item["stage"] == "needs_login":
+                    continue
             except browser_runtime.BrowserRuntimeError as e:
-                item["handoff"] = "The page opened but I could not continue (%s). Open %s yourself." % (e.error_code, url)
+                item["handoff"] = "The page opened but I could not continue (%s). Open %s yourself." % (e.error_code, item["final_url"])
                 item["status"], item["stage"] = "manual_handoff", "opened_no_form"
                 prepared.append(item)
                 continue
             if not forms:
                 item["handoff"] = ("The page opened, but I found no application form on it%s. Nothing was filled. Open %s and start the application yourself."
-                                   % (" even after following its Apply link" if item["followed_link"] else "", url))
+                                   % (" even after following its Apply link" if item["followed_link"] else "", item["final_url"]))
                 item["status"], item["stage"] = "manual_handoff", "opened_no_form"
                 prepared.append(item)
                 continue
@@ -631,13 +674,30 @@ def prepare_forms_for_jobs(data_dir, jobs, cv_by_job, opts=None):
     return {"prepared": prepared, "message": _forms_message(prepared)}
 
 
+_SEARCH_FIELD_RE = re.compile(r"\b(?:search|buscar|filter|filtrar)\b", re.I)
+_EMAIL_FIELD_RE = re.compile(r"\b(?:e-?mail|correo)\b", re.I)
+_NEWSLETTER_HINT_RE = re.compile(r"\b(?:newsletter|subscribe|subscrib|alert|notify|sign\s*up|join)\b", re.I)
+
+
 def _real_forms(page_data):
-    """Forms that have at least one field to fill (a bare search box or an empty shell is not an application form)."""
+    """Forms that have at least one field to fill (a bare search box, newsletter box, or empty shell is not an application form)."""
+    has_apply = bool(_apply_link(page_data))
     out = []
     for fm in page_data.get("forms") or []:
         fields = [f for f in fm.get("fields") or [] if not f.get("is_submit")]
-        if fields:
-            out.append(fm)
+        if not fields:
+            continue
+        if len(fields) == 1:
+            f0 = fields[0]
+            ftype = (f0.get("type") or "").lower()
+            ftext = " ".join(str(f0.get(k) or "") for k in ("label", "name", "placeholder"))
+            if ftype == "search" or _SEARCH_FIELD_RE.search(ftext):
+                continue
+            if ftype == "email" or _EMAIL_FIELD_RE.search(ftext):
+                fm_meta = " ".join(str(fm.get(k) or "") for k in ("id", "action", "submit_text"))
+                if has_apply or _NEWSLETTER_HINT_RE.search(fm_meta):
+                    continue
+        out.append(fm)
     return out
 
 

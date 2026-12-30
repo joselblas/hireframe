@@ -67,6 +67,7 @@ _NUMBER_WORDS = {
 # Concept stems, matched as token prefixes after accent stripping. Language-neutral concepts, not sentences.
 _C = {
     "apply": ("apply", "applic", "aplic", "postul", "candidat", "solicit"),
+    "form": ("form", "formulari", "rellen", "fill"),
     "prepare": ("prepar", "draft", "borrador", "get ready", "arma", "arregla"),
     "find": ("find", "search", "look", "busc", "encuentr", "descubr", "discover", "localiz"),
     "job": ("job", "opportunit", "oportunid", "role", "oferta", "vacan", "posit", "puesto", "trabajo", "empleo", "match", "encaj", "listing", "compani", "empresa"),
@@ -431,7 +432,7 @@ def fallback_interpret(message, history=None, lang="en", context=None):
 
     if wants_apply and jobobj and not has("cv") or (wants_apply and has("rank")):
         add("prepare_applications", count=count, source=src or "workspace", remote=has("remote"), better_pay=has("pay"))
-    elif has("apply") and not has("cv"):
+    elif (has("apply") or (has("form") and (_URL_RE.search(message) or has("prepare") or has("ref")))) and not has("cv"):
         add("prepare_applications", count=count, source=src or "workspace")
 
     if has("compare"):

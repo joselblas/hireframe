@@ -85,6 +85,12 @@ class CvIntegrityTests(unittest.TestCase):
         self.assertEqual(prov["generator"], "deterministic")
         self.assertIn("boom", prov["fallback_reason"])
 
+    def test_job_title_future_year_does_not_fail_fact_check(self):
+        job_2027 = {"company": "SafetyWing", "role": "Product Designer - January 2027", "url": "https://jobs.example/sw", "text": "Figma"}
+        res = cv_generator.generate_tailored_cv(self.data, job_2027, master_cv_path=str(self.master))
+        self.assertTrue(res["ok"], res.get("error"))
+        self.assertTrue(res["fact_check_ok"])
+
     # -- explicit failure when inputs are missing
     def test_missing_facts_or_name_fail_explicitly(self):
         (self.data / "career-context.md").write_text("", encoding="utf-8")

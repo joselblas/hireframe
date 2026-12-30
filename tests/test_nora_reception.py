@@ -825,6 +825,18 @@ class HttpTests(BaseNora):
         self.assertEqual(pl["status"], "clarification_needed")
         self.assertEqual(json.dumps(pl).count(pl["clarification_question"]), 1)
 
+    def test_direct_form_url_in_chat_is_used_for_prepare_applications(self):
+        direct_url = "https://ats.example.com/postings/123/applications/new"
+        res = self.call("reception/ask", {
+            "message": "El formulario esta aquí: " + direct_url,
+            "lang": "es",
+            "auto_execute": False,
+        })
+        pl = res["plan"]
+        self.assertEqual(pl["status"], "proposed")
+        rank_step = next(s for s in pl["steps"] if s["workflow_or_recipe"] == "rank_opportunities")
+        self.assertEqual(rank_step["params"].get("url"), direct_url)
+
 
 if __name__ == "__main__":
     unittest.main()

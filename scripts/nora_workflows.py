@@ -72,8 +72,46 @@ def rank_opportunities(data_dir, params):
     never = {hfcore.norm(x) for x in (prof.get("never_apply") or []) if x}
     rows = hfcore.read_csv(data_dir / "tracker.csv")
 
-    # One job the person picked on a card. Their choice replaces the score, not their own exclusions.
+    # One job the person picked on a card, or a direct URL they pasted in chat.
     pick = params.get("pick") if isinstance(params.get("pick"), dict) else None
+    direct_url = (params.get("url") or "").strip()
+    if direct_url and not pick:
+        matched = None
+        for src_list in (params.get("previous_selection") or [], rows):
+            for r in src_list:
+                co = (r.get("company") or "").strip()
+                ro = (r.get("role") or "").strip()
+                ru = (r.get("url") or "").strip()
+                if ru == direct_url or (params.get("company") and hfcore.norm(params.get("company")) in hfcore.norm(co + " " + ro)):
+                    matched = r
+                    break
+            if matched:
+                break
+        if matched:
+            co = (matched.get("company") or params.get("company") or "Company").strip()
+            ro = (matched.get("role") or params.get("role") or "Application").strip()
+            it = {
+                "company": co, "role": ro, "url": direct_url, "listing_url": (matched.get("url") or "").strip(),
+                "score": _num(matched.get("score")), "gate_result": matched.get("gate_result") or "",
+                "location": matched.get("location") or "", "salary": matched.get("salary") or "",
+                "match": matched.get("match") or "", "gap": matched.get("gap") or "",
+                "status_before": (matched.get("status") or "").strip().lower(),
+                "reasons": ["you provided this link"], "uncertainties": [],
+            }
+        else:
+            from urllib.parse import urlparse
+            host = (urlparse(direct_url).hostname or "Company").replace("www.", "")
+            it = {
+                "company": (params.get("company") or host).strip(), "role": (params.get("role") or "Application").strip(),
+                "url": direct_url, "score": None, "gate_result": "", "location": "", "salary": "",
+                "match": "", "gap": "", "status_before": "", "reasons": ["you provided this link"], "uncertainties": [],
+            }
+        return {
+            "ok": True, "requested": 1, "eligible": 1, "selection": [it], "items": [it], "shortfall": 0,
+            "constraints": {"min_score": min_score, "max_daily_applications": max_apps, "remote_only": False, "sorted_by_pay": False},
+            "excluded": {}, "count_note": "", "summary": "Using the link you provided.", "near": [],
+        }
+
     count = 1 if pick else params.get("count")
     count_note = ""
     if not count and params.get("source") in ("previous_plan", "previous_selection") and params.get("previous_selection"):
@@ -286,9 +324,14 @@ def record_state(data_dir, items):
                 it["tracker"] = "ready to review"
             else:
                 it["tracker"] = "update failed: %s" % (res.get("error") or "unknown")
+        form_url = form.get("final_url") or form.get("followed_link") or ""
         entry = dict(form) if form else {
             "company": it["company"], "role": it["role"], "url": it["url"], "filled": [], "needs_you": [], "left_blank": [],
             "handoff": "Page not opened by Nora. Open %s yourself." % it["url"], "status": "manual_handoff"}
+        if form_url:
+            entry["url"] = form_url
+            if it["url"] and it["url"] != form_url:
+                entry["listing_url"] = it["url"]
         entry["cv"] = entry.get("cv") or cv.get("pdf_path") or (cv.get("docx_path") if cv.get("docx_tailored") else "") or ""
         q = review_queue.add_prepared(data_dir, entry, run_id="nora")
         it["review_id"] = (q or {}).get("id") or review_queue.item_id(it["company"], it["role"], it["url"])
@@ -326,8 +369,9 @@ def present_review(data_dir, items, requested=0):
             state = "not_prepared"
         pending += state == "ready_for_review"
         needs_hand += state == "needs_you"
+        form_url = form.get("final_url") or form.get("followed_link") or ""
         review.append({
-            "company": it["company"], "role": it["role"], "url": it["url"], "state": state, "score": it.get("score"),
+            "company": it["company"], "role": it["role"], "url": it["url"], "form_url": form_url, "state": state, "score": it.get("score"),
             "why_selected": it.get("reasons") or [], "liveness": it.get("liveness") or {}, "uncertainties": it.get("uncertainties") or [],
             "cv": {"path": cv.get("pdf_path") or cv.get("docx_path") or cv.get("md_path") or "", "provenance": cv.get("provenance_path") or "", "ok": bool(cv.get("ok"))},
             "form": {"filled": len(form.get("filled") or []), "needs_you": len(form.get("needs_you") or []), "left_blank": len(form.get("left_blank") or []),

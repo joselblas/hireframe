@@ -480,7 +480,10 @@ def generate_tailored_cv(data_dir, job, master_cv_path=None, export_pdf=False):
     summary = _summary_text(opening, prof) if opening else str(prof.get("experience_summary") or "")
     md_text = _compose_cv(prof, job, hooks, facts, opening)
 
-    fc = cv_factcheck.check(md_text + ("\n" + note if note else ""), facts)
+    job_meta = "%s %s" % (role, company)
+    job_allow = set(re.findall(r"\b(?:19|20)\d{2}\b|\d[\d.,]*\s?(?:%|\+|k|K|m|M)?", job_meta))
+    job_allow |= {w for w in re.findall(r"\b[A-Z][a-zA-Z0-9&\-]{2,}(?:[ \t]+[A-Z][a-zA-Z0-9&\-]{2,})*\b", job_meta)}
+    fc = cv_factcheck.check(md_text + ("\n" + note if note else ""), facts, allow=job_allow)
     if not fc.get("ok"):
         return _fail(["fact check failed: " + "; ".join(fc.get("errors") or [])[:300]], fact_check_ok=False,
                      fact_errors=list(fc.get("errors") or []), fact_warnings=list(fc.get("warnings") or []))

@@ -44,7 +44,11 @@ APPLY = """<html><head><title>Apply - Acme</title></head><body><h1>Apply to Acme
 </form></body></html>"""
 LOGIN = '<html><head><title>Sign in</title></head><body><p>Sign in to continue</p><form><input type="email" name="u"><input type="password" name="p"></form></body></html>'
 CAPTCHA = '<html><head><title>Check</title></head><body><form><input name="x"><div class="g-recaptcha" data-sitekey="k"></div></form></body></html>'
-NOFORM = '<html><head><title>Job</title></head><body><h1>Designer</h1><a href="/apply">Apply now</a></body></html>'
+NOFORM = '<html><head><title>Job</title></head><body><h1>Designer</h1><p>Email us to apply.</p></body></html>'
+AGGREGATOR = ('<html><head><title>Job Board</title></head><body><h1>Designer</h1>'
+              '<form><input type="email" name="newsletter_email" placeholder="Email address"><button type="submit">Subscribe</button></form>'
+              '<a href="/posting">Apply</a></body></html>')
+POSTING = '<html><head><title>ATS Posting</title></head><body><h1>Designer</h1><a href="/apply">Apply Now</a></body></html>'
 
 
 class _Mock:
@@ -54,7 +58,7 @@ class _Mock:
 
         class H(http.server.BaseHTTPRequestHandler):
             def do_GET(self):
-                page = {"/apply": APPLY, "/login": LOGIN, "/captcha": CAPTCHA, "/noform": NOFORM}.get(self.path.split("?")[0], NOFORM)
+                page = {"/apply": APPLY, "/login": LOGIN, "/captcha": CAPTCHA, "/noform": NOFORM, "/aggregator": AGGREGATOR, "/posting": POSTING}.get(self.path.split("?")[0], NOFORM)
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.end_headers()
@@ -242,6 +246,19 @@ class BrowserPreparationTests(unittest.TestCase):
         run = self.run_engine([self.job("/apply")])
         self.assertEqual(run["artifacts"]["prepared_forms"], [])
         self.assertIn("Skipped", run["stages"]["form_preparation"]["summary"])
+
+    def test_skips_newsletter_form_and_follows_two_hops_to_application_form(self):
+        run = self.run_engine([self.job("/aggregator", "SafetyWing", "Product Designer")])
+        self.assertEqual(run["status"], "completed", run.get("error"))
+        form = run["artifacts"]["prepared_forms"][0]
+        self.assertEqual(form["status"], "ready_for_user_review")
+        self.assertIn(form["stage"], ("partially_filled", "filled"))
+        self.assertTrue(form["final_url"].endswith("/apply"), form["final_url"])
+        filled = {f["field"]: f["source"] for f in form["filled"]}
+        self.assertEqual(filled["Full name"], "profile.name")
+        self.assertEqual(filled["Email"], "profile.email")
+        self.assertEqual(filled["Resume / CV"], "generated CV")
+        self.assertEqual(self.mock.posts, [])
 
     # ---- human review ----
     def test_review_queue_requires_explicit_human_decision(self):

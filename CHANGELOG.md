@@ -1,3 +1,10 @@
+## [0.20.1] - 2026-12-30
+
+- **Fix multi-hop application form discovery:** `scripts/daily_engine.py` no longer mistakes single-field newsletter/email signup boxes on job-board aggregator pages for application forms, and now follows `Apply` links up to 2 hops (aggregator -> ATS posting -> ATS application form). `scripts/browser_worker.py` (`INSPECT_JS`) also raises the link cap, prioritizes apply-like links, uses `CSS.escape` for IDs, and improves `aria-labelledby` / sibling `<label>` detection.
+- **Honor direct form URLs pasted in Nora chat:** `scripts/nora_interpreter.py`, `scripts/receptionist.py`, and `scripts/nora_workflows.py` now forward user-supplied URLs and form-filling requests directly into `rank_opportunities` -> `prepare_forms` instead of reverting to the old aggregator URL in `tracker.csv`. Review cards and `decisions_needed` now link to `form_url` when an Apply link was followed.
+- **Fix CV fact-check false positive on job title years:** `scripts/cv_factcheck.py` strips HTML comments before scanning, and `scripts/cv_generator.py` allows years/numbers/terms that appear literally in the target job title and company.
+- **Verified:** `tests/test_browser_prep.py` (14 passed, including 2-hop newsletter-skipping mock flow), `tests/test_nora_reception.py`, `tests/test_front_desk.py`, `tests/*.js`, `node --check app/*.js`, and `cargo test` (6 passed). Not tested by hand: the packaged desktop app or a live external ATS submission.
+
 ## [0.20.0] - 2026-12-30
 
 - **Home is a chat:** Nora answers, explains, takes preferences and starts the work from one box (`app/home.js`, `scripts/concierge.py`). The office sits next to it and shows the real steps as they run, including the ones that finish between two refreshes

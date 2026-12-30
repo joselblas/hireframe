@@ -57,19 +57,21 @@ INSPECT_JS = """() => {
 
   const links = [];
   const seenHref = new Set();
+  const applyLinkRx = /\\b(apply|aplicar|solicitar|postular|inscribir)\\b|\\/applications\\/new|\\/apply\\b/i;
   document.querySelectorAll("a[href]").forEach((a) => {
-    if (links.length >= 40) return;
     const href = a.href || "";
     if (!/^https?:\\/\\//i.test(href) || seenHref.has(href)) return;
     const text = clean(a.innerText || a.textContent || a.getAttribute("aria-label"), 120);
     if (!text) return;
+    const isApply = applyLinkRx.test(text) || applyLinkRx.test(href);
+    if (links.length >= 80 && !isApply) return;
     seenHref.add(href);
     links.push({ text, href });
   });
 
   const cssEsc = (v) => String(v || "").replace(/\\\\/g, "\\\\\\\\").replace(/"/g, '\\\\"');
   const buildSelector = (el, idx) => {
-    if (el.id) return "#" + cssEsc(el.id);
+    if (el.id) return (window.CSS && CSS.escape) ? "#" + CSS.escape(el.id) : "#" + cssEsc(el.id);
     const tag = el.tagName.toLowerCase();
     const name = el.getAttribute("name");
     if (name) return tag + '[name="' + cssEsc(name) + '"]';
@@ -83,12 +85,25 @@ INSPECT_JS = """() => {
   const labelFor = (el) => {
     const aria = el.getAttribute("aria-label");
     if (aria) return clean(aria, 100);
+    const labelledBy = el.getAttribute("aria-labelledby");
+    if (labelledBy) {
+      const parts = labelledBy.split(/\\s+/).map((id) => {
+        const ref = document.getElementById(id);
+        return ref ? clean(ref.innerText || ref.textContent, 60) : "";
+      }).filter(Boolean);
+      if (parts.length) return clean(parts.join(" "), 100);
+    }
     if (el.id) {
       const lbl = document.querySelector('label[for="' + cssEsc(el.id) + '"]');
       if (lbl) return clean(lbl.innerText || lbl.textContent, 100);
     }
     const parentLabel = el.closest("label");
     if (parentLabel) return clean(parentLabel.innerText || parentLabel.textContent, 100);
+    const wrap = el.closest('.field, .form-group, [class*="field"]') || el.parentElement;
+    if (wrap && wrap.querySelectorAll("input, textarea, select").length === 1) {
+      const sibLbl = wrap.querySelector("label");
+      if (sibLbl) return clean(sibLbl.innerText || sibLbl.textContent, 100);
+    }
     return clean(el.getAttribute("placeholder") || el.getAttribute("name") || "", 100);
   };
 
@@ -116,7 +131,18 @@ INSPECT_JS = """() => {
         value: val
       });
     });
-    forms.push({ index: fIdx, fields });
+    const submitBtns = [];
+    form.querySelectorAll('button[type="submit"], button:not([type]), input[type="submit"]').forEach((b) => {
+      const t = clean(b.innerText || b.textContent || b.value || "", 60);
+      if (t) submitBtns.push(t);
+    });
+    forms.push({
+      index: fIdx,
+      id: clean(form.id || "", 80),
+      action: clean(form.getAttribute("action") || "", 200),
+      submit_text: clean(submitBtns.join(" "), 80),
+      fields
+    });
   });
 
   if (forms.length === 0) {

@@ -450,7 +450,9 @@ def _build_steps(intents, target, message, caps, privacy, provider_id=None, data
                 warnings.append("Discovery runs your configured sources and your own gates. Remote / pay preferences narrow the ranking afterwards; they never relax your requirements.")
             continue
         if intent == "prepare_applications":
-            pp = {k: gp[k] for k in ("count", "remote", "better_pay", "source", "pending", "pick") if gp.get(k)}
+            pp = {k: gp[k] for k in ("count", "remote", "better_pay", "source", "pending", "pick", "url", "company", "role") if gp.get(k)}
+            if not pp.get("url") and target.get("url"):
+                pp["url"] = target["url"]
             if gp.get("source") in ("previous_plan", "previous_selection"):
                 prev = ctx.get("previous_selection") or []
                 if prev:
@@ -799,9 +801,13 @@ def plan_request(data_dir, message, context=None, lang=None, provider_id=None, a
         if row and (row.get("url") or "").strip():
             chosen = {k: str(row.get(k) or "")[:400] for k in ("company", "role", "url")}
             goals = [(g, {"pick": chosen}) if g == "prepare_applications" and not p.get("count") and not p.get("pending") else (g, p) for g, p in goals]
-    # A named job (company or link) means one application, not a ranked batch.
+    # A named job (company or link) without a direct URL means one application draft; a direct URL keeps prepare_applications so forms are filled.
     named = bool(target.get("company") or target.get("url"))
-    goals = [("prepare_application", p) if (g == "prepare_applications" and named and not p.get("count") and not p.get("pending") and not p.get("pick")) else (g, p) for g, p in goals]
+    has_direct_url = bool(target.get("url") or any((p or {}).get("url") for _g, p in goals if _g == "prepare_applications"))
+    if has_direct_url:
+        goals = [(g, dict(p, url=p.get("url") or target.get("url") or "")) if g == "prepare_applications" else (g, p) for g, p in goals]
+    else:
+        goals = [("prepare_application", p) if (g == "prepare_applications" and named and not p.get("count") and not p.get("pending") and not p.get("pick")) else (g, p) for g, p in goals]
     unfinished = None
     if any(g == "resume_last" for g, _ in goals):
         unfinished = _unfinished(history)
@@ -1050,7 +1056,7 @@ def _consolidate_plan(plan):
                 if r.get("state") == "needs_you":
                     decisions.append({
                         "step_id": st["id"], "agent_id": st["agent_id"], "type": "continue_by_hand", "review_id": r.get("review_id") or "",
-                        "company": r.get("company"), "role": r.get("role"), "url": r.get("url"),
+                        "company": r.get("company"), "role": r.get("role"), "url": r.get("form_url") or r.get("url"),
                         "open_questions": r.get("open_questions") or [],
                         "message": "%s, %s: %s" % (r.get("company"), r.get("role"), (r.get("open_questions") or ["needs you to continue."])[-1]),
                     })
@@ -1058,7 +1064,7 @@ def _consolidate_plan(plan):
                 for r in reviews:
                     decisions.append({
                         "step_id": st["id"], "agent_id": st["agent_id"], "type": "review_application", "review_id": r.get("review_id") or "",
-                        "company": r.get("company"), "role": r.get("role"), "url": r.get("url"),
+                        "company": r.get("company"), "role": r.get("role"), "url": r.get("form_url") or r.get("url"),
                         "open_questions": r.get("open_questions") or [],
                         "message": "%s, %s: review the prepared application. Nothing was submitted." % (r.get("company"), r.get("role")),
                     })

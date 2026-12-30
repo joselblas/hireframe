@@ -59,7 +59,7 @@ def check(cv_text, facts_text, allow=None):
     """Check cv_text against facts_text. Returns {'ok': bool, 'errors': [str], 'warnings': [str]}."""
     allow_set = {str(x).strip().lower() for x in (allow or []) if str(x).strip()}
     facts = str(facts_text or "")
-    cv = str(cv_text or "")
+    cv = re.sub(r"<!--.*?-->", " ", str(cv_text or ""), flags=re.S)
     facts_low = facts.lower()
     facts_nums = {norm_num(m.group()) for m in NUM.finditer(facts)}
     facts_nums |= {n.rstrip("+%kKmM") for n in facts_nums}
