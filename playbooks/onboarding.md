@@ -52,7 +52,7 @@ Run `python3 <repo>/scripts/scout_feeds.py` from the private folder, or `hirefra
 
 Tell the person, in four lines:
 - where their files are and what each one is for;
-- that the daily run happens at `DAILY_TIME` and leaves up to five jobs in the dashboard under Today;
+- that the daily run happens at `DAILY_TIME` and leaves up to five jobs in the app, under Jobs;
 - how to fill forms: `hireframe apply` (the assistant opens each form, fills it and stops; they press Submit);
 - how to change anything: edit a file, or say it.
 

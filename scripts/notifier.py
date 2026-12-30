@@ -167,7 +167,7 @@ def compose(run_obj):
         stage = next((n for n, s in (run_obj.get("stages") or {}).items() if s.get("status") == "failed"), "")
         where = " at the %s step" % stage.replace("_", " ") if stage else ""
         out["failure"] = ("Hireframe: daily run failed",
-                          "The run stopped%s. See the engine panel on Today, or the latest run in logs/." % where)
+                          "The run stopped%s. See Numbers in the app, or the latest run in logs/." % where)
         return out
     forms = arts.get("prepared_forms") or []
     stuck = sum(1 for f in forms if f.get("stage") == "needs_login")

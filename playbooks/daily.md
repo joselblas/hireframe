@@ -27,7 +27,7 @@ hireframe then adds reminders (follow-ups, decisions, weekly review), a point of
 
 ## What the person sees
 
-In the dashboard, under Today: up to five jobs with score, gates, match, gap and the tailored CV; reminders; skills to check; sources that need a login; the question about more sources; one line of perspective. They run `hireframe apply` when they are ready. That session is attended: see `apply.md`.
+In the app, Nora says what was found on Home and the list is under Jobs: up to five jobs with score, gates, match, gap and the tailored CV; reminders; skills to check; sources that need a login; the question about more sources; one line of perspective. They run `hireframe apply` when they are ready. That session is attended: see `apply.md`.
 
 ## Budget
 

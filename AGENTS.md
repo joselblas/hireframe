@@ -21,12 +21,13 @@ Agents started by hireframe run inside the private folder, which has its own sho
 | `sources.csv` | Where to look: feeds and boards for this person's kind of work | Onboarding, then you with a yes |
 | `candidates.csv` | Today's listings from the feeds, gated and scored | `scout_feeds.py` |
 | `shortlist.csv` | Today's top five | You (daily run) or hireframe (lite mode) |
-| `today.json` | What the dashboard shows under Today | `hireframe daily` |
+| `today.json` | The result of the last daily run, read by Home, Jobs and Follow-ups | `hireframe daily` |
 | `activity.csv` | Everything done, by whom, when | Everyone: log each action |
 | `settings.json` | Dashboard choices: philosophy mode, language, top_n | The person, in the dashboard |
 | `proposals.csv`, `fit-proposals.csv` | Proposed tracker changes for the person to accept | Email sweep, fit helper |
 | `dreams.csv` | Dream companies, with an optional `watch_feed` to watch their careers and news pages | The person, or you after a yes |
 | `tasks.json` | Persistent tasks and approvals shown in Activity and the Office | The hireframe app (`scripts/task_store.py`). Read only for you |
+| `chat.json` | The conversation with Nora on Home | The hireframe app. Read only for you |
 | `cv/`, `logs/`, `reports/`, `stories/`, `mail-inbox/` | Outputs and mail exports | You and the person |
 
 `$DATA_DIR/tracker.csv` is the **single canonical tracker** shared by Hireframe and Claude routines. Do not introduce a second canonical tracker. Derived files (`shortlist.csv`, `candidates.csv`, `today.json`) are derived outputs, not competing sources of truth.

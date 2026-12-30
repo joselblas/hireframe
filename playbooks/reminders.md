@@ -4,7 +4,7 @@ The search goes better with a rhythm. These are the reminders worth setting, and
 
 ## How reminders work
 
-`hireframe install` sets up one daily run on your own computer (launchd on a Mac, systemd or cron on Linux, Task Scheduler on Windows). Each morning it writes the reminders into the dashboard under Today and shows a notification. No account is needed for that part. Change the time with `DAILY_TIME=` in `~/.config/hireframe/config`, then `hireframe schedule install`. See what is due at any time with `hireframe remind`.
+`hireframe install` sets up one daily run on your own computer (launchd on a Mac, systemd or cron on Linux, Task Scheduler on Windows). Each morning it saves the reminders and shows a notification. No account is needed for that part. Change the time with `DAILY_TIME=` in `~/.config/hireframe/config`, then `hireframe schedule install`. See what is due at any time with `hireframe remind`.
 
 What the daily run reminds you about on its own: follow-ups at 14 and 30 days, shortlisted jobs you have not decided on, interviews in play, the weekly review on Mondays, and proposed updates from your email.
 

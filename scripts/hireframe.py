@@ -588,7 +588,7 @@ def cmd_doctor(a):
 PATHS = [
     ("1", "No AI", "free", "Finds and filters jobs every morning from public sources, keeps your history. You write CVs yourself."),
     ("2", "AI on this computer (Ollama, LM Studio)", "free, 16 GB of memory", "Path 1 with a better fit score. Nothing leaves your computer."),
-    ("3", "Any chat, free plans included (ChatGPT, Gemini, Claude)", "free", "Path 1, plus copy and paste into the chat for your facts, CVs and answers. Buttons in the dashboard."),
+    ("3", "Any chat, free plans included (ChatGPT, Gemini, Claude)", "free", "Path 1, plus copy and paste into the chat for your facts, CVs and answers, with `hireframe chat`."),
     ("4", "Free agent: Gemini CLI with your Google account", "free, daily limit", "Works on its own: checks postings, tailors CVs, researches sources. No browser."),
     ("5", "Paid plan with an agent and a browser (Claude Code with Claude in Chrome)", "about 20 USD a month or more", "Autopilot, including sites with your login and forms filled up to Submit."),
 ]
@@ -706,8 +706,8 @@ def cmd_install(a):
     daily(argparse.Namespace(data=str(data), quick=True, lite=True))
     hfcore.say("\nDone. Next: `hireframe start` (about 15 minutes: your CV, portfolio and sources).")
     if cfg["AGENT"] == "none":
-        hfcore.say("No agent set, so start with any chat (free ones work): in the dashboard, Today, press\n"
-                   "'Start with any chat', or run `hireframe chat start`. Claude users can also add the skill zips in %s." % out)
+        hfcore.say("No agent set. That is fine: drop your CV in the chat on Home when the app opens.\n"
+                   "To use a chat you already have (free ones work), run `hireframe chat start`. Claude users can also add the skill zips in %s." % out)
     if not a.no_open:
         import serve
         sys.argv = ["serve.py", "--data", str(data)]
@@ -723,7 +723,7 @@ def cmd_start(a):
     rc = run_agent(cfg, data, p, attended=True)
     if rc is None:
         hfcore.say("No agent set. Three ways to start:\n"
-                   "1. Any chat, free ones included: run `hireframe chat start`, or press 'Start with any chat' on Today in the dashboard.\n"
+                   "1. In the app: run `hireframe serve` and drop your CV in the chat. Or use any chat you have, free ones included: `hireframe chat start`.\n"
                    "2. Claude on the web: add the zips in %s (Settings, Skills), make a Project, attach your CV, type Start.\n"
                    "3. Install an agent (Gemini CLI is free with a Google account; also Claude Code, Codex, OpenCode), then: hireframe install --reconfigure"
                    % (REPO / "dist" / "skills"))
@@ -749,8 +749,8 @@ def cmd_apply(a):
         if r.get("url"):
             webbrowser.open(r["url"])
             hfcore.log(data, "hireframe", "posting opened", "%s, %s" % (r.get("company"), r.get("role")))
-    hfcore.say("For a tailored CV and answers without an agent: on Today in the dashboard, press 'Copy for chat' on a job,\n"
-               "paste it into any chat, then paste the answer back with 'Paste the chat's answer'. Or: hireframe chat job 1\n"
+    hfcore.say("For a tailored CV without an agent: press Prepare on a job in the app. To write it with any chat: hireframe chat job 1,\n"
+               "paste it into the chat, copy its answer, then: hireframe chat job 1 --answer\n"
                "Your basics are in career-context.md. Tailored CV texts are saved in %s" % (data / "cv"))
     return 0
 
