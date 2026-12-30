@@ -67,6 +67,22 @@ import agent_workflows
 import csv
 import cv_generator
 import email_sweep
+
+
+def _discover_mailbox_sources(inbox_dir):
+    """Find exported email files (.eml, .emlx, .mbox, .txt) and Apple Mail .mbox bundle 'mbox' files."""
+    if not inbox_dir.exists():
+        return []
+    found = []
+    for root, dirs, files in os.walk(inbox_dir):
+        dirs[:] = sorted(d for d in dirs if not d.startswith("."))
+        for fn in sorted(files):
+            if fn.startswith(".") or fn == "table_of_contents":
+                continue
+            p = Path(root) / fn
+            if p.suffix.lower() in (".eml", ".emlx", ".mbox", ".txt") or fn.lower() == "mbox":
+                found.append(p)
+    return sorted(found)
 import hfcore  # noqa: E402
 import hireframe  # noqa: E402
 import profile_store  # noqa: E402
@@ -1057,7 +1073,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(200, daily_engine.summarize_run(run)) if run else self.send_json(404, {"error": "No such run"})
         if rest == "mailbox/status" and method == "GET":
             inbox_dir = Path(data) / "mail-inbox"
-            files = [p for p in inbox_dir.iterdir() if p.is_file() and p.suffix.lower() in (".eml", ".mbox", ".txt")] if inbox_dir.exists() else []
+            files = _discover_mailbox_sources(inbox_dir)
             prop_path = Path(data) / "proposals.csv"
             pending = 0
             if prop_path.exists():
@@ -1073,7 +1089,7 @@ class Handler(BaseHTTPRequestHandler):
             })
         if rest == "mailbox/scan" and method == "POST":
             inbox_dir = Path(data) / "mail-inbox"
-            files = [p for p in inbox_dir.iterdir() if p.is_file() and p.suffix.lower() in (".eml", ".mbox", ".txt")] if inbox_dir.exists() else []
+            files = _discover_mailbox_sources(inbox_dir)
             if not files:
                 return self.send_json(200, {
                     "ok": False,
@@ -1093,12 +1109,17 @@ class Handler(BaseHTTPRequestHandler):
             found_props = []
             scanned = 0
             for fp in sorted(files):
-                if fp.suffix.lower() == ".eml":
-                    import email as _email_mod, email.policy as _email_pol
-                    with open(fp, "rb") as _ef:
-                        msgs_iter = [_email_mod.message_from_binary_file(_ef, policy=_email_pol.default)]
-                else:
-                    msgs_iter = email_sweep.messages(str(fp))
+                try:
+                    if fp.suffix.lower() in (".eml", ".emlx"):
+                        import email as _email_mod, email.policy as _email_pol
+                        raw = fp.read_bytes()
+                        if fp.suffix.lower() == ".emlx" and b"\n" in raw[:12]:
+                            raw = raw.split(b"\n", 1)[1]
+                        msgs_iter = [_email_mod.message_from_bytes(raw, policy=_email_pol.default)]
+                    else:
+                        msgs_iter = email_sweep.messages(str(fp))
+                except OSError:
+                    continue
                 for msg in msgs_iter:
                     scanned += 1
                     subj = str(msg.get("Subject") or "")

@@ -1,3 +1,8 @@
+## [0.20.2] - 2026-12-30
+
+- **Support Apple Mail `.mbox` bundles and nested emails in mailbox scan:** `scripts/serve.py` (`_discover_mailbox_sources`) now walks `mail-inbox/` recursively to pick up Apple Mail `.mbox` bundle folders (reading the inner `mbox` file and skipping `table_of_contents`/hidden files), `.emlx` files, and nested `.eml`/`.mbox`/`.txt` files, with per-file `OSError` resilience.
+- **Verified:** `tests/test_mailbox_api.py` (3 passed) and `cargo test` (6 passed).
+
 ## [0.20.1] - 2026-12-30
 
 - **Fix multi-hop application form discovery:** `scripts/daily_engine.py` no longer mistakes single-field newsletter/email signup boxes on job-board aggregator pages for application forms, and now follows `Apply` links up to 2 hops (aggregator -> ATS posting -> ATS application form). `scripts/browser_worker.py` (`INSPECT_JS`) also raises the link cap, prioritizes apply-like links, uses `CSS.escape` for IDs, and improves `aria-labelledby` / sibling `<label>` detection.

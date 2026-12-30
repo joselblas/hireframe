@@ -84,6 +84,32 @@ class MailboxApiTests(unittest.TestCase):
         self.assertEqual(scan["proposals"][0]["outcome"], "interview")
         self.assertTrue((self.data / "proposals.csv").exists())
 
+    def test_scan_apple_mail_mbox_bundle_and_nested_emlx(self):
+        inbox = self.data / "mail-inbox"
+        bundle = inbox / "INBOX.mbox"
+        bundle.mkdir(parents=True)
+        (bundle / "table_of_contents").write_bytes(b"toc")
+        (bundle / "mbox").write_text(
+            "From recruiting@acme.com Mon Dec 21 10:00:00 2026\n"
+            "From: Recruiter <recruiting@acme.com>\n"
+            "Subject: Interview invitation - Staff Engineer at Acme\n"
+            "Date: Mon, 21 Dec 2026 10:00:00 +0000\n"
+            "\n"
+            "Hi, we would like to invite you to an interview with our engineering team.\n",
+            encoding="utf-8",
+        )
+        code, st = self.call("mailbox/status")
+        self.assertEqual(code, 200)
+        self.assertTrue(st["configured"])
+        self.assertEqual(st["file_count"], 1)
+
+        code, scan = self.call("mailbox/scan", method="POST", body={})
+        self.assertEqual(code, 200)
+        self.assertTrue(scan["ok"])
+        self.assertEqual(scan["scanned"], 1)
+        self.assertEqual(len(scan["proposals"]), 1)
+        self.assertEqual(scan["proposals"][0]["company"], "Acme")
+
 
 if __name__ == "__main__":
     unittest.main()

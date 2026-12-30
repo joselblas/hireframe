@@ -97,7 +97,7 @@ def main():
                 "result": {
                     "protocolVersion": "2024-11-05",
                     "capabilities": {"tools": {}},
-                    "serverInfo": {"name": "hireframe-browser", "version": "0.20.1"},
+                    "serverInfo": {"name": "hireframe-browser", "version": "0.20.2"},
                 },
             }
         elif method == "ping":
