@@ -1,3 +1,18 @@
+## [0.20.0] - 2026-12-30
+
+- **Home is a chat:** Nora answers, explains, takes preferences and starts the work from one box (`app/home.js`, `scripts/concierge.py`). The office sits next to it and shows the real steps as they run, including the ones that finish between two refreshes
+- **Reads your CV and portfolio:** PDF, Word or text, with no new dependency (`scripts/pdf_text.py`, `scripts/cv_import.py`). Nothing is saved before you confirm it
+- **Sources for your job, not only design:** chosen from your role and country (`scripts/source_finder.py`), plus ready-made searches for boards that cannot be read automatically
+- **One AI switch:** automatic, a specific one, or none (`scripts/ai_switch.py`). It asks before using an online or paid AI. If one fails, a tested free or included one takes over
+- **Complete CVs without an AI:** work history, education and languages from your confirmed facts. A cover note from the model is saved in its own file instead of inside the CV
+- **Preparing one job:** any job can be prepared by name or button, whatever its score. If the browser does not start, you still get the CV
+- **Simpler Jobs and Settings:** plain words, everyday settings first, the rest under Advanced
+- **Fixes:** search plans no longer stay "running"; adaptive search and the daily run follow the privacy setting; Settings sections show their own data; company names match whole words; the phone number survives a profile save
+- **Keyboard focus:** text fields show a solid focus outline, and the conversation can be scrolled from the keyboard
+- **Docs:** shorter README in both languages, technical detail moved to `docs/web-intelligence.md`, new audit in `docs/ux-audit-2026-12-30.md`. Setup, models, limitations, architecture and the public pages describe this version, with new screenshots
+- **Not tested by hand:** the packaged desktop app, Windows, Linux, a screen reader, a real online AI through the new switch, and a real employer's form. Sources that can be read automatically are mostly remote jobs
+- **Includes 0.19.0**, which was tagged but never published because its macOS build did not get a machine
+
 ## [0.19.0] - 2026-12-23
 
 - **Adaptive multi-source job discovery:** Added `scripts/adaptive_discovery.py`, `GET /api/engine/sources`, and `POST /api/engine/adaptive-search` with honest source capability/availability reporting, coverage classification (`sufficient`, `filtered_only`, `incomplete`, `empty`), contextual fallback actions (`retry_unavailable`, `expand_public_sources`, `search_with_browser`), and assisted ingestion (`ingest_assisted_listings`).

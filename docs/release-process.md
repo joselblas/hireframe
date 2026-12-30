@@ -22,7 +22,7 @@ Change them together. A mismatch shows the wrong version in the footer, the Abou
 Run against a DEV data folder, never the LIVE one (`HIREFRAME_DATA=<dev folder>`).
 
 ```sh
-python3 -m unittest discover -s tests -v          # Python tests (v0.20.0: 492, see the known failures in roadmap-and-limitations.md)
+python3 -m unittest discover -s tests -v          # Python tests (v0.20.0: 484, see the known failures in roadmap-and-limitations.md)
 for t in tests/*.js; do node "$t"; done           # app tests
 (cd desktop/src-tauri && cargo test)              # Rust tests
 for f in app/*.js; do node --check "$f"; done
