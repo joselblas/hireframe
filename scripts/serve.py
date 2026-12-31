@@ -1088,6 +1088,8 @@ class Handler(BaseHTTPRequestHandler):
                 "guidance": "" if files else "Export employer emails (.eml or .mbox) into your workspace mail-inbox/ folder to scan for interview invites, rejections, and confirmations.",
             })
         if rest == "mailbox/scan" and method == "POST":
+            import email as _email_mod, email.policy as _email_pol, email.utils as _email_utils, re as _re
+            from datetime import date as _date, timedelta as _timedelta
             inbox_dir = Path(data) / "mail-inbox"
             files = _discover_mailbox_sources(inbox_dir)
             if not files:
@@ -1098,20 +1100,27 @@ class Handler(BaseHTTPRequestHandler):
                     "proposals": [],
                     "guidance": "No mailbox source or exported emails found in mail-inbox/. Export .eml or .mbox files there first.",
                 })
+            body_in = self.read_json() or {}
+            days = int(body_in.get("days") or 30)
+            since_dt = _date.today() - _timedelta(days=max(1, days))
             tracker_path = Path(data) / "tracker.csv"
             prop_path = Path(data) / "proposals.csv"
             rows = email_sweep.load_tracker(str(tracker_path)) if tracker_path.exists() else []
-            by_core = {}
+            targets = []
             for r in rows:
-                c = email_sweep.core(r.get("company", ""))
+                if str(r.get("status") or "").strip().lower() != "applied":
+                    continue
+                co = str(r.get("company") or "").strip()
+                c = email_sweep.core(co)
                 if c:
-                    by_core.setdefault(c, []).append(r)
-            found_props = []
+                    targets.append((c, r, email_sweep.parse_date(r.get("date_applied"))))
+            noise_re = _re.compile(r"(?:security-news|drupal\.org|mailing-list|unsubscribe|digest|newsletter)", _re.I)
+            rank_map = {"rejected": 1, "interview": 2, "offer": 3}
+            best = {}
             scanned = 0
             for fp in sorted(files):
                 try:
                     if fp.suffix.lower() in (".eml", ".emlx"):
-                        import email as _email_mod, email.policy as _email_pol
                         raw = fp.read_bytes()
                         if fp.suffix.lower() == ".emlx" and b"\n" in raw[:12]:
                             raw = raw.split(b"\n", 1)[1]
@@ -1122,36 +1131,46 @@ class Handler(BaseHTTPRequestHandler):
                     continue
                 for msg in msgs_iter:
                     scanned += 1
-                    subj = str(msg.get("Subject") or "")
-                    body = email_sweep.body_text(msg)
-                    cls = email_sweep.classify(subj, body)
-                    if not cls:
+                    try:
+                        dt = _email_utils.parsedate_to_datetime(str(msg.get("Date") or "")).date()
+                    except Exception:
                         continue
-                    outcome, ev = cls
-                    dt = email_sweep.parse_date(msg.get("Date") or "")
+                    if dt < since_dt:
+                        continue
+                    subj = str(msg.get("Subject") or "")
                     sender = str(msg.get("From") or "")
-                    matched_co = ""
-                    matched_role = ""
-                    low_all = (subj + " " + sender + " " + body).lower()
-                    for c_key, c_rows in by_core.items():
-                        if c_key and c_key in low_all:
-                            matched_co = c_rows[0].get("company", "")
-                            matched_role = c_rows[0].get("role", "")
-                            break
-                    found_props.append({
-                        "company": matched_co or sender.split("<")[0].strip() or "Unknown",
-                        "role": matched_role,
+                    if email_sweep.NOISE_SENDER.search(sender) or email_sweep.NOISE_SENDER.search(subj) or noise_re.search(sender):
+                        continue
+                    body = email_sweep.body_text(msg)
+                    outcome, ev = email_sweep.classify(subj, body)
+                    if not outcome or outcome == "applied":
+                        continue
+                    head = email_sweep.norm(sender + " " + subj + " " + body[:800])
+                    hits = [t for t in targets if _re.search(r"\b%s\b" % _re.escape(t[0]), head) and (t[2] is None or dt >= t[2] - _timedelta(days=1))]
+                    if not hits:
+                        continue
+                    hits.sort(key=lambda t: (1 if t[1].get("outcome") else 0, -(t[2].toordinal() if t[2] else 0)))
+                    _, r, _ = hits[0]
+                    if str(r.get("outcome") or "").strip().lower() == outcome:
+                        continue
+                    key = (r.get("company", ""), r.get("role", ""))
+                    cand = (rank_map.get(outcome, 0), dt, {
+                        "company": r.get("company", ""),
+                        "role": r.get("role", ""),
                         "outcome": outcome,
-                        "date": dt,
+                        "date": dt.isoformat(),
                         "evidence": ev,
                         "source": "email",
                     })
-            if found_props:
-                with hfcore.locked_file(str(prop_path)):
-                    with open(prop_path, "w", newline="", encoding="utf-8") as f:
-                        w = csv.DictWriter(f, fieldnames=["company", "role", "outcome", "date", "evidence", "source"])
-                        w.writeheader()
-                        w.writerows(found_props)
+                    cur = best.get(key)
+                    if not cur or (dt, cand[0]) > (cur[1], cur[0]):
+                        best[key] = cand
+            found_props = [v[2] for v in sorted(best.values(), key=lambda x: x[1], reverse=True)]
+            with hfcore.locked_file(str(prop_path)):
+                with open(prop_path, "w", newline="", encoding="utf-8") as f:
+                    w = csv.DictWriter(f, fieldnames=["company", "role", "outcome", "date", "evidence", "source"])
+                    w.writeheader()
+                    w.writerows(found_props)
             hfcore.log(data, "inbox", "mailbox scan", f"scanned={scanned} proposals={len(found_props)}", "proposals.csv")
             return self.send_json(200, {"ok": True, "configured": True, "scanned": scanned, "proposals": found_props})
         if rest == "review" and method == "GET":

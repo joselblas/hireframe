@@ -1,3 +1,8 @@
+## [0.21.1] - 2026-12-31
+
+- **Fix mailbox scan false positives:** Fixed `POST /api/mailbox/scan` in `scripts/serve.py` where `email_sweep.classify()` returning `(None, "")` was treated as truthy, matching every email in `mail-inbox/` (e.g. `security-news@drupal.org`) and substring-matching gated rows. Now filters to recent emails (last 30 days), ignores noise senders/subjects, matches only active `status=applied` rows with word boundaries, deduplicates per `(company, role)` keeping `offer > interview > rejected`, and always rewrites `proposals.csv`.
+- **Verified:** `tests/test_mailbox_api.py` (4 passed) and `tests/test_app_version.py` (4 passed).
+
 ## [0.21.0] - 2026-12-31
 
 - **Antigravity (`agy`) first-class provider support:** Enabled `antigravity` in `scripts/cli_agent_runner.py` (`text_only` and `agent_execution` modes, `mcp_browser_enabled`, `workspace_rw`), `scripts/provider_setup.py`, and `scripts/ai_switch.py`.
