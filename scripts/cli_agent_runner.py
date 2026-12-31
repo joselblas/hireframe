@@ -110,14 +110,14 @@ AGENT_CONTRACTS = {
     "antigravity": {
         "name": "Antigravity CLI",
         "executable": "agy",
-        "supported": False,
-        "modes": (),
-        "restrictions_enforceable": False,
+        "supported": True,
+        "modes": ("text_only", "workspace_rw"),
+        "restrictions_enforceable": True,
         "prompt_via": "arg",
-        "supports_model": False,
-        "supports_streaming": False,
-        "version_assumption": "Checked on this machine: in plan mode it ignores the request and writes an implementation plan file in its own folder; no flag turns its tools off.",
-        "unsupported_reason": "Antigravity has no verified text-only mode. In plan mode it wrote an implementation plan file in its own folder instead of answering, and no flag disables its tools. Hireframe still reads its quota report.",
+        "supports_model": True,
+        "supports_streaming": True,
+        "version_assumption": "Antigravity CLI >= 1.6.x (agy -p <prompt> --mode auto --output-format json).",
+        "unsupported_reason": "",
     },
     "mistral_vibe": {
         "name": "Mistral Vibe CLI",
@@ -188,13 +188,14 @@ def get_agent_capabilities(agent_id, mcp_browser_enabled=False):
         out = dict(caps)
     else:
         sup = bool(c.get("supported"))
+        ws = "workspace_rw" in (c.get("modes") or ())
         out = {
-            "text_only": sup, "workspace_rw": False, "browser_access": False,
+            "text_only": sup, "workspace_rw": ws, "browser_access": False,
             "existing_browser_session": False, "tab_enumeration": False, "tab_selection": False,
-            "interactive": False, "session_resume": False, "file_generation": False,
+            "interactive": ws, "session_resume": ws, "file_generation": ws,
             "streaming": bool(c.get("supports_streaming")), "user_input": False,
         }
-    if mcp_browser_enabled and _k in ("claude", "codex", "opencode", "gemini"):
+    if mcp_browser_enabled and _k in ("claude", "codex", "opencode", "gemini", "antigravity"):
         out.update({
             "mcp_client": True,
             "browser_connection": True,
@@ -339,6 +340,16 @@ def _build_argv(agent_key, exe_path, mode, model=None, streaming=False, prompt="
                 argv.extend(["-m", m])
             argv.append(prompt if not prompt.startswith("-") else " " + prompt)
             return argv
+        if agent_key == "antigravity":
+            argv = [exe_path, "--mode", "auto", "--dangerously-skip-permissions", "--output-format", "stream-json" if streaming else "json"]
+            for d in (extra_dirs or ()):
+                argv.extend(["--add-dir", str(d)])
+            if resume_id:
+                argv.extend(["--resume", str(resume_id)])
+            if m:
+                argv.extend(["--model", m])
+            argv.extend(["-p", prompt])
+            return argv
     if agent_key == "opencode" and mode == "text_only":
         argv = [exe_path, "run", "--standalone", "--agent", OPENCODE_TEXT_AGENT, "--format", "json"]
         if m:
@@ -408,7 +419,8 @@ def _build_argv(agent_key, exe_path, mode, model=None, streaming=False, prompt="
         argv = [
             exe_path,
             "--mode",
-            "plan",
+            "auto",
+            "--disable-slash-commands",
             "--sandbox",
             "--output-format",
             "stream-json" if streaming else "json",

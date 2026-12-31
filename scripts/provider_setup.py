@@ -96,7 +96,7 @@ CATALOG = {
     },
     "antigravity": {
         "template": "antigravity", "name": "Antigravity CLI", "vendor": "Google",
-        "does": "Google's Antigravity command-line agent. Hireframe reads its quota report but does not run tasks on it: it has no verified text-only mode.",
+        "does": "Google's Antigravity command-line agent. Runs text, workspace, and browser auto-apply tasks via agy and reports quota.",
         "cost_model": "unknown",
         "cost_note": "Check the Antigravity plan you use.",
         "docs": "https://antigravity.google/",

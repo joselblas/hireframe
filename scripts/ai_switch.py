@@ -241,7 +241,7 @@ def choose(data_dir, choice, allow_cloud=False, allow_paid=False, sync=False):
 def match_name(text):
     """Provider id for a name said in a sentence, or ''."""
     low = " %s " % " ".join(str(text or "").lower().replace("-", " ").split())
-    names = {"claude": "claude", "anthropic": "claude", "codex": "codex", "chatgpt": "codex", "openai": "codex", "gpt": "codex", "gemini": "gemini_cli", "google": "gemini_cli", "opencode": "opencode",
+    names = {"claude": "claude", "anthropic": "claude", "codex": "codex", "chatgpt": "codex", "openai": "codex", "gpt": "codex", "gemini": "gemini_cli", "google": "gemini_cli", "antigravity": "antigravity", "agy": "antigravity", "opencode": "opencode",
              "mistral": "mistral_vibe", "vibe": "mistral_vibe", "ollama": "ollama", "lm studio": "lmstudio", "llama.cpp": "llamacpp", "llama": "ollama"}
     for k, v in names.items():
         if " %s " % k in low or " %s." % k in low or " %s?" % k in low:

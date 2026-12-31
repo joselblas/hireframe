@@ -339,12 +339,14 @@ def run_full_application_prep(
     answers_file = data_dir / "cv" / ("answers-%s.md" % slug)
 
     existing = None if force_new else agent_sessions.find_resumable_session(data_dir, company=company, role=role, url=url)
-    is_codex = (str(preferred_provider or "").strip().lower() == "codex") or (existing and existing.get("agent_id") == "codex")
+    prov_lower = str(preferred_provider or "").strip().lower()
+    is_claude = (prov_lower == "claude") or (not prov_lower and existing and existing.get("agent_id") == "claude")
+    use_mcp_browser = not is_claude
     if existing:
         bc = existing.get("browser_context") or {}
         tab_hint = bc.get("form_tab_id") or bc.get("attention_tab_id") or bc.get("listing_tab_id")
         form_hint = bc.get("form_url") or bc.get("attention_url") or url
-        tab_tool = "`browser_list_tabs` / `browser_select_tab`" if is_codex else "`mcp__claude-in-chrome__tabs_context_mcp`"
+        tab_tool = "`browser_list_tabs` / `browser_select_tab`" if use_mcp_browser else "`mcp__claude-in-chrome__tabs_context_mcp`"
         resume_prompt = (
             f"Resume the existing application preparation for {role} at {company}.\n"
             f"Persisted browser context: tab_id={tab_hint}, form_url={form_hint}.\n"
@@ -365,14 +367,14 @@ def run_full_application_prep(
 
     browser_step = (
         f"2. Use ONLY the `hireframe_browser` MCP tools: call `browser_status` (if `connected: false`, proceed to `browser_navigate`), `browser_list_tabs`, and `browser_navigate` to `{url}`. If `{url}` is a job listing, call `browser_click` on the Apply link/button, call `browser_select_tab` with `new_tab_id` if a new tab opened, and call `browser_snapshot` to inspect the form.\n"
-        if is_codex else
+        if use_mcp_browser else
         f"2. Load Claude in Chrome tools via ToolSearch if needed, then call `mcp__claude-in-chrome__tabs_context_mcp` FIRST to enumerate already-open tabs. Reuse an existing tab matching {url} or the application form instead of opening a duplicate tab. If {url} is a job listing, inspect Apply links/buttons, follow the Apply action, call `tabs_context_mcp` again to detect whether the form opened in the same tab, a new tab, a popup, or an external ATS, switch to the resulting `form_tab_id`, and verify an actual application form is present before filling.\n"
     )
     fill_step = (
-        f"3. Draft complete, grounded English answers for all mandatory open-ended questions, save them to {answers_file}, and enter them using `browser_fill`.\n"
+        f"3. Draft complete, grounded English answers for all mandatory open-ended questions using confirmed hooks from {data_dir / 'hooks.csv'} (only status=placed / grade=R, never invent facts; write in plain, short, authentic sentences with no filler or em dashes), save them to {answers_file}, and enter them using `browser_fill`.\n"
         f"4. Fill all verified profile fields (`browser_fill` / `browser_select_option`), attach {out_pdf} via `browser_upload_file`, and verify all values and uploaded filename via `browser_snapshot`.\n"
-        if is_codex else
-        f"3. Draft complete, grounded English answers for all mandatory open-ended questions (no invented metrics or [TODO] placeholders), save them to {answers_file}, and enter them directly into the form fields (`form_input`).\n"
+        if use_mcp_browser else
+        f"3. Draft complete, grounded English answers for all mandatory open-ended questions using confirmed hooks from {data_dir / 'hooks.csv'} (only status=placed / grade=R, never invent metrics or [TODO] placeholders; write in plain, short, authentic sentences with no filler or em dashes), save them to {answers_file}, and enter them directly into the form fields (`form_input`).\n"
         f"4. Fill all verified profile fields (`form_input`), attach {out_pdf} via `file_upload` (NEVER attach a 0-byte or invalid PDF), and verify every filled field value and the uploaded filename in the DOM (`javascript_tool` or `read_page`).\n"
     )
     prompt = (
@@ -457,3 +459,107 @@ def reply_full_application_prep(data_dir, sid, user_reply, runner=None):
         data_dir, sess, master, master_sha, out_docx, out_pdf, answers_file,
         company, role, url, job_text, stamp, slug, resumed=True,
     )
+
+
+def _select_batch_jobs(data_dir, count=3):
+    """Select up to `count` unapplied, eligible jobs from shortlist.csv or candidates.csv."""
+    import csv as _csv
+    data_dir = Path(data_dir)
+    applied_keys = set()
+    tracker_path = data_dir / "tracker.csv"
+    if tracker_path.is_file():
+        with open(tracker_path, newline="", encoding="utf-8", errors="replace") as f:
+            for row in _csv.DictReader(f):
+                st = str(row.get("status") or "").strip().lower()
+                if st in ("applied", "rejected", "closed", "skipped"):
+                    c = str(row.get("company") or "").strip().lower()
+                    r = str(row.get("role") or "").strip().lower()
+                    if c and r:
+                        applied_keys.add((c, r))
+    picked = []
+    seen = set()
+    for fname in ("shortlist.csv", "candidates.csv"):
+        p = data_dir / fname
+        if not p.is_file():
+            continue
+        with open(p, newline="", encoding="utf-8", errors="replace") as f:
+            for row in _csv.DictReader(f):
+                c = str(row.get("company") or "").strip()
+                r = str(row.get("role") or "").strip()
+                u = str(row.get("url") or "").strip()
+                if not c or not r or not u:
+                    continue
+                key = (c.lower(), r.lower())
+                if key in applied_keys or key in seen:
+                    continue
+                seen.add(key)
+                picked.append({
+                    "company": c,
+                    "role": r,
+                    "url": u,
+                    "text": str(row.get("text") or row.get("match") or ""),
+                })
+                if len(picked) >= int(count):
+                    return picked
+    return picked
+
+
+def run_auto_apply_batch(
+    data_dir,
+    count=3,
+    jobs=None,
+    user_prompt="",
+    preferred_provider="",
+    runner=None,
+    registry_override=None,
+    privacy="cloud-ok",
+    server_url="",
+    server_token="",
+):
+    """Run full_application_prep for up to `count` opportunities using any provider (including antigravity).
+    Never clicks Submit."""
+    data_dir = Path(data_dir)
+    selected = list(jobs) if jobs is not None else _select_batch_jobs(data_dir, count=count)
+    if not selected:
+        return {
+            "ok": False,
+            "provider": preferred_provider or "auto",
+            "count_requested": int(count),
+            "count_prepared": 0,
+            "results": [],
+            "submit_clicked": False,
+            "error": "No eligible unapplied jobs found in shortlist.csv or candidates.csv.",
+        }
+    results = []
+    for job in selected[: int(count)]:
+        j = dict(job)
+        if user_prompt:
+            j["text"] = (str(j.get("text") or "") + "\n\nUser instruction: " + str(user_prompt)).strip()
+        res = run_full_application_prep(
+            data_dir,
+            j,
+            runner=runner,
+            registry_override=registry_override,
+            privacy=privacy,
+            preferred_provider=preferred_provider,
+            server_url=server_url,
+            server_token=server_token,
+        )
+        results.append({
+            "company": j.get("company"),
+            "role": j.get("role"),
+            "url": j.get("url"),
+            "ok": bool(res.get("ok")),
+            "phase": res.get("phase"),
+            "error": res.get("error"),
+            "out_pdf": res.get("out_pdf"),
+        })
+    prepared = sum(1 for r in results if r["ok"])
+    return {
+        "ok": prepared > 0,
+        "provider": preferred_provider or "auto",
+        "count_requested": int(count),
+        "count_prepared": prepared,
+        "results": results,
+        "submit_clicked": False,
+    }

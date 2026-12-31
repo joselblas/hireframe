@@ -1,3 +1,9 @@
+## [0.21.0] - 2026-12-31
+
+- **Antigravity (`agy`) first-class provider support:** Enabled `antigravity` in `scripts/cli_agent_runner.py` (`text_only` and `agent_execution` modes, `mcp_browser_enabled`, `workspace_rw`), `scripts/provider_setup.py`, and `scripts/ai_switch.py`.
+- **Provider-agnostic auto-apply batch workflow:** Added `run_auto_apply_batch` in `scripts/agent_workflows.py` and the `auto-apply` CLI subcommand in `scripts/hireframe.py` (`--count`, `--provider`, `--prompt`) to find unapplied opportunities, tailor CVs, fill forms using `hooks.csv` in plain authentic voice, and stop before Submit.
+- **Verified:** `tests/test_antigravity_auto_apply.py` (5 passed) and `tests/test_app_version.py` (4 passed).
+
 ## [0.20.2] - 2026-12-30
 
 - **Support Apple Mail `.mbox` bundles and nested emails in mailbox scan:** `scripts/serve.py` (`_discover_mailbox_sources`) now walks `mail-inbox/` recursively to pick up Apple Mail `.mbox` bundle folders (reading the inner `mbox` file and skipping `table_of_contents`/hidden files), `.emlx` files, and nested `.eml`/`.mbox`/`.txt` files, with per-file `OSError` resilience.

@@ -902,6 +902,20 @@ def cmd_tracker(a):
     return tracker_cli.main(a.tracker_args)
 
 
+def cmd_auto_apply(a):
+    """Run batch auto-apply preparation (CV tailoring + browser form fill, stopping before Submit)."""
+    import agent_workflows
+    d = Path(a.data) if getattr(a, "data", None) else data_dir()
+    res = agent_workflows.run_auto_apply_batch(
+        d,
+        count=int(getattr(a, "count", 3) or 3),
+        user_prompt=str(getattr(a, "prompt", "") or ""),
+        preferred_provider=str(getattr(a, "provider", "") or ""),
+    )
+    print(json.dumps(res, indent=2, default=str))
+    return 0 if res.get("ok") else 1
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="hireframe", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd")
@@ -951,8 +965,14 @@ def main(argv=None):
     p.add_argument("--data")
     p = sub.add_parser("tracker", help="safe locked tracker operations (fingerprint, add, update)")
     p.add_argument("tracker_args", nargs=argparse.REMAINDER)
+    p = sub.add_parser("auto-apply", help="prepare up to N applications (CV + browser form fill, stop before Submit)")
+    p.add_argument("--count", type=int, default=3)
+    p.add_argument("--provider", default="")
+    p.add_argument("--prompt", default="")
+    p.add_argument("--data")
     a = ap.parse_args(argv)
     fn = {"install": cmd_install, "doctor": cmd_doctor, "start": cmd_start, "daily": daily, "apply": cmd_apply,
+          "auto-apply": cmd_auto_apply,
           "remind": cmd_remind, "chat": cmd_chat, "serve": cmd_serve, "schedule": cmd_schedule, "model": cmd_model, "log": cmd_log, "tracker": cmd_tracker}.get(a.cmd)
     if not fn:
         ap.print_help()
